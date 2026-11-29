@@ -292,3 +292,9 @@ Step 35 also fixed a 1024px public-header overflow by moving the desktop navigat
 Compared both Home themes and all 24 bundled project detail pages against their pre-change production HTML. Visible text, headings, links, images, classes and media elements matched on all 26 pages. This comparison covers rendered markup. It does not measure pixels on physical devices.
 
 In a mounted Home hero test, changing the reduced-motion preference disposed the lens, cleared the scroll effect and removed the video while preserving the poster. Switching back restored the effects. Local production HTTP checks covered both theme cookies, every bundled project route, an unknown slug, sitemap, robots and the logout origin check.
+
+## Public visitor fixes
+
+The local production build served all 26 sitemap pages. Checks covered every project description, the Beyond Chat repository link, both AI profile files, both Home themes, and one accessible link per hero or contact shortcut.
+
+Codex's in-app browser verified project cards fit at widths of 320, 390, 768, 1024 and 1440 pixels. Clearing search with Enter returned focus to the search field. A test response that denied clipboard writes produced visible recovery instructions. With scripts blocked by a test response header, the hero name, résumé link and desktop navigation were visible, and the native mobile menu navigated to Projects. Build, typecheck, lint and all 34 Node tests passed.

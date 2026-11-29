@@ -170,22 +170,6 @@ export function ProjectDetailPage({
       >
         <DetailLayout
           className="project-detail-layout"
-          header={
-            <div className="project-detail-intro">
-              <StatusBadge tone={statusTone(project.status)}>
-                {projectStatusLabels[project.status]}
-              </StatusBadge>
-              <div className="stack-sm">
-                <h2 className="text-section-title text-balance">
-                  {project.description}
-                </h2>
-                <p className="text-body-large">
-                  Stack, status, evidence, and public actions are rendered from
-                  the typed project record.
-                </p>
-              </div>
-            </div>
-          }
           aside={
             <div className="project-detail-sidebar stack-md">
               <TelemetryCard

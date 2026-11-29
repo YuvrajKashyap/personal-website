@@ -323,6 +323,16 @@ export function SiteNavigation() {
       </motion.div>
 
       <div className="site-navigation-mobile-actions">
+        <details className="static-menu">
+          <summary className="focus-ring">Menu</summary>
+          <nav className="mobile-menu-panel" aria-label="Mobile primary navigation">
+            {primaryItems.map((item) => (
+              <a key={item.href} href={item.href} className="mobile-menu-link">
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </details>
         <NavCallouts variant="compact" />
         <ThemeToggle />
         <button

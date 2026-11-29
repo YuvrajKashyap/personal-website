@@ -929,6 +929,32 @@ html[data-theme="light"] .theme-toggle__label-text[data-theme-label="light"] {
   color: var(--muted-foreground);
 }
 
+/* Motion supplies its initial inline styles in the server HTML. Keep public
+   content readable until React has mounted, including if its bundle fails. */
+html:not([data-motion-ready]) :is(.site-navigation-primary, .nav-item),
+html:not([data-motion-ready]) .home-page [style*="opacity:0"]:not([aria-hidden="true"]) {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.static-menu,
+html:not([data-motion-ready]) .site-navigation-mobile-actions > :not(.static-menu) {
+  display: none;
+}
+
+html:not([data-motion-ready]) .static-menu {
+  display: block;
+}
+
+.static-menu summary {
+  cursor: pointer;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--nav-glass-border);
+  border-radius: 999px;
+  background: var(--nav-glass-bg);
+}
+
 .site-footer-line {
   padding-block: 2rem;
   color: var(--muted-foreground);
@@ -1187,19 +1213,15 @@ html[data-theme="light"] .theme-toggle__label-text[data-theme-label="light"] {
   padding: 0.34rem 0.18rem 0.26rem;
 }
 
-.hero-action-icon-link,
-.hero-action-label-link {
+.hero-action-icon-link {
+  display: inline-flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: inherit;
   color: var(--foreground);
   text-decoration: none;
-}
-
-.hero-action-icon-link {
-  order: 1;
-  border-radius: 999px;
-}
-
-.hero-action-label-link {
-  order: 2;
+  border-radius: var(--radius-sm);
 }
 
 .hero-action-icon-shell,
@@ -1227,8 +1249,7 @@ html[data-theme="light"] .theme-toggle__label-text[data-theme-label="light"] {
     transform var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
-.hero-action-icon-link:hover .hero-action-icon-shell,
-.hero-action-label-link:hover ~ .hero-action-icon-link .hero-action-icon-shell {
+.hero-action-icon-link:hover .hero-action-icon-shell {
   border-color: var(--accent-strong);
   background: rgb(7 8 10);
   color: var(--accent-strong);
@@ -1238,11 +1259,7 @@ html[data-theme="light"] .theme-toggle__label-text[data-theme-label="light"] {
 
 /* Light theme: keep the inverted icon the exact red the button was
    (--accent-strong is a much darker maroon there). */
-html[data-theme="light"] .hero-action-icon-link:hover .hero-action-icon-shell,
-html[data-theme="light"]
-  .hero-action-label-link:hover
-  ~ .hero-action-icon-link
-  .hero-action-icon-shell {
+html[data-theme="light"] .hero-action-icon-link:hover .hero-action-icon-shell {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -1328,8 +1345,7 @@ html[data-theme="light"]
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 
-.hero-action-icon-link-ai:hover .hero-action-icon-shell,
-.hero-action-label-link:hover ~ .hero-action-icon-link-ai .hero-action-icon-shell {
+.hero-action-icon-link-ai:hover .hero-action-icon-shell {
   border-color: color-mix(in srgb, var(--accent-secondary) 54%, var(--border));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.2),
@@ -1347,8 +1363,7 @@ html[data-theme="light"]
   text-overflow: ellipsis;
 }
 
-.hero-action-label-link:hover .hero-action-label,
-.hero-action-item:has(.hero-action-icon-link:hover) .hero-action-label {
+.hero-action-icon-link:hover .hero-action-label {
   color: var(--foreground);
 }
 
@@ -1369,11 +1384,7 @@ html[data-theme="light"] .hero-action-icon-link-ai .hero-action-icon-shell {
   color: var(--foreground);
 }
 
-html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell,
-html[data-theme="light"]
-  .hero-action-label-link:hover
-  ~ .hero-action-icon-link-ai
-  .hero-action-icon-shell {
+html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell {
   border-color: color-mix(in srgb, var(--accent) 72%, var(--foreground));
   background: var(--accent);
   color: var(--accent-foreground);
@@ -2800,6 +2811,7 @@ html[data-theme="light"] .resume-download:focus-visible {
 /* Minimal project grid */
 .home-projects-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: clamp(2rem, 4vw, 3rem);
 }
@@ -2908,7 +2920,8 @@ html[data-theme="light"] .resume-download:focus-visible {
 .project-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: clamp(1.6rem, 3vw, 2.4rem);
 }
 

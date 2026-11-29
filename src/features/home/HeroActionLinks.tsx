@@ -342,15 +342,6 @@ export function HeroActionButton({ action }: Readonly<{ action: HeroAction }>) {
     >
       <a
         href={action.href}
-        className="hero-action-label-link"
-        target={target}
-        rel={rel}
-        tabIndex={-1}
-      >
-        <span className="hero-action-label">{action.label}</span>
-      </a>
-      <a
-        href={action.href}
         aria-label={action.ariaLabel}
         className={`hero-action-icon-link hero-action-icon-link-${action.group} hero-action-icon-link-${action.id}`}
         target={target}
@@ -359,6 +350,7 @@ export function HeroActionButton({ action }: Readonly<{ action: HeroAction }>) {
         <span className="hero-action-icon-shell" aria-hidden="true">
           <HeroActionIcon icon={action.icon} />
         </span>
+        <span className="hero-action-label">{action.label}</span>
       </a>
     </Magnetic>
   );

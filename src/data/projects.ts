@@ -1437,7 +1437,7 @@ export const projects = [
         href: "https://beyond-chat-production.vercel.app/",
         type: "live",
         isPrimary: false,
-        status: "verified",
+        status: "unavailable",
         external: true,
       },
       {

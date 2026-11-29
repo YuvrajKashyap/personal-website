@@ -375,6 +375,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
   const shouldReduceMotion = useReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
 
@@ -414,6 +415,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
           <path d="M15.5 15.5 20 20" />
         </svg>
         <input
+          ref={searchInput}
           type="text"
           className="project-search-input"
           value={query}
@@ -431,7 +433,10 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
             <button
               type="button"
               className="project-search-clear"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}
               aria-label="Clear search"
             >
               ×

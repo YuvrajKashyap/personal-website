@@ -131,7 +131,13 @@ async function writeToClipboard(text: string) {
 
 function EmailCopyCard() {
   const shouldReduceMotion = useReducedMotion();
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copied = copyState === "copied";
+  const statusLabel = {
+    idle: "Click to copy",
+    copied: "Copied to clipboard",
+    failed: "Copy blocked. Use an email link below.",
+  }[copyState];
   const resetTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
@@ -139,25 +145,27 @@ function EmailCopyCard() {
   async function copyEmail() {
     try {
       await writeToClipboard(siteConfig.email);
+      setCopyState("copied");
+      window.dispatchEvent(new CustomEvent(CONTACT_COPY_EVENT));
     } catch {
+      window.clearTimeout(resetTimer.current);
+      setCopyState("failed");
       return;
     }
 
-    setCopied(true);
-    window.dispatchEvent(new CustomEvent(CONTACT_COPY_EVENT));
     window.clearTimeout(resetTimer.current);
     resetTimer.current = window.setTimeout(
-      () => setCopied(false),
+      () => setCopyState("idle"),
       COPY_RESET_MS,
     );
   }
 
   const statusContent = (
     <span
-      key={copied ? "copied" : "idle"}
+      key={copyState}
       className="contact-email-status-text"
     >
-      {copied ? "Copied to clipboard" : "Click to copy"}
+      {statusLabel}
     </span>
   );
 
@@ -185,7 +193,7 @@ function EmailCopyCard() {
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
-                key={copied ? "copied" : "idle"}
+                key={copyState}
                 className="contact-email-status-text"
                 variants={statusSwapVariants}
                 initial="initial"
@@ -193,7 +201,7 @@ function EmailCopyCard() {
                 exit="exit"
                 transition={{ duration: 0.18, ease: "easeOut" }}
               >
-                {copied ? "Copied to clipboard" : "Click to copy"}
+                {statusLabel}
               </motion.span>
             </AnimatePresence>
           )}
