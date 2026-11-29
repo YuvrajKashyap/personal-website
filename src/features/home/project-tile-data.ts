@@ -10,7 +10,7 @@ type ProjectLink = Project["links"][number];
  * payload for nothing.
  */
 export type ProjectTileData = Readonly<
-  Pick<Project, "id" | "slug" | "title" | "summary" | "eyebrow" | "category" | "tags" | "stack"> & {
+  Pick<Project, "id" | "slug" | "title" | "description" | "eyebrow" | "category" | "tags" | "stack"> & {
     /** The verified repo, or failing that the verified primary live site. */
     archiveLink?: Readonly<Pick<ProjectLink, "href" | "type">>;
     /** A ready media item marked for the archive card, shown instead of the preview. */
@@ -30,7 +30,7 @@ export function toProjectTileData(project: Project): ProjectTileData {
     id: project.id,
     slug: project.slug,
     title: project.title,
-    summary: project.summary,
+    description: project.description || project.summary,
     eyebrow: project.eyebrow,
     category: project.category,
     tags: project.tags,

@@ -3041,10 +3041,7 @@ html[data-theme="light"] .resume-download:focus-visible {
   color: var(--muted-foreground);
   font-size: 0.875rem;
   line-height: 1.5;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   transition:
     color 260ms ease,
     text-shadow 260ms ease;

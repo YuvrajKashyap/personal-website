@@ -10,7 +10,6 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import Link from "next/link";
 import {
   useDeferredValue,
   useEffect,
@@ -268,7 +267,7 @@ function ProjectTileBody({
         <span className="project-tile-corner is-br" aria-hidden="true" />
         <div className="project-tile-thumb-copy">
           <strong>{project.title}</strong>
-          <p className="project-tile-summary">{project.summary}</p>
+          <p className="project-tile-summary">{project.description}</p>
           {project.stack.length > 0 ? (
             <ul className="project-tile-stack" aria-label="Tech stack">
               {project.stack.slice(0, 3).map((item) => (
@@ -285,9 +284,7 @@ function ProjectTileBody({
             aria-hidden="true"
           />
         )}
-        <span className="project-tile-open" aria-hidden="true">
-          <span>{archiveLink ? "↗" : "→"}</span>
-        </span>
+        {archiveLink && <span className="project-tile-open" aria-hidden="true"><span>↗</span></span>}
       </div>
     </motion.div>
   );
@@ -308,14 +305,9 @@ function ProjectTileBody({
       {tileContent}
     </a>
   ) : (
-    <Link
-      href={`/projects/${project.slug}`}
-      className="project-tile focus-ring"
-      aria-label={`View ${project.title} project`}
-      data-preview-active={previewFlag}
-    >
+    <article className="project-tile" data-preview-active={previewFlag}>
       {tileContent}
-    </Link>
+    </article>
   );
 }
 
@@ -352,7 +344,7 @@ function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
 function buildHaystack(project: ProjectTileData) {
   return [
     project.title,
-    project.summary,
+    project.description,
     project.eyebrow ?? "",
     project.slug,
     ...project.tags,
@@ -362,15 +354,6 @@ function buildHaystack(project: ProjectTileData) {
     .toLowerCase();
 }
 
-/**
- * Minimal project grid: each tile is a single button — title, summary, and a
- * quiet stack line on a calm cover — that opens the project's GitHub repo
- * (falling back to the project page when no public repo exists). Hover keeps
- * the theatrics: the project's screenshot blooms open from the cursor entry
- * point with parallax depth, plus tilt, glare, scanline, corner brackets, and
- * the open arrow. A seamless search line above the grid live-filters tiles:
- * survivors glide to their new spots, matches deal back in, misses fold away.
- */
 export function ProjectGrid({ projects }: ProjectGridProps) {
   const shouldReduceMotion = useReducedMotion();
   const section = useSectionReveal();

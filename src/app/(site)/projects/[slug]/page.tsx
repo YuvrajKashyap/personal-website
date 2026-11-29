@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
-import { ProjectDetailPage } from "@/features/projects/ProjectDetailPage";
+import { toProjectTileData } from "@/features/home/project-tile-data";
 import {
   getPublishedProjectsData,
   getPublishedProjectBySlugData,
-  getRelatedProjectsData,
 } from "@/lib/projects";
 import ProjectDetailBoundary from "./not-found";
 import { usesLocalProjectData } from "@/lib/supabase/config";
@@ -44,10 +43,5 @@ export default async function ProjectDetailRoute({
     notFound();
   }
 
-  return (
-    <ProjectDetailPage
-      project={project}
-      relatedProjects={await getRelatedProjectsData(project)}
-    />
-  );
+  redirect(toProjectTileData(project).archiveLink?.href ?? "/#home-projects-preview");
 }
