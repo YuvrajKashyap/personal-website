@@ -4,7 +4,6 @@ import { projectRandomizerSettings } from "@/data/project-randomizer";
 import {
   getAllProjects,
   getFeaturedProjects,
-  getProjectBySlug,
   getPublishedProjects,
   getRandomizerPool,
   sortProjects,
@@ -168,15 +167,10 @@ export async function getFeaturedProjectsData(): Promise<Project[]> {
   return getFeaturedProjectsFrom(projects);
 }
 
-export async function getProjectBySlugData(
+export async function getPublishedProjectBySlugData(
   slug: string,
 ): Promise<Project | undefined> {
-  const { projects, source } = await loadProjectsData();
-
-  if (source === "local") {
-    return getProjectBySlug(slug);
-  }
-
+  const projects = await getPublishedProjectsData();
   return projects.find((project) => project.slug === slug);
 }
 

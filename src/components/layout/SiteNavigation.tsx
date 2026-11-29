@@ -144,6 +144,9 @@ function isNavItemActive(
 export function SiteNavigation() {
   const pathname = useSitePathname();
   const menuId = useId();
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  // Same-document anchors let the browser own hash replacement and Back.
+  const NavigationLink = pathname === "/" ? motion.a : MotionLink;
   const [isOpen, setIsOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -242,6 +245,22 @@ export function SiteNavigation() {
     }
   });
 
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        menuTrigger.current?.focus();
+      }
+    };
+
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => document.removeEventListener("keydown", dismissOnEscape);
+  }, [isOpen]);
+
   const primaryItems = siteConfig.navItems;
 
   return (
@@ -258,7 +277,7 @@ export function SiteNavigation() {
           const isActive = isNavItemActive(item, pathname, activeSection);
 
           return (
-            <MotionLink
+            <NavigationLink
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
@@ -287,7 +306,7 @@ export function SiteNavigation() {
                 />
               ) : null}
               <span className="nav-item-label">{item.label}</span>
-            </MotionLink>
+            </NavigationLink>
           );
         })}
       </motion.nav>
@@ -307,6 +326,7 @@ export function SiteNavigation() {
         <NavCallouts variant="compact" />
         <ThemeToggle />
         <button
+          ref={menuTrigger}
           type="button"
           aria-label={isOpen ? "Close menu" : "Open menu"}
           aria-expanded={isOpen}
@@ -356,7 +376,7 @@ export function SiteNavigation() {
                 const isActive = isNavItemActive(item, pathname, activeSection);
 
                 return (
-                  <MotionLink
+                  <NavigationLink
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
@@ -371,7 +391,7 @@ export function SiteNavigation() {
                     <span className="mobile-menu-arrow" aria-hidden="true">
                       &rarr;
                     </span>
-                  </MotionLink>
+                  </NavigationLink>
                 );
               })}
             </nav>

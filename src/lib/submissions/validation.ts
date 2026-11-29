@@ -1,3 +1,4 @@
+import { submissionSourcePath } from "@/lib/submissions/request";
 import {
   SUBMISSION_FIELD_LIMITS,
   SUBMISSION_TYPES,
@@ -73,14 +74,6 @@ function normalizeWebsite(value: string, errors: SubmissionValidationErrors) {
   }
 }
 
-function normalizeSourcePath(value: string) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/";
-  }
-
-  return value.slice(0, SUBMISSION_FIELD_LIMITS.sourcePath);
-}
-
 export function validateSubmissionPayload(
   payload: unknown,
 ): SubmissionValidationResult {
@@ -104,7 +97,7 @@ export function validateSubmissionPayload(
   const message = readString(raw.message);
   const company = readString(raw.company);
   const websiteInput = readString(raw.website);
-  const sourcePath = normalizeSourcePath(readString(raw.sourcePath));
+  const sourcePath = submissionSourcePath(readString(raw.sourcePath)).slice(0, SUBMISSION_FIELD_LIMITS.sourcePath);
   const submissionType = resolveSubmissionType(raw.submissionType);
   const errors: SubmissionValidationErrors = {};
 
@@ -115,11 +108,11 @@ export function validateSubmissionPayload(
   validateOptionalText("company", company, errors);
   validateOptionalText("website", websiteInput, errors);
 
-  if (email && !EMAIL_PATTERN.test(email)) {
+  if (!errors.email && !EMAIL_PATTERN.test(email)) {
     errors.email = "Use a valid email address.";
   }
 
-  const website = normalizeWebsite(websiteInput, errors);
+  const website = errors.website ? undefined : normalizeWebsite(websiteInput, errors);
 
   if (Object.keys(errors).length > 0) {
     return {

@@ -1,5 +1,7 @@
 # Technical Architecture
 
+**Current hero media direction (November 2026).** Both themes display the same optimized poster and footage. Ivory Observatory applies its own color grade. Render only the active variant and preserve the reduced-motion poster. Earlier dark-only media rules and audit results below describe prior versions.
+
 ## 1. Project north star
 
 This website should feel like entering Yuvraj Kashyap's universe and operating system. It should signal elite builder, future founder, and systems-thinker energy while staying smooth, minimal, premium, responsive, accessible, and production-grade.
@@ -674,7 +676,7 @@ Step 30 adds the app data-layer foundation for public project reads.
 Step 31 adds the private admin auth and dashboard foundation.
 
 - Supabase SSR auth utilities live in `src/lib/supabase/client.ts`, `src/lib/supabase/server.ts`, and `src/lib/supabase/auth.ts`.
-- Admin token refresh is scoped to admin routes through `proxy.ts`.
+- Admin token refresh is scoped to admin routes through `src/proxy.ts`.
 - `/admin/login` provides setup-required, access-denied, and magic-link login states.
 - `/admin/auth/callback` exchanges PKCE auth codes and redirects only to safe `/admin` paths.
 - `/admin/logout` signs out through the server Supabase client.

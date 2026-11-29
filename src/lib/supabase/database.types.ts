@@ -13,9 +13,18 @@ type PublicTable<Row, Insert = never, Update = never> = {
   Relationships: [];
 };
 
+export type MailConfirmationEvent = {
+  event_id: string;
+  subscriber_id: number;
+  receipt_hash: string;
+  kind: "activated" | "joined";
+  occurred_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
+      mail_confirmation_events: PublicTable<MailConfirmationEvent, MailConfirmationEvent>;
       admin_users: PublicTable<{
         id: string;
         user_id: string;

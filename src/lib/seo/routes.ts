@@ -1,5 +1,5 @@
 import { seoConfig } from "@/config/seo";
-import { getPublishedProjects } from "@/lib/projects/projects";
+import { getPublishedProjectsData } from "@/lib/projects/project-data-source";
 
 export function getPublicSeoRoutes() {
   return Object.values(seoConfig.routeMetadata).map((route) => ({
@@ -9,8 +9,9 @@ export function getPublicSeoRoutes() {
   }));
 }
 
-export function getProjectSeoRoutes() {
-  return getPublishedProjects().map((project) => ({
+export async function getProjectSeoRoutes() {
+  const projects = await getPublishedProjectsData();
+  return projects.map((project) => ({
     path: `/projects/${project.slug}`,
     priority: project.priority === "flagship" ? 0.82 : 0.66,
     changeFrequency: "monthly" as const,

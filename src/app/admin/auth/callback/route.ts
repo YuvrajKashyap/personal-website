@@ -1,12 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 
-import { getSafeAdminNextPath } from "@/lib/supabase/auth";
+import { privateAuthRedirect } from "@/lib/supabase/redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function loginRedirect(requestUrl: URL, status: string) {
   const redirectUrl = new URL("/admin/login", requestUrl.origin);
   redirectUrl.searchParams.set("status", status);
-  return NextResponse.redirect(redirectUrl);
+  return privateAuthRedirect(redirectUrl);
 }
 
 export async function GET(request: NextRequest) {
@@ -35,6 +35,5 @@ export async function GET(request: NextRequest) {
     return loginRedirect(requestUrl, "auth_error");
   }
 
-  const nextPath = getSafeAdminNextPath(requestUrl.searchParams.get("next"));
-  return NextResponse.redirect(new URL(nextPath, requestUrl.origin));
+  return privateAuthRedirect(new URL("/admin", requestUrl.origin));
 }

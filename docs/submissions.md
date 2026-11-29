@@ -114,7 +114,7 @@ src/lib/submissions/validation.ts
 It performs:
 
 - Required field checks.
-- Length caps.
+- A 32 KiB request-body limit before JSON parsing, plus per-field length caps.
 - Basic email shape validation.
 - Optional website URL normalization.
 - Source path normalization.
@@ -225,7 +225,7 @@ Stored metadata is intentionally limited:
 - submitted route
 - source path
 - user agent, capped
-- referrer, capped
+- referrer origin and pathname, capped, with credentials, query and fragment removed
 
 Do not store IP addresses, fingerprints, private browser data, or hidden tracking fields in this step.
 

@@ -4,17 +4,12 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { useSitePathname } from "@/lib/navigation/site-pathname";
 
-function isPrivatePath(pathname: string) {
-  return pathname === "/admin" || pathname.startsWith("/admin/");
-}
+import { isPrivatePath, publicAnalyticsUrl } from "./privacy";
 
-function shouldDropTelemetry(url: string) {
-  try {
-    const parsed = new URL(url, "https://yuvrajkashyap.com");
-    return isPrivatePath(parsed.pathname) || parsed.pathname.startsWith("/api/");
-  } catch {
-    return false;
-  }
+function sanitizeEvent<T extends { url: string }>(event: T) {
+  if (isPrivatePath(window.location.pathname)) return null;
+  const url = publicAnalyticsUrl(event.url, window.location.origin);
+  return url ? { ...event, url } : null;
 }
 
 export function VercelAnalytics() {
@@ -26,16 +21,8 @@ export function VercelAnalytics() {
 
   return (
     <>
-      <Analytics
-        beforeSend={(event) =>
-          shouldDropTelemetry(event.url) ? null : event
-        }
-      />
-      <SpeedInsights
-        beforeSend={(event) =>
-          shouldDropTelemetry(event.url) ? null : event
-        }
-      />
+      <Analytics beforeSend={sanitizeEvent} />
+      <SpeedInsights beforeSend={sanitizeEvent} />
     </>
   );
 }

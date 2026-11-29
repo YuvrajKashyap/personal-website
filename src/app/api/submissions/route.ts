@@ -1,6 +1,7 @@
 import type { Json } from "@/lib/supabase/database.types";
 import { isSubmissionBackendConfigured } from "@/lib/submissions/config";
 import { createSubmissionRecord } from "@/lib/submissions/submit-submission";
+import { hasJsonMediaType, readSubmissionBody, submissionReferrer } from "@/lib/submissions/request";
 import { validateSubmissionPayload } from "@/lib/submissions/validation";
 import { SUBMISSION_FIELD_LIMITS } from "@/types/submission";
 
@@ -43,9 +44,7 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
-  const contentType = request.headers.get("content-type") ?? "";
-
-  if (!contentType.toLowerCase().includes("application/json")) {
+  if (!hasJsonMediaType(request.headers)) {
     return jsonResponse(
       {
         ok: false,
@@ -58,11 +57,11 @@ export async function POST(request: Request) {
     );
   }
 
-  let payload: unknown;
-
-  try {
-    payload = await request.json();
-  } catch {
+  const body = await readSubmissionBody(request);
+  if (!body.ok) {
+    if (body.reason === "too_large") {
+      return jsonResponse({ ok: false, error: "payload_too_large" }, { status: 413 });
+    }
     return jsonResponse(
       {
         ok: false,
@@ -75,7 +74,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const validation = validateSubmissionPayload(payload);
+  const validation = validateSubmissionPayload(body.payload);
 
   if (!validation.ok) {
     return jsonResponse(
@@ -115,7 +114,7 @@ export async function POST(request: Request) {
       SUBMISSION_FIELD_LIMITS.userAgent,
     ),
     referrer: truncateMetadata(
-      request.headers.get("referer"),
+      submissionReferrer(request.headers.get("referer")),
       SUBMISSION_FIELD_LIMITS.referrer,
     ),
   };

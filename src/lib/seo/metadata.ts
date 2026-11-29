@@ -12,6 +12,7 @@ type MetadataOptions = Readonly<{
   path: string;
   noindex?: boolean;
   absoluteTitle?: boolean;
+  useFileBasedImages?: boolean;
 }>;
 
 function stripTrailingSlash(url: string) {
@@ -29,6 +30,7 @@ export function createMetadata({
   path,
   noindex = false,
   absoluteTitle = false,
+  useFileBasedImages = false,
 }: MetadataOptions): Metadata {
   const url = absoluteUrl(path);
   const image = {
@@ -50,14 +52,14 @@ export function createMetadata({
       title,
       description,
       url,
-      images: [image],
+      ...(useFileBasedImages ? {} : { images: [image] }),
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
       creator: undefined,
-      images: [seoConfig.ogImage.path],
+      ...(useFileBasedImages ? {} : { images: [seoConfig.ogImage.path] }),
     },
     robots: noindex
       ? {
@@ -117,5 +119,6 @@ export function createProjectMetadata(project?: Project): Metadata {
     title: project.title,
     description: project.summary,
     path: `/projects/${project.slug}`,
+    useFileBasedImages: true,
   });
 }

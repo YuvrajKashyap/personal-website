@@ -53,41 +53,6 @@ export function isSupabaseAuthConfigured() {
   return getSupabasePublicConfig() !== null;
 }
 
-export function getAdminLoginRedirect(nextPath = "/admin") {
-  const params = new URLSearchParams();
-  const safeNextPath = getSafeAdminNextPath(nextPath);
-
-  if (safeNextPath !== "/admin") {
-    params.set("next", safeNextPath);
-  }
-
-  const query = params.toString();
-  return query ? `/admin/login?${query}` : "/admin/login";
-}
-
-export function getSafeAdminNextPath(value: string | null | undefined) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/admin";
-  }
-
-  try {
-    const parsed = new URL(value, "https://yuvrajkashyap.com");
-
-    if (
-      parsed.origin !== "https://yuvrajkashyap.com" ||
-      !parsed.pathname.startsWith("/admin") ||
-      parsed.pathname.startsWith("/admin/auth/callback") ||
-      parsed.pathname.startsWith("/admin/logout")
-    ) {
-      return "/admin";
-    }
-
-    return `${parsed.pathname}${parsed.search}`;
-  } catch {
-    return "/admin";
-  }
-}
-
 export async function getAdminAuthState(): Promise<AdminAuthState> {
   const supabase = await createSupabaseServerClient();
 
@@ -170,7 +135,7 @@ export async function requireAdmin() {
   const authState = await getAdminAuthState();
 
   if (authState.status === "unauthenticated") {
-    redirect(getAdminLoginRedirect());
+    redirect("/admin/login");
   }
 
   return authState;

@@ -104,7 +104,7 @@ function CheckIcon() {
   );
 }
 
-function writeToClipboard(text: string) {
+async function writeToClipboard(text: string) {
   if (navigator.clipboard?.writeText) {
     return navigator.clipboard.writeText(text);
   }
@@ -115,10 +115,18 @@ function writeToClipboard(text: string) {
   scratch.style.position = "fixed";
   scratch.style.opacity = "0";
   document.body.appendChild(scratch);
-  scratch.select();
-  document.execCommand("copy");
-  document.body.removeChild(scratch);
-  return Promise.resolve();
+  const previousFocus = document.activeElement;
+  try {
+    scratch.select();
+    if (!document.execCommand("copy")) {
+      throw new Error("Copy was declined.");
+    }
+  } finally {
+    scratch.remove();
+    if (previousFocus && previousFocus instanceof HTMLElement) {
+      previousFocus.focus({ preventScroll: true });
+    }
+  }
 }
 
 function EmailCopyCard() {

@@ -22,7 +22,7 @@ import {
 import { ResumeLedger } from "@/features/home/ResumeLedger";
 import { ProjectGrid } from "@/features/home/ProjectGrid";
 import { toProjectTileData } from "@/features/home/project-tile-data";
-import { getPublishedProjects } from "@/lib/projects/projects";
+import { getPublishedProjectsData } from "@/lib/projects/project-data-source";
 
 type ChapterShellProps = Readonly<{
   children: ReactNode;
@@ -168,9 +168,9 @@ function ExperienceChapter() {
   );
 }
 
-function ProjectsChapter() {
+async function ProjectsChapter() {
   // Only what the tiles show and search; see project-tile-data.
-  const projects = getPublishedProjects().map(toProjectTileData);
+  const projects = (await getPublishedProjectsData()).map(toProjectTileData);
 
   return (
     <ChapterShell

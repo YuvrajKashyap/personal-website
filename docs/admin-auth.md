@@ -12,10 +12,10 @@ The goal is to protect `/admin`, provide a real Supabase Auth magic-link entry, 
 - Browser auth client lives in `src/lib/supabase/client.ts`.
 - Server auth client lives in `src/lib/supabase/server.ts`.
 - Admin auth helpers live in `src/lib/supabase/auth.ts`.
-- Scoped admin token refresh lives in `proxy.ts`.
+- Scoped admin token refresh lives in `src/proxy.ts`.
 - `/admin/login` renders setup-required, access-denied, or magic-link login states.
 - `/admin/auth/callback` exchanges PKCE auth codes for sessions.
-- `/admin/logout` signs out through Supabase when configured.
+- A same-origin POST to `/admin/logout` signs out the current session through Supabase.
 - `/admin` is protected by a server-side admin guard.
 - The dashboard is read-only and foundation-only.
 
@@ -61,7 +61,7 @@ Real values belong in `.env.local` and Vercel environment variables only.
 3. The form calls `supabase.auth.signInWithOtp`.
 4. `emailRedirectTo` points to `/admin/auth/callback`.
 5. The callback route exchanges the code for a Supabase session.
-6. The callback redirects to `/admin` or a safe `/admin` next path.
+6. The callback redirects to `/admin`.
 7. `/admin` checks verified auth claims server-side.
 8. `/admin` checks for an active `admin_users` row.
 9. Authorized users see the read-only dashboard.

@@ -71,6 +71,7 @@ export function EnvelopeCenterpiece({
   const rootRef = useRef<HTMLDivElement>(null);
   const tiltFrameRef = useRef<HTMLDivElement>(null);
   const letterRef = useRef<HTMLDivElement>(null);
+  const focusLetterOnOpen = useRef(false);
   const envelopeRef = useRef<HTMLDivElement>(null);
   const timeoutsRef = useRef<number[]>([]);
   const startedRef = useRef(skipTheater);
@@ -247,6 +248,15 @@ export function EnvelopeCenterpiece({
   const presented = phase === "presented";
 
   useEffect(() => {
+    if (!presented || !focusLetterOnOpen.current) return;
+    focusLetterOnOpen.current = false;
+    // A disabled seal loses focus. Respect anyone who already tabbed away.
+    if (document.activeElement === document.body || envelopeRef.current?.contains(document.activeElement)) {
+      letterRef.current?.focus({ preventScroll: true });
+    }
+  }, [presented]);
+
+  useEffect(() => {
     const target = tiltFrameRef.current;
     if (!target) return undefined;
 
@@ -368,6 +378,10 @@ export function EnvelopeCenterpiece({
           <motion.div
             ref={letterRef}
             className={styles.letter}
+            role="group"
+            aria-label="Newsletter letter"
+            tabIndex={-1}
+            inert={!presented}
             style={{
               zIndex: presented ? 6 : 2,
               transformOrigin: "50% 100%",
@@ -431,7 +445,7 @@ export function EnvelopeCenterpiece({
             </div>
           </motion.div>
 
-          <div ref={envelopeRef} className={styles.envelope} aria-hidden="true">
+          <div ref={envelopeRef} className={styles.envelope}>
             <div className={styles.envBack} />
             <div className={styles.envLining} />
             <div
@@ -449,7 +463,7 @@ export function EnvelopeCenterpiece({
               </motion.div>
             </div>
             <div className={styles.pocket} />
-            <div className={styles.envFace}>
+            <div className={styles.envFace} aria-hidden="true">
               <div className={styles.envAddress}>
                 <span style={{ width: "62%" }} />
                 <span style={{ width: "44%" }} />
@@ -470,6 +484,7 @@ export function EnvelopeCenterpiece({
 
             <motion.p
               className={styles.openHint}
+              aria-hidden="true"
               initial={false}
               animate={
                 phase === "sealed"
@@ -505,7 +520,10 @@ export function EnvelopeCenterpiece({
                 <button
                   type="button"
                   className={styles.seal}
-                  onClick={runSequence}
+                  onClick={(event) => {
+                    focusLetterOnOpen.current = event.detail === 0;
+                    runSequence();
+                  }}
                   disabled={sealCracked}
                   tabIndex={sealCracked ? -1 : 0}
                   aria-label="Break the wax seal and open the letter"

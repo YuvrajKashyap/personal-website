@@ -15,7 +15,7 @@ We are not happy with decent or good. We go above and beyond.
 
 Default dark mode is Singularity OS: cinematic black hole, orbital and astrophysics interface language, obsidian, void black, warm gold light, orbital UI, telemetry, premium cinematic motion, and real coded UI layered over cinematic assets.
 
-Alternate light mode is Ivory Observatory: ivory and beige editorial premium interface, laal red, lacquer red, and deep oxblood accents, no animated black-hole video background, calmer premium layout, same content and routes, and different layout allowed where useful.
+Alternate light mode is Ivory Observatory: ivory and beige editorial premium interface, laal red, lacquer red, and deep oxblood accents, ivory-graded shared hero footage, calmer premium layout, same content and routes, and different layout allowed where useful.
 
 ## Rules For Future Agents
 
@@ -182,10 +182,10 @@ Alternate light mode is Ivory Observatory: ivory and beige editorial premium int
 - Keep `HomeLight` editorial, premium, token-driven, and distinct from the dark hero.
 - Do not regress light mode into a generic beige template or a simple inverted dark hero.
 - Do not bake UI text, navigation, panels, buttons, stats, or claims into hero assets.
-- Do not load dark hero media in light mode.
+- Render the shared hero poster and video in light mode through the visible ivory-graded variant.
 - Do not render hidden dark hero media in the light DOM.
 - Do not add fake hero stats.
-- Dark hero video is integrated in `HomeDark` only.
+- Render only the active theme's hero. Both themes use the same optimized source files.
 - Video integration must preserve poster and reduced-motion fallbacks.
 - Do not remove the poster fallback behind the video.
 - Do not autoplay video for reduced-motion users.
@@ -204,7 +204,7 @@ Alternate light mode is Ivory Observatory: ivory and beige editorial premium int
 - Test both themes when touching UI.
 - Do not create one-off colors without a clear reason.
 - Do not make light mode an inverted dark mode.
-- Do not load heavy dark assets in light mode.
+- Keep assets unique to the dark experience out of light mode.
 - Keep dark and light experiences accessible.
 - Preserve reduced-motion support.
 - Preserve `docs/final-launch-audit.md` as the final Step 35 launch-readiness record.
@@ -241,3 +241,13 @@ Alternate light mode is Ivory Observatory: ivory and beige editorial premium int
 - Do not add a new theme package unless the assigned step explicitly requires it.
 - Do not install major new libraries unless the assigned step asks for them.
 - Do not install GSAP, Three.js, React Three Fiber, Lenis, Supabase, or future system libraries unless the assigned step explicitly requires them.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

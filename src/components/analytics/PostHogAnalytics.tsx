@@ -1,12 +1,12 @@
 "use client";
 
 import { useSitePathname } from "@/lib/navigation/site-pathname";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
+import { isPrivatePath, publicAnalyticsUrl, sanitizeAnalyticsProperties } from "./privacy";
 import { createLazyEventSink } from "@/lib/performance/runtime-utils";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-const PRIVATE_PATH_PREFIXES = ["/admin", "/api/"];
 
 type PostHogClient = (typeof import("posthog-js"))["default"];
 type AnalyticsEvent = {
@@ -58,33 +58,35 @@ function afterPageSettles() {
   });
 }
 
-const postHogSink = POSTHOG_KEY
-  ? createLazyEventSink<PostHogClient, AnalyticsEvent>(
-      async () => {
-        const { default: posthog } = await import("posthog-js");
-        posthog.init(POSTHOG_KEY, {
-          api_host: "https://us.i.posthog.com",
-          autocapture: false,
-          capture_pageleave: true,
-          capture_pageview: false,
-          disable_session_recording: true,
-          person_profiles: "identified_only",
-        });
-        return posthog;
+let initializedClient: PostHogClient | undefined;
+
+async function loadPublicClient(key: string, active: () => boolean) {
+  if (!active()) return null;
+  const { default: posthog } = await import("posthog-js");
+  if (!active()) return null;
+  if (!initializedClient) {
+    posthog.init(key, {
+      api_host: "https://us.i.posthog.com",
+      autocapture: false,
+      capture_pageleave: false,
+      capture_pageview: false,
+      disable_session_recording: true,
+      disable_capture_url_hashes: true,
+      save_referrer: false,
+      save_campaign_params: false,
+      person_profiles: "identified_only",
+      before_send(event) {
+        if (!event || isPrivatePath(window.location.pathname)) return null;
+        const origin = window.location.origin;
+        event.properties = sanitizeAnalyticsProperties(event.properties, origin);
+        if (event.$set) event.$set = sanitizeAnalyticsProperties(event.$set, origin);
+        if (event.$set_once) event.$set_once = sanitizeAnalyticsProperties(event.$set_once, origin);
+        return event;
       },
-      (posthog, event) => posthog.capture(event.name, event.properties),
-      afterPageSettles,
-    )
-  : null;
-
-function capture(name: string, properties: Record<string, unknown>) {
-  void postHogSink?.push({ name, properties });
-}
-
-function isPrivatePath(pathname: string) {
-  return PRIVATE_PATH_PREFIXES.some(
-    (prefix) => pathname === prefix.slice(0, -1) || pathname.startsWith(prefix),
-  );
+    });
+    initializedClient = posthog;
+  }
+  return initializedClient;
 }
 
 function getLinkEvent(anchor: HTMLAnchorElement) {
@@ -120,24 +122,30 @@ function getLinkEvent(anchor: HTMLAnchorElement) {
  */
 export function PostHogAnalytics() {
   const pathname = useSitePathname();
+  const privateRoute = isPrivatePath(pathname);
+  const trackPageview = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    void postHogSink?.load();
-  }, []);
+    const key = POSTHOG_KEY;
+    if (!key || privateRoute) return;
 
-  useEffect(() => {
-    if (!POSTHOG_KEY || isPrivatePath(pathname)) {
-      return;
+    let mounted = true;
+    const active = () => mounted && !isPrivatePath(window.location.pathname);
+    const sink = createLazyEventSink<PostHogClient | null, AnalyticsEvent>(
+      () => loadPublicClient(key, active),
+      (client, event) => {
+        if (active()) client?.capture(event.name, event.properties);
+      },
+      initializedClient ? undefined : afterPageSettles,
+    );
+    function capture(name: string, properties: Record<string, unknown>) {
+      if (active()) void sink.push({ name, properties });
     }
-
-    capture("$pageview", {
-      $current_url: window.location.href,
+    trackPageview.current = () => capture("$pageview", {
+      $current_url: publicAnalyticsUrl(window.location.href, window.location.origin),
     });
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!POSTHOG_KEY || isPrivatePath(pathname)) {
-      return;
+    function trackPageleave() {
+      if (active()) initializedClient?.capture("$pageleave");
     }
 
     function trackLinkClick(event: MouseEvent) {
@@ -195,12 +203,16 @@ export function PostHogAnalytics() {
       });
     }
 
+    window.addEventListener("pagehide", trackPageleave);
     document.addEventListener("click", trackLinkClick);
     window.addEventListener("portfolio-submission-succeeded", trackSubmission);
     window.addEventListener("contact-email-copied", trackCopiedEmail);
     window.addEventListener("portfolio-project-engaged-hover", trackProjectHover);
 
     return () => {
+      mounted = false;
+      trackPageview.current = null;
+      window.removeEventListener("pagehide", trackPageleave);
       document.removeEventListener("click", trackLinkClick);
       window.removeEventListener("portfolio-submission-succeeded", trackSubmission);
       window.removeEventListener("contact-email-copied", trackCopiedEmail);
@@ -209,6 +221,10 @@ export function PostHogAnalytics() {
         trackProjectHover,
       );
     };
+  }, [privateRoute]);
+
+  useEffect(() => {
+    trackPageview.current?.();
   }, [pathname]);
 
   return null;

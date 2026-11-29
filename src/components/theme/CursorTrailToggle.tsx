@@ -6,8 +6,10 @@ export const CURSOR_TRAIL_STORAGE_KEY = "cursor-trail";
 export const CURSOR_TRAIL_EVENT = "cursor-trail-change";
 
 let cursorTrailFallback = false;
+let useSessionPreference = false;
 
 export function isCursorTrailEnabled() {
+  if (useSessionPreference) return cursorTrailFallback;
   try {
     cursorTrailFallback =
       window.localStorage.getItem(CURSOR_TRAIL_STORAGE_KEY) === "on";
@@ -47,8 +49,9 @@ function setCursorTrailEnabled(enabled: boolean) {
       CURSOR_TRAIL_STORAGE_KEY,
       enabled ? "on" : "off",
     );
+    useSessionPreference = false;
   } catch {
-    // storage unavailable; the event still updates the current session
+    useSessionPreference = true;
   }
 
   window.dispatchEvent(

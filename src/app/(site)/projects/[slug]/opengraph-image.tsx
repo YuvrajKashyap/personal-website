@@ -1,8 +1,7 @@
 import { ImageResponse } from "next/og";
 
-import { getProjectBySlug } from "@/lib/projects/projects";
+import { getPublishedProjectBySlugData } from "@/lib/projects/project-data-source";
 
-export const runtime = "edge";
 export const alt = "Yuvraj Kashyap project preview";
 export const size = {
   width: 1200,
@@ -29,7 +28,7 @@ export default async function ProjectOpenGraphImage({
   params,
 }: ProjectOpenGraphImageProps) {
   const { slug } = await params;
-  const project = getProjectBySlug(slug);
+  const project = await getPublishedProjectBySlugData(slug);
   const isPublic = project?.visibility === "published";
   const title = isPublic ? project.title : "Project Boundary";
   const summary = isPublic

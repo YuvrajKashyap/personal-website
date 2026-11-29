@@ -4,10 +4,7 @@ import { AdminAccessDenied } from "@/features/admin/AdminAccessDenied";
 import { AdminLoginForm } from "@/features/admin/AdminLoginForm";
 import { AdminSetupNotice } from "@/features/admin/AdminSetupNotice";
 import { AdminShell } from "@/features/admin/AdminShell";
-import {
-  getAdminAuthState,
-  getSafeAdminNextPath,
-} from "@/lib/supabase/auth";
+import { getAdminAuthState } from "@/lib/supabase/auth";
 
 type AdminLoginPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -39,11 +36,10 @@ function statusMessage(status: string | undefined) {
 
 export async function AdminLoginPage({ searchParams }: AdminLoginPageProps) {
   const params = (await searchParams) ?? {};
-  const nextPath = getSafeAdminNextPath(firstParam(params.next));
   const authState = await getAdminAuthState();
 
   if (authState.status === "authorized") {
-    redirect(nextPath);
+    redirect("/admin");
   }
 
   if (authState.status === "not_configured") {
@@ -79,7 +75,7 @@ export async function AdminLoginPage({ searchParams }: AdminLoginPageProps) {
             <p className="text-caption text-muted-foreground">{message}</p>
           ) : null}
         </div>
-        <AdminLoginForm nextPath={nextPath} />
+        <AdminLoginForm />
       </div>
     </AdminShell>
   );

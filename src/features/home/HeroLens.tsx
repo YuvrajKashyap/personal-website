@@ -21,13 +21,14 @@ export function HeroLens() {
     const section = anchorRef.current?.closest("section");
     const lensCanvas = section?.querySelector<HTMLCanvasElement>("canvas.home-hero-lens");
     const underCanvas = section?.querySelector<HTMLCanvasElement>("canvas.home-hero-lens-under");
-    const under = underCanvas?.getContext("2d") ?? null;
     if (!lensCanvas || !section) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
     const lens = createVideoLens(lensCanvas);
-    let lensUsable = lens !== null;
+    if (!lens) return;
+    const under = underCanvas?.getContext("2d") ?? null;
+    let lensUsable = true;
 
     let rect = section.getBoundingClientRect();
     let width = 1;
@@ -52,7 +53,7 @@ export function HeroLens() {
       width = Math.max(1, Math.round(rect.width));
       height = Math.max(1, Math.round(rect.height));
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      lens?.resize(width, height, dpr);
+      lens.resize(width, height, dpr);
       mirror = !!underCanvas && getComputedStyle(underCanvas).display !== "none";
       if (underCanvas && mirror) {
         underCanvas.width = Math.round(width * dpr);
@@ -104,9 +105,13 @@ export function HeroLens() {
       if (media) place(media);
 
       let drawn = false;
-      if (lens && lensUsable && media && theta > 0.6) {
+      if (media && theta > 0.6) {
         drawn = lens.render(media, fit, lensX, lensY, theta, 0.24);
-        if (!drawn) lensUsable = false;
+        if (!drawn) {
+          lensUsable = false;
+          lensCanvas.dataset.active = "false";
+          return;
+        }
       }
       // Mirror the frame for the layer that replaces the poster (ivory hero).
       if (drawn && mirror && under && underCanvas) {
@@ -126,7 +131,7 @@ export function HeroLens() {
     };
 
     const wake = () => {
-      if (frame === 0) frame = window.requestAnimationFrame(tick);
+      if (lensUsable && frame === 0) frame = window.requestAnimationFrame(tick);
     };
 
     let clientX = 0;
@@ -186,7 +191,7 @@ export function HeroLens() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
-      lens?.dispose();
+      lens.dispose();
     };
   }, []);
 

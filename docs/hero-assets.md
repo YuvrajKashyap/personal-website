@@ -1,5 +1,7 @@
 # Hero Assets
 
+**Current hero media direction (November 2026).** Both themes display the same optimized poster and footage. Ivory Observatory applies its own color grade. Render only the active variant and preserve the reduced-motion poster. Earlier dark-only media rules and audit results below describe prior versions.
+
 ## 1. Purpose
 
 This document defines how the selected cinematic hero source is stored, regenerated, optimized, and used later.

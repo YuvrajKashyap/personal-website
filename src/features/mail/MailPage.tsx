@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { SiteEmblemLink } from "@/components/layout/SiteEmblemLink";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -112,9 +113,24 @@ export function MailPage({ confirmed = false }: MailPageProps) {
   const [activeView, setActiveView] = useState<MailView>("letter");
 
   const handleViewKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    let nextView: MailView;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        nextView = activeView === "letter" ? "manifest" : "letter";
+        break;
+      case "Home":
+        nextView = "letter";
+        break;
+      case "End":
+        nextView = "manifest";
+        break;
+      default:
+        return;
+    }
     event.preventDefault();
-    setActiveView(activeView === "letter" ? "manifest" : "letter");
+    setActiveView(nextView);
+    document.getElementById(`mail-${nextView}-tab`)?.focus();
   };
 
   useEffect(() => {
@@ -266,7 +282,15 @@ export function MailPage({ confirmed = false }: MailPageProps) {
                 </Reveal>
                 <Reveal delay={0.82}>
                   <Magnetic className={styles.scrollHintMagnet} strength={0.28} radius={110}>
-                    <a className={styles.scrollHint} href="#mail-letter-panel">
+                    <a
+                      className={styles.scrollHint}
+                      href="#mail-letter-panel"
+                      onClick={(event) => {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        // Reveal the target before the browser follows the fragment.
+                        flushSync(() => setActiveView("letter"));
+                      }}
+                    >
                       <span className={styles.scrollHintArrow} aria-hidden="true">
                         →
                       </span>
@@ -327,6 +351,7 @@ export function MailPage({ confirmed = false }: MailPageProps) {
             <div
               className={styles.letterColumn}
               id="mail-letter-panel"
+              tabIndex={-1}
               role="tabpanel"
               aria-labelledby="mail-letter-tab"
             >

@@ -1,7 +1,7 @@
 export function AdminSignOutButton() {
   return (
-    <a className="admin-sign-out focus-ring" href="/admin/logout">
-      Sign out
-    </a>
+    <form method="post" action="/admin/logout">
+      <button type="submit" className="admin-sign-out focus-ring">Sign out</button>
+    </form>
   );
 }

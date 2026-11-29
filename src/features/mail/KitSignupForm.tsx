@@ -22,6 +22,8 @@ export function KitSignupForm({ formUid }: KitSignupFormProps) {
       return;
     }
 
+    // Kit includes this opaque attempt ID in its signed subscriber events.
+    const receipt = globalThis.crypto?.randomUUID?.();
     const connectLabel = () => {
       const input = mount.querySelector<HTMLInputElement>('input[name="email_address"]');
 
@@ -29,6 +31,17 @@ export function KitSignupForm({ formUid }: KitSignupFormProps) {
         return;
       }
 
+      if (receipt && input.form) {
+        const fieldName = "fields[yk_mail_receipt]";
+        let field = input.form.querySelector<HTMLInputElement>('input[name="fields[yk_mail_receipt]"]');
+        if (!field) {
+          field = document.createElement("input");
+          field.type = "hidden";
+          field.name = fieldName;
+          input.form.appendChild(field);
+        }
+        field.value = receipt;
+      }
       input.id = "yuv-got-mail-email";
       input.setAttribute("aria-describedby", "yuv-got-mail-email-note");
       input.setAttribute("autocomplete", "email");

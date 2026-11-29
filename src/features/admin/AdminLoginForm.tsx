@@ -9,21 +9,7 @@ import {
 
 type LoginStatus = "idle" | "submitting" | "success" | "error";
 
-function getEmailRedirectTo(nextPath: string) {
-  const redirectUrl = new URL("/admin/auth/callback", window.location.origin);
-
-  if (nextPath !== "/admin") {
-    redirectUrl.searchParams.set("next", nextPath);
-  }
-
-  return redirectUrl.toString();
-}
-
-export function AdminLoginForm({
-  nextPath,
-}: Readonly<{
-  nextPath: string;
-}>) {
+export function AdminLoginForm() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<LoginStatus>("idle");
   const isConfigured = getSupabaseBrowserConfig() !== null;
@@ -44,7 +30,7 @@ export function AdminLoginForm({
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: getEmailRedirectTo(nextPath),
+        emailRedirectTo: new URL("/admin/auth/callback", window.location.origin).href,
         shouldCreateUser: false,
       },
     });

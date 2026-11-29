@@ -7,7 +7,7 @@ import { AdminShell } from "@/features/admin/AdminShell";
 import { getAllProjects } from "@/lib/projects/projects";
 import { getProjectsDataSourceStatus } from "@/lib/projects/project-data-source";
 import { createNoindexMetadata } from "@/lib/seo/metadata";
-import { getAdminAuthState, getAdminLoginRedirect } from "@/lib/supabase/auth";
+import { getAdminAuthState } from "@/lib/supabase/auth";
 
 // Admin must never be prerendered; auth is resolved per request from cookies.
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function AdminPage() {
   const authState = await getAdminAuthState();
 
   if (authState.status === "unauthenticated") {
-    redirect(getAdminLoginRedirect());
+    redirect("/admin/login");
   }
 
   if (authState.status === "not_configured") {

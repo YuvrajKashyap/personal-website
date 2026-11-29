@@ -34,6 +34,13 @@ export const seoConfig = {
     .map((link) => link.href),
   noindexRoutePrefixes: ["/admin", "/api"],
   routeMetadata: {
+    mail: {
+      path: "/mail",
+      title: "Yuv Got Mail",
+      description: "A weekly letter from Yuvraj about ideas, updates, discoveries, and occasional rabbit holes.",
+      priority: 0.7,
+      changeFrequency: "weekly",
+    },
     home: {
       path: "/",
       title: "Yuvraj Kashyap",
