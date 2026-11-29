@@ -16,7 +16,6 @@ import {
   type ThemeMode,
 } from "@/lib/theme/theme";
 import {
-  getThemeServerSnapshot,
   getThemeSnapshot,
   setStoredTheme,
   subscribeToTheme,
@@ -32,16 +31,14 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 type ThemeProviderProps = {
   children: ReactNode;
+  initialTheme: ThemeMode;
 };
 
-export function ThemeProvider({ children }: ThemeProviderProps) {
-  // Server snapshot is the default theme; the pre-paint cookie script has
-  // already set `html[data-theme]`, and React re-renders with the real value
-  // immediately after hydration.
+export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   const theme = useSyncExternalStore(
     subscribeToTheme,
     getThemeSnapshot,
-    getThemeServerSnapshot,
+    () => initialTheme,
   );
 
   const setTheme = useCallback((nextTheme: ThemeMode) => {

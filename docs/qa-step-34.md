@@ -298,3 +298,7 @@ In a mounted Home hero test, changing the reduced-motion preference disposed the
 The local production build served all 26 sitemap pages. Checks covered every project description, the Beyond Chat repository link, both AI profile files, both Home themes, and one accessible link per hero or contact shortcut.
 
 Codex's in-app browser verified project cards fit at widths of 320, 390, 768, 1024 and 1440 pixels. Clearing search with Enter returned focus to the search field. A test response that denied clipboard writes produced visible recovery instructions. With scripts blocked by a test response header, the hero name, résumé link and desktop navigation were visible, and the native mobile menu navigated to Projects. Build, typecheck, lint and all 34 Node tests passed.
+
+## Script-disabled public pages, November 29, 2026
+
+Codex's in-app browser loaded the local production build in a same-origin sandbox with scripts disabled. Both saved themes passed on Home, all 24 published project pages, the general 404 and a missing local project (54 page loads). Checks covered heading visibility, recovery links, dark and ivory backgrounds, all Home project cards, the native email link and the absence of inactive search and copy controls. Both missing URLs returned HTTP 404. With scripting enabled, the theme switched in both directions, search narrowed the grid to Eon and the copy button replaced the fallback link. No production deployment or remote project database was tested.

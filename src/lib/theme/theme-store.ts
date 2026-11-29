@@ -1,14 +1,5 @@
 import { DEFAULT_THEME, resolveTheme, type ThemeMode } from "@/lib/theme/theme";
 
-/**
- * Client-side theme store.
- *
- * The very first value comes from `html[data-theme]`, which the pre-paint
- * cookie script in the root layout has already set from `yk-theme`. That keeps
- * the initial render cookie-backed without forcing every route to render on
- * the server per request.
- */
-
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -28,10 +19,6 @@ export function getThemeSnapshot(): ThemeMode {
   }
 
   return cachedTheme;
-}
-
-export function getThemeServerSnapshot(): ThemeMode {
-  return DEFAULT_THEME;
 }
 
 export function subscribeToTheme(listener: Listener) {

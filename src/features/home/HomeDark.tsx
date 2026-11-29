@@ -24,27 +24,6 @@ export function HomeDark() {
         aria-hidden="true"
         className="grain-overlay pointer-events-none absolute inset-0 z-[1]"
       />
-      <svg
-        aria-hidden="true"
-        className="home-hero-orbit"
-        viewBox="0 0 760 760"
-        fill="none"
-      >
-        <circle className="orbital-line" cx="380" cy="380" r="248" />
-        <circle
-          className="orbital-line"
-          cx="380"
-          cy="380"
-          r="316"
-          strokeDasharray="2 22"
-        />
-        <path
-          className="orbital-line"
-          d="M116 408C190 244 363 152 538 200"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
 
       <div className="home-dark-hero-section site-container-wide">
         <div className="home-dark-copy">

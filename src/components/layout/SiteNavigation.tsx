@@ -7,7 +7,7 @@ import {
   useScroll,
 } from "motion/react";
 import Link from "next/link";
-import { useSitePathname } from "@/lib/navigation/site-pathname";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { NavCallouts } from "@/components/layout/NavCallouts";
@@ -142,7 +142,7 @@ function isNavItemActive(
 }
 
 export function SiteNavigation() {
-  const pathname = useSitePathname();
+  const pathname = usePathname();
   const menuId = useId();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Same-document anchors let the browser own hash replacement and Back.

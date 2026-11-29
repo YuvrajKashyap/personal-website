@@ -5,7 +5,7 @@ import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion/use-
 
 /** The elements whose styles read `--dive` (see the hero dive in globals.css). */
 const DIVE_TARGETS =
-  ".home-hero-media, .home-hero-orbit, .home-dark-hero-section, .home-light-hero-section";
+  ".home-hero-media, .home-dark-hero-section, .home-light-hero-section";
 
 /**
  * Scroll-linked hero exit. Publishes how far the hero has scrolled away as

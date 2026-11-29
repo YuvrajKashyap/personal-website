@@ -75,3 +75,8 @@ export function getSupabaseDataLayerConfig(): SupabaseDataLayerConfig {
       "NEXT_PUBLIC_SUPABASE_URL and a publishable or anon key are required for Supabase reads.",
   };
 }
+
+export function usesLocalProjectData() {
+  const { mode, isConfigured } = getSupabaseDataLayerConfig();
+  return mode === "local" || (mode === "auto" && !isConfigured);
+}

@@ -17,10 +17,6 @@ const nextConfig: NextConfig = {
       { source: "/services", destination: "/#home-contact", permanent: true },
       { source: "/collaborate", destination: "/#home-contact", permanent: true },
       { source: "/tracker", destination: "/", permanent: true },
-      // The light copy of Home is only ever served through the rewrite below.
-      // Redirects match the URL the visitor asked for, so this never touches
-      // the rewritten request.
-      { source: "/home-light", destination: "/", permanent: false },
     ];
   },
   // Hero footage, posters, portraits and project previews used to be
@@ -41,22 +37,6 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
     ];
-  },
-  // Home is prerendered twice, once per theme, so it can be served from the
-  // CDN instead of rendered per request. The theme cookie picks the copy at
-  // the routing layer, before any function runs.
-  async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          source: "/",
-          has: [{ type: "cookie", key: "yk-theme", value: "light" }],
-          destination: "/home-light",
-        },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
   },
 };
 

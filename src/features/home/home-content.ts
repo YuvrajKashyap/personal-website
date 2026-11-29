@@ -1,5 +1,5 @@
 export const homeContent = {
-  roles: ["ENGINEER", "PHYSICIST", "BUILDER"],
+  roles: ["ENGINEER", "PHYSICIST", "TINKERER"],
   name: "Yuvraj Kashyap",
   headline: {
     label: "Yuvraj Kashyap",

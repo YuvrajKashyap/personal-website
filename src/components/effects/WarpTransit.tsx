@@ -1,6 +1,6 @@
 "use client";
 
-import { useSitePathname } from "@/lib/navigation/site-pathname";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
@@ -49,7 +49,7 @@ function isWarpLink(event: MouseEvent) {
  * decorative, skipped entirely for reduced-motion users.
  */
 export function WarpTransit() {
-  const pathname = useSitePathname();
+  const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
   const lastPathRef = useRef(pathname);

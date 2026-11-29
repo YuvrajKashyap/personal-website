@@ -1,6 +1,6 @@
 "use client";
 
-import { useSitePathname } from "@/lib/navigation/site-pathname";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { isPrivatePath, publicAnalyticsUrl, sanitizeAnalyticsProperties } from "./privacy";
@@ -121,7 +121,7 @@ function getLinkEvent(anchor: HTMLAnchorElement) {
  * session replay, or activity on private/admin routes.
  */
 export function PostHogAnalytics() {
-  const pathname = useSitePathname();
+  const pathname = usePathname();
   const privateRoute = isPrivatePath(pathname);
   const trackPageview = useRef<(() => void) | null>(null);
 

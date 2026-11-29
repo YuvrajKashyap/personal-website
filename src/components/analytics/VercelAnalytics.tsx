@@ -2,7 +2,7 @@
 
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { useSitePathname } from "@/lib/navigation/site-pathname";
+import { usePathname } from "next/navigation";
 
 import { isPrivatePath, publicAnalyticsUrl } from "./privacy";
 
@@ -13,7 +13,7 @@ function sanitizeEvent<T extends { url: string }>(event: T) {
 }
 
 export function VercelAnalytics() {
-  const pathname = useSitePathname();
+  const pathname = usePathname();
 
   if (isPrivatePath(pathname)) {
     return null;

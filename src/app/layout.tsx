@@ -6,9 +6,8 @@ import { WarmLazyImages } from "@/components/performance/WarmLazyImages";
 import { MotionSystemProvider } from "@/components/motion/MotionSystemProvider";
 import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { ThemeScript } from "@/components/theme/ThemeScript";
+import { getRequestTheme } from "@/lib/theme/server";
 import { seoConfig } from "@/config/seo";
-import { DEFAULT_THEME } from "@/lib/theme/theme";
 import { FONT_PRELOADS } from "./font-preloads.generated";
 import "./fonts.generated.css";
 import "./globals.css";
@@ -64,11 +63,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const theme = await getRequestTheme();
   // Self-hosted fonts, trimmed at build time (scripts/fonts/build-fonts.mjs).
   // Only the trimmed Latin files are preloaded, exactly as next/font did.
   for (const href of FONT_PRELOADS) {
@@ -77,13 +77,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme={DEFAULT_THEME}
+      data-theme={theme}
       suppressHydrationWarning
       className="h-full"
     >
       <body className="flex min-h-full flex-col antialiased">
-        <ThemeScript />
-        <ThemeProvider>
+        <ThemeProvider initialTheme={theme}>
           <MotionSystemProvider>
             <ScrollProgressBar />
             {children}

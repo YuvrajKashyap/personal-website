@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { getProjectBySlug } from "@/lib/projects/projects";
+import { usesLocalProjectData } from "@/lib/supabase/config";
 import type { Database } from "@/lib/supabase/database.types";
 
 function cleanEnvValue(value: string | undefined) {
@@ -24,6 +26,21 @@ function getSupabaseProxyConfig() {
 }
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/projects/")) {
+    if (!usesLocalProjectData()) return NextResponse.next();
+
+    let slug: string;
+    try {
+      slug = decodeURIComponent(request.nextUrl.pathname.split("/")[2]);
+    } catch {
+      return new NextResponse("Invalid project URL", { status: 400 });
+    }
+    // Set the HTTP status before rendering the normal project boundary.
+    // A thrown App Router 404 can otherwise ship only a hydration shell.
+    const missing = getProjectBySlug(slug)?.visibility !== "published";
+    return NextResponse.next({ status: missing ? 404 : 200 });
+  }
+
   const config = getSupabaseProxyConfig();
 
   if (!config) {
@@ -70,5 +87,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/projects/:slug"],
 };
