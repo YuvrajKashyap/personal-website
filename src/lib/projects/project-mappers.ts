@@ -175,6 +175,7 @@ export function mapSupabaseProjectMediaRow(
     alt: row.alt ?? "",
     theme: normalizeEnum(row.theme, ["dark", "light", "both"] as const, "both"),
     status: normalizeEnum(row.status, projectMediaStatuses, "missing"),
+    showOnArchiveCard: row.show_on_archive_card === true,
     note: optionalString(row.note),
   };
 }
@@ -182,10 +183,15 @@ export function mapSupabaseProjectMediaRow(
 export function mapSupabaseProjectDetailSectionRow(
   row: SupabaseProjectDetailSectionRow,
 ): ProjectDetailSection {
+  const items = Array.isArray(row.items)
+    ? row.items.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+
   return {
     eyebrow: row.section_key ? formatSectionEyebrow(row.section_key) : undefined,
     title: row.title,
     body: row.body ?? "",
+    items: items.length ? items : undefined,
   };
 }
 

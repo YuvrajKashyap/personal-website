@@ -1,11 +1,14 @@
 import "server-only";
 
+import { connection } from "next/server";
+
 import { projectRandomizerSettings } from "@/data/project-randomizer";
 import {
   getAllProjects,
   getFeaturedProjects,
   getPublishedProjects,
   getRandomizerPool,
+  getProjectBySlug,
   sortProjects,
 } from "@/lib/projects/projects";
 import {
@@ -28,11 +31,7 @@ export type ProjectsDataSourceStatus = Readonly<{
   reason?: string;
 }>;
 
-type ProjectsDataResult = Readonly<{
-  projects: Project[];
-  source: ProjectDataSourceName;
-  reason?: string;
-}>;
+type PublicClient = NonNullable<ReturnType<typeof createSupabasePublicClient>>;
 
 const SUPABASE_PROJECTS_SELECT = `
   *,
@@ -41,178 +40,146 @@ const SUPABASE_PROJECTS_SELECT = `
   project_detail_sections(*)
 `;
 
-function localProjectsResult(reason?: string): ProjectsDataResult {
-  return {
-    projects: getAllProjects(),
-    source: reason ? "local_fallback" : "local",
-    reason,
-  };
-}
-
-async function getSupabaseProjects(): Promise<Project[]> {
-  const supabase = createSupabasePublicClient();
-
-  if (!supabase) {
-    throw new Error("Supabase public reads are not configured.");
-  }
-
-  const { data, error } = await supabase
+function publishedQuery(client: PublicClient) {
+  return client
     .from("projects")
     .select(SUPABASE_PROJECTS_SELECT)
     .eq("visibility", "published")
-    .not("published_at", "is", null)
-    .order("featured_rank", { ascending: true })
-    .order("order_index", { ascending: true })
-    .order("title", { ascending: true });
+    .not("published_at", "is", null);
+}
 
+async function readRows(query: ReturnType<typeof publishedQuery>) {
+  const { data, error } = await query;
   if (error) {
     throw new Error(`Supabase project read failed: ${error.message}`);
   }
-
-  return sortProjects(
-    ((data ?? []) as unknown as SupabaseProjectWithRelations[]).map(
-      mapSupabaseProjectRow,
-    ),
-  );
+  return ((data ?? []) as unknown as SupabaseProjectWithRelations[]).map(mapSupabaseProjectRow);
 }
 
-async function loadProjectsData(): Promise<ProjectsDataResult> {
+async function getSupabaseProjects(client: PublicClient): Promise<Project[]> {
+  const projects: Project[] = [];
+  let lastId: string | undefined;
+
+  // Read until an empty page: the server may cap each page below our limit.
+  while (true) {
+    const query = publishedQuery(client).order("id").limit(100);
+    if (lastId) query.gt("id", lastId);
+    const page = await readRows(query);
+    if (!page.length) return sortProjects(projects);
+    projects.push(...page);
+    lastId = page[page.length - 1].id;
+  }
+}
+
+async function readProjects<T>(
+  localRead: () => T,
+  remoteRead: (client: PublicClient) => Promise<T>,
+  unavailable: T,
+): Promise<T> {
   const config = getSupabaseDataLayerConfig();
-
-  if (config.mode === "local") {
-    return localProjectsResult();
+  if (config.mode === "local" || (config.mode === "auto" && !config.isConfigured)) {
+    return localRead();
   }
 
-  if (!config.isConfigured) {
-    if (config.mode === "supabase") {
-      throw new Error(config.reason ?? "Supabase public reads are not configured.");
-    }
-
-    return localProjectsResult(config.reason);
-  }
+  // Publication can change between requests. Let Next opt out of prerendering
+  // before the SDK or the automatic-mode fallback can catch its render signal.
+  await connection();
 
   try {
-    return {
-      projects: await getSupabaseProjects(),
-      source: "supabase",
-    };
-  } catch (error) {
-    if (config.mode === "supabase") {
-      throw error;
+    const client = createSupabasePublicClient();
+    if (!client) {
+      throw new Error(config.reason ?? "Supabase public reads are not configured.");
     }
-
-    return localProjectsResult(
-      error instanceof Error
-        ? error.message
-        : "Supabase project read failed for an unknown reason.",
-    );
+    return await remoteRead(client);
+  } catch (error) {
+    if (config.mode === "supabase") throw error;
+    // The configured provider owns publication status. Bundled rows may have
+    // been withdrawn, even on this instance's very first request.
+    return unavailable;
   }
 }
 
-function getPublishedProjectsFrom(projects: readonly Project[]): Project[] {
-  return sortProjects(
-    projects.filter((project) => project.visibility === "published"),
+export function getAllProjectsData(): Promise<Project[]> {
+  return readProjects(getAllProjects, getSupabaseProjects, []);
+}
+
+export function getPublishedProjectsData(): Promise<Project[]> {
+  return readProjects(getPublishedProjects, getSupabaseProjects, []);
+}
+
+export function getFeaturedProjectsData(): Promise<Project[]> {
+  return readProjects(
+    getFeaturedProjects,
+    async (client) => (await getSupabaseProjects(client)).filter((project) => project.featured),
+    [],
   );
 }
 
-function getFeaturedProjectsFrom(projects: readonly Project[]): Project[] {
-  return sortProjects(
-    projects.filter(
-      (project) => project.featured && project.visibility === "published",
-    ),
+export function getPublishedProjectBySlugData(slug: string): Promise<Project | undefined> {
+  return readProjects(
+    () => {
+      const project = getProjectBySlug(slug);
+      return project?.visibility === "published" ? project : undefined;
+    },
+    async (client) => (await readRows(publishedQuery(client).eq("slug", slug).limit(1)))[0],
+    undefined,
   );
 }
 
-function getRandomizerPoolFrom(projects: readonly Project[]): Project[] {
-  const settings: ProjectRandomizerSettings = projectRandomizerSettings;
-  const publishedEligibleProjects = projects.filter(
-    (project) =>
+export function getRandomizerPoolData(): Promise<Project[]> {
+  return readProjects(getRandomizerPool, async (client) => {
+    const settings: ProjectRandomizerSettings = projectRandomizerSettings;
+    return (await getSupabaseProjects(client)).filter((project) =>
       project.randomizerEligible &&
-      project.visibility === settings.defaultEligibleVisibility,
-  );
-
-  if (settings.mode === "curated_bucket") {
-    return sortProjects(
-      publishedEligibleProjects.filter((project) =>
-        settings.curatedBucketSlugs.includes(project.slug),
-      ),
+      project.visibility === settings.defaultEligibleVisibility &&
+      (settings.mode !== "curated_bucket" || settings.curatedBucketSlugs.includes(project.slug)),
     );
-  }
-
-  return sortProjects(publishedEligibleProjects);
+  }, []);
 }
 
-export async function getAllProjectsData(): Promise<Project[]> {
-  const { projects } = await loadProjectsData();
-  return sortProjects(projects);
-}
+export function getRelatedProjectsData(project: Project): Promise<Project[]> {
+  const relatedCount = 3;
+  return readProjects(
+    () => {
+      const candidates = getPublishedProjects().filter((item) => item.slug !== project.slug);
+      return [
+        ...candidates.filter((item) => item.category === project.category),
+        ...candidates.filter((item) => item.category !== project.category && item.priority === project.priority),
+        ...candidates.filter((item) => item.category !== project.category && item.priority !== project.priority),
+      ].slice(0, relatedCount);
+    },
+    async (client) => {
+      const candidates = () => publishedQuery(client)
+        .neq("slug", project.slug)
+        .order("order_index")
+        .order("featured_rank", { nullsFirst: false })
+        .order("title")
+        .order("id");
+      const groups = [
+        candidates().eq("category", project.category),
+        candidates().eq("priority", project.priority),
+        candidates(),
+      ];
 
-export async function getPublishedProjectsData(): Promise<Project[]> {
-  const { projects, source } = await loadProjectsData();
-
-  if (source === "local") {
-    return getPublishedProjects();
-  }
-
-  return getPublishedProjectsFrom(projects);
-}
-
-export async function getFeaturedProjectsData(): Promise<Project[]> {
-  const { projects, source } = await loadProjectsData();
-
-  if (source === "local") {
-    return getFeaturedProjects();
-  }
-
-  return getFeaturedProjectsFrom(projects);
-}
-
-export async function getPublishedProjectBySlugData(
-  slug: string,
-): Promise<Project | undefined> {
-  const projects = await getPublishedProjectsData();
-  return projects.find((project) => project.slug === slug);
-}
-
-export async function getRandomizerPoolData(): Promise<Project[]> {
-  const { projects, source } = await loadProjectsData();
-
-  if (source === "local") {
-    return getRandomizerPool();
-  }
-
-  return getRandomizerPoolFrom(projects);
-}
-
-export async function getRelatedProjectsData(
-  project: Project,
-): Promise<Project[]> {
-  const publishedProjects = (await getPublishedProjectsData()).filter(
-    (candidate) => candidate.slug !== project.slug,
-  );
-
-  const preferredProjects = [
-    ...publishedProjects.filter(
-      (candidate) => candidate.category === project.category,
-    ),
-    ...publishedProjects.filter(
-      (candidate) => candidate.priority === project.priority,
-    ),
-    ...publishedProjects,
-  ];
-
-  const seenSlugs = new Set<string>();
-
-  return preferredProjects
-    .filter((candidate) => {
-      if (seenSlugs.has(candidate.slug)) {
-        return false;
+      const related = new Map<string, Project>();
+      for (const group of groups) {
+        // At most three candidates per group can contribute to the top three.
+        // An unrestricted final group also includes null category/priority.
+        let offset = 0;
+        while (offset < relatedCount) {
+          const page = await readRows(group.range(offset, relatedCount - 1));
+          if (!page.length) break;
+          for (const candidate of page) {
+            related.set(candidate.slug, candidate);
+            if (related.size === relatedCount) return [...related.values()];
+          }
+          offset += page.length;
+        }
       }
-
-      seenSlugs.add(candidate.slug);
-      return true;
-    })
-    .slice(0, 3);
+      return [...related.values()];
+    },
+    [],
+  );
 }
 
 export function getProjectsDataSourceStatus(): ProjectsDataSourceStatus {

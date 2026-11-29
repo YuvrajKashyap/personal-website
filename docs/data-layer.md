@@ -209,7 +209,7 @@ These pages remain local:
 - Collaborate.
 - Contact.
 
-Local content fallback also remains for Projects when Supabase is missing, unset, or unavailable in `auto` mode.
+In `auto` mode, Projects uses bundled content when Supabase is unconfigured. Once a public client is configured, Supabase controls publication status. If a read fails, the affected project list is empty or the detail route is unavailable. This prevents previously withdrawn projects from reappearing during an outage.
 
 ## 16. Deferred To Later Steps
 

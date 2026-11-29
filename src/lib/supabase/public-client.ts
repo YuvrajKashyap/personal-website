@@ -13,6 +13,7 @@ export function createSupabasePublicClient(): SupabaseClient<Database> | null {
   }
 
   return createClient<Database>(config.url, config.key, {
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
     auth: {
       autoRefreshToken: false,
       detectSessionInUrl: false,

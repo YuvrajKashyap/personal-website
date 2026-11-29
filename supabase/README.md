@@ -31,9 +31,9 @@ If the Supabase CLI is not available or not authenticated:
 
 1. Open the project dashboard.
 2. Open SQL Editor.
-3. Open `supabase/migrations/20260620165000_initial_schema.sql` locally.
-4. Paste the migration SQL into the SQL Editor.
-5. Run it once.
+3. Identify the migrations in `supabase/migrations/` that the target database has yet to apply.
+4. Open each pending migration in timestamp order and paste its SQL into the SQL Editor.
+5. Run each file once and verify it succeeds before continuing.
 6. Confirm the tables exist in the `public` schema.
 7. Confirm Row Level Security is enabled on every table.
 8. Confirm `submissions` has no public insert policy.
@@ -91,7 +91,7 @@ Do not guess the Auth user id or email.
 - Public users cannot read `admin_users`, `submissions`, or `content_audit_log`.
 - Public users cannot insert `submissions` yet.
 - Authenticated active site admins can manage content tables.
-- Admin user management is restricted to active owners/admins or manual service-role SQL.
+- After the permissions migration, active admins can manage non-owner memberships. Owner memberships require an active owner or a privileged database operator. Concurrent membership changes preserve the last active owner.
 
 ## Deferred Work
 

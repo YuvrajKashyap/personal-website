@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { createVideoLens, type VideoLensSource } from "@/components/effects/video-lens";
+import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 /**
  * Makes the hero respond to the cursor as a mass.
@@ -16,13 +17,14 @@ import { createVideoLens, type VideoLensSource } from "@/components/effects/vide
  */
 export function HeroLens() {
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const section = anchorRef.current?.closest("section");
     const lensCanvas = section?.querySelector<HTMLCanvasElement>("canvas.home-hero-lens");
     const underCanvas = section?.querySelector<HTMLCanvasElement>("canvas.home-hero-lens-under");
     if (!lensCanvas || !section) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion || prefersReducedMotion()) return;
     if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
     const lens = createVideoLens(lensCanvas);
@@ -191,9 +193,10 @@ export function HeroLens() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
+      lensCanvas.dataset.active = "false";
       lens.dispose();
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <span ref={anchorRef} hidden />

@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { heroMedia } from "@/config/media";
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type HeroVideoMedia = (typeof heroMedia)["singularity"];
 type HeroVideoVariant = "dark" | "light";
@@ -220,6 +221,7 @@ export function HeroVideoBackground({
   variant = "dark",
 }: HeroVideoBackgroundProps) {
   const media = heroMedia.singularity;
+  const reducedMotion = usePrefersReducedMotion();
   const isDesktopViewport = useSyncExternalStore(
     subscribeToDesktopViewport,
     getDesktopViewportSnapshot,
@@ -244,11 +246,13 @@ export function HeroVideoBackground({
         />
       </picture>
 
-      <HeroVideoLayer
-        key={videoViewport}
-        media={media}
-        viewport={videoViewport}
-      />
+      {!reducedMotion && (
+        <HeroVideoLayer
+          key={videoViewport}
+          media={media}
+          viewport={videoViewport}
+        />
+      )}
       {/* Drawn by HeroLens: the footage redrawn through the cursor's lens. It
           sits here, above the video and under this layer's own washes, so it
           inherits exactly the treatment the footage gets in each theme. */}

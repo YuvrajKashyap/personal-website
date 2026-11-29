@@ -113,7 +113,7 @@ Only verified public social links are publicly readable.
 
 `content_audit_log` prepares for future admin history.
 
-It has no public read policy. Admins can read and insert audit rows. Update and delete behavior should stay conservative.
+After the permissions migration, active owners and admins can read audit history. Database triggers record each tracked row mutation and flag the entry with `database_recorded`. Older entries retain a false flag. Trigger entries contain the operation, table, row ID, database timestamp and authenticated actor when present. Private message bodies stay out of these entries.
 
 ## 12. RLS Strategy
 
@@ -162,9 +162,8 @@ Authenticated active site admins can manage:
 - randomizer settings and items
 - content pages and blocks
 - tracker rows
-- submissions
 
-Admin user management is limited to active owners/admins or manual service-role SQL.
+Active owners and admins can read submissions and update their processing status. Only owners can delete submissions. Owners and admins can manage non-owner memberships. Changes to owner memberships require an owner or a privileged database operator. Once the first active owner exists, membership changes must preserve at least one active owner.
 
 ## 15. Step 32 Submissions Boundary
 

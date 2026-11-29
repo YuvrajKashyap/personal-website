@@ -143,6 +143,7 @@ export type Database = {
         alt: string | null;
         theme: string;
         status: string;
+        show_on_archive_card: boolean;
         note: string | null;
         sort_order: number;
         created_at: string;

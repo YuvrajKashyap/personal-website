@@ -8,6 +8,7 @@ import {
   getPublishedProjectBySlugData,
   getRelatedProjectsData,
 } from "@/lib/projects";
+import { getSupabaseDataLayerConfig } from "@/lib/supabase/config";
 import { createProjectMetadata } from "@/lib/seo/metadata";
 
 type ProjectDetailRouteProps = {
@@ -16,10 +17,13 @@ type ProjectDetailRouteProps = {
   }>;
 };
 
-export async function generateStaticParams() {
-  const projects = await getPublishedProjectsData();
-  return projects.map((project) => ({ slug: project.slug }));
-}
+const { mode, isConfigured } = getSupabaseDataLayerConfig();
+
+// An empty static-params list still enables on-demand static generation.
+// Remote publication instead needs a genuinely dynamic detail route.
+export const generateStaticParams = mode !== "local" && isConfigured
+  ? undefined
+  : async () => (await getPublishedProjectsData()).map((project) => ({ slug: project.slug }));
 
 export async function generateMetadata({
   params,

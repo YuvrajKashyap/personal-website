@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 /** The elements whose styles read `--dive` (see the hero dive in globals.css). */
 const DIVE_TARGETS =
@@ -22,11 +23,12 @@ const DIVE_TARGETS =
  */
 export function HeroDive() {
   const ref = useRef<HTMLSpanElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const section = ref.current?.closest("section");
     if (!section) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion || prefersReducedMotion()) return;
 
     const targets = Array.from(section.querySelectorAll<HTMLElement>(DIVE_TARGETS));
     let frame = 0;
@@ -69,7 +71,7 @@ export function HeroDive() {
       window.removeEventListener("scroll", onScroll);
       for (const target of targets) target.style.removeProperty("--dive");
     };
-  }, []);
+  }, [reducedMotion]);
 
   return <span ref={ref} hidden />;
 }

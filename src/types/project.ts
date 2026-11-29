@@ -85,6 +85,7 @@ export type ProjectDetailSection = {
   title: string;
   body: string;
   eyebrow?: string;
+  items?: string[];
 };
 
 export type Project = {

@@ -4,9 +4,12 @@ import { privateAuthRedirect } from "@/lib/supabase/redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  // Next normalizes numeric loopback hosts in nextUrl. The browser retains
+  // the actual request authority in its Origin header and cookie scope.
+  const host = request.headers.get("host");
+  const origin = request.nextUrl.protocol + "//" + host;
   const headers = { "Cache-Control": "private, no-store" };
-  if (request.headers.get("origin") !== origin) {
+  if (!host || request.headers.get("origin") !== origin) {
     return new Response("Invalid request origin.", { status: 403, headers });
   }
 

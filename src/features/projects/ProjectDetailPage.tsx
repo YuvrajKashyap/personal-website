@@ -278,7 +278,14 @@ export function ProjectDetailPage({
                         <p className="text-mono-label">{section.eyebrow}</p>
                       ) : null}
                       <h4 className="text-card-title">{section.title}</h4>
-                      <p className="text-body">{section.body}</p>
+                      {section.body ? <p className="text-body">{section.body}</p> : null}
+                      {section.items?.length ? (
+                        <ul className="project-detail-list">
+                          {section.items.map((item, index) => (
+                            <li key={index}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </article>
                   ))}
                 </div>

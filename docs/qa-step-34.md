@@ -286,3 +286,9 @@ Step 35 extends this QA with the final taste, founder/builder, content, route, r
 Follow-up evidence lives in `docs/final-launch-audit.md`.
 
 Step 35 also fixed a 1024px public-header overflow by moving the desktop navigation breakpoint from `lg` to `xl`.
+
+## November 2026 follow-up
+
+Compared both Home themes and all 24 bundled project detail pages against their pre-change production HTML. Visible text, headings, links, images, classes and media elements matched on all 26 pages. This comparison covers rendered markup. It does not measure pixels on physical devices.
+
+In a mounted Home hero test, changing the reduced-motion preference disposed the lens, cleared the scroll effect and removed the video while preserving the poster. Switching back restored the effects. Local production HTTP checks covered both theme cookies, every bundled project route, an unknown slug, sitemap, robots and the logout origin check.
