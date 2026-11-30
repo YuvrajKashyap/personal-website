@@ -1929,6 +1929,18 @@ html[data-theme="light"] .hero-name-line {
   );
 }
 
+.home-sections[data-home-variant="dark"] {
+  /* The first chapter's glow extends into the hero overlap. Fade the
+     whole incoming scene so overflow clipping can't cut a line through it. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(0 0 0 / 0.15) calc(var(--home-transition-depth) * 0.25),
+    rgb(0 0 0 / 0.85) calc(var(--home-transition-depth) * 0.75),
+    black var(--home-transition-depth)
+  );
+}
+
 .home-sections[data-home-variant="light"] {
   --home-flow-bg: #f7efe3;
   --home-flow-glass: rgb(255 250 242 / 0.68);
@@ -3072,32 +3084,90 @@ html[data-theme="light"] .resume-download:focus-visible {
   font-size: 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
-  transition:
-    color 260ms ease,
-    text-shadow 260ms ease;
+  /* Reserve the excerpt space while its text fades off the cover. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  opacity: var(--excerpt-opacity, 1);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.project-tile-extension {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: grid;
+  grid-template-rows: var(--description-row, 0fr);
+  transition: grid-template-rows var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.project-tile-extension > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.project-tile-extension p {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--home-flow-border-strong);
+  border-top: 0;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .project-card:not(:hover):not(:focus-within) .project-tile-summary {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+  .project-grid > :is(:hover, :focus-within) {
+    z-index: 2;
   }
+
+  .project-card:is(:hover, :focus-within) {
+    --description-row: 1fr;
+    --excerpt-opacity: 0;
+    --title-shift: 3.075rem;
+    --cover-bottom-radius: 0;
+  }
+}
+
+.project-card[data-expanded] {
+  --description-row: 1fr;
+  --excerpt-opacity: 0;
+  --title-shift: 3.075rem;
+  --cover-bottom-radius: 0;
+}
+
+.project-tile-thumb {
+  border-end-start-radius: var(--cover-bottom-radius, 1rem);
+  border-end-end-radius: var(--cover-bottom-radius, 1rem);
+}
+
+.project-tile:focus-visible .project-tile-preview {
+  clip-path: none !important;
+  opacity: 1;
 }
 
 @media (hover: none), (pointer: coarse) {
-  html[data-motion-ready] .project-card:not([data-expanded]) .project-tile-summary {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+  .project-tile-extension {
+    position: relative;
+    inset: auto;
+  }
+
+  html:not([data-motion-ready]) .project-card {
+    --description-row: 1fr;
+    --excerpt-opacity: 0;
+    --title-shift: 3.075rem;
+    --cover-bottom-radius: 0;
   }
 }
 
-.project-tile:hover .project-tile-summary {
-  color: rgb(242 238 226 / 0.97);
-  text-shadow: 0 1px 10px rgb(5 6 10 / 0.85);
+@media (prefers-reduced-motion: reduce) {
+  .project-tile-extension,
+  .project-tile-summary {
+    transition: none;
+  }
 }
 
 /* Quiet single-line stack readout: no chip boxes, just mono text and dots */
@@ -3129,18 +3199,18 @@ html[data-theme="light"] .resume-download:focus-visible {
   color: var(--home-flow-border-strong);
 }
 
-.project-tile:hover .project-tile-stack li {
+.project-tile:is(:hover, :focus-visible) .project-tile-stack li {
   color: var(--accent-strong, var(--accent));
   text-shadow: 0 1px 8px rgb(5 6 10 / 0.9);
 }
 
 /* Light theme's accent-strong is a dark maroon that vanishes against the
    preview scrim; use a bright red that stays legible over the image. */
-html[data-theme="light"] .project-tile:hover .project-tile-stack li {
+html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
   color: #ff7261;
 }
 
-.project-tile:hover .project-tile-stack li + li::before {
+.project-tile:is(:hover, :focus-visible) .project-tile-stack li + li::before {
   color: rgb(233 228 214 / 0.55);
 }
 
@@ -3156,8 +3226,9 @@ html[data-theme="light"] .project-tile:hover .project-tile-stack li {
     text-shadow 260ms ease;
 }
 
-.project-tile:hover .project-tile-thumb-copy strong {
-  transform: translateX(4px);
+.project-tile:is(:hover, :focus-visible) .project-tile-thumb-copy strong,
+.project-card[data-expanded] .project-tile-thumb-copy strong {
+  transform: translateY(var(--title-shift, 0));
   color: #f8f4e9;
   text-shadow: 0 1px 18px rgb(5 6 10 / 0.6);
 }

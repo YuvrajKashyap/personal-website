@@ -220,75 +220,75 @@ function ProjectTileBody({
   const { archiveLink, archiveCover } = project;
 
   const tileContent = (
-    <motion.div
-      className="project-tile-inner"
-      style={
-        shouldReduceMotion
-          ? undefined
-          : { rotateX, rotateY, transformPerspective: 900 }
-      }
-      onPointerEnter={shouldReduceMotion ? undefined : onPointerEnter}
-      onPointerMove={shouldReduceMotion ? undefined : onPointerMove}
-      onPointerLeave={shouldReduceMotion ? undefined : onPointerLeave}
-    >
-      <div className="project-tile-thumb" data-category={project.category}>
-        <motion.span
-          className="project-tile-preview"
-          style={
-            shouldReduceMotion
-              ? undefined
-              : finePointer
-                ? { clipPath: previewClip }
-                : // clipPath must be explicitly cleared: the server render
-                  // assumes a fine pointer and its stale inline circle(0%)
-                  // would otherwise keep the faded-in preview invisible
-                  { opacity: hover, clipPath: "none" }
-          }
-          aria-hidden="true"
-        >
-          <motion.img
-            src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
-            alt=""
-            loading="lazy"
-            decoding="async"
+    <>
+      <div className="project-tile-inner" onPointerMove={shouldReduceMotion ? undefined : onPointerMove}>
+        <div className="project-tile-thumb" data-category={project.category}>
+          <motion.span
+            className="project-tile-preview"
             style={
               shouldReduceMotion
                 ? undefined
-                : {
-                    x: previewShiftX,
-                    y: previewShiftY,
-                    scale: previewScale,
-                  }
+                : finePointer
+                  ? { clipPath: previewClip }
+                  : // clipPath must be explicitly cleared: the server render
+                    // assumes a fine pointer and its stale inline circle(0%)
+                    // would otherwise keep the faded-in preview invisible
+                    { opacity: hover, clipPath: "none" }
             }
-          />
-          <span className="project-tile-preview-scrim" />
-        </motion.span>
-        <span className="project-tile-corner is-tl" aria-hidden="true" />
-        <span className="project-tile-corner is-tr" aria-hidden="true" />
-        <span className="project-tile-corner is-bl" aria-hidden="true" />
-        <span className="project-tile-corner is-br" aria-hidden="true" />
-        <div className="project-tile-thumb-copy">
-          <strong>{project.title}</strong>
-          <p id={descriptionId} className="project-tile-summary">{project.description}</p>
-          {project.stack.length > 0 ? (
-            <ul className="project-tile-stack" aria-label="Tech stack">
-              {project.stack.slice(0, 3).map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-        <span className="project-tile-scan" aria-hidden="true" />
-        {shouldReduceMotion ? null : (
-          <motion.span
-            className="project-tile-glare"
-            style={{ background: glare }}
             aria-hidden="true"
-          />
-        )}
-        {archiveLink && <span className="project-tile-open" aria-hidden="true"><span>↗</span></span>}
+          >
+            <motion.img
+              src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              style={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      x: previewShiftX,
+                      y: previewShiftY,
+                      scale: previewScale,
+                      rotateX,
+                      rotateY,
+                      transformPerspective: 900,
+                    }
+              }
+            />
+            <span className="project-tile-preview-scrim" />
+          </motion.span>
+          <span className="project-tile-corner is-tl" aria-hidden="true" />
+          <span className="project-tile-corner is-tr" aria-hidden="true" />
+          <span className="project-tile-corner is-bl" aria-hidden="true" />
+          <span className="project-tile-corner is-br" aria-hidden="true" />
+          <div className="project-tile-thumb-copy">
+            <strong>{project.title}</strong>
+            <p aria-hidden="true" className="project-tile-summary">{project.description}</p>
+            {project.stack.length > 0 ? (
+              <ul className="project-tile-stack" aria-label="Tech stack">
+                {project.stack.slice(0, 3).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <span className="project-tile-scan" aria-hidden="true" />
+          {shouldReduceMotion ? null : (
+            <motion.span
+              className="project-tile-glare"
+              style={{ background: glare }}
+              aria-hidden="true"
+            />
+          )}
+          {archiveLink && <span className="project-tile-open" aria-hidden="true"><span>↗</span></span>}
+        </div>
       </div>
-    </motion.div>
+      <div className="project-tile-extension">
+        <div>
+          <p id={descriptionId}>{project.description}</p>
+        </div>
+      </div>
+    </>
   );
 
   // The in-view styles only target elements inside the link, so the flag
@@ -314,7 +314,12 @@ function ProjectTileBody({
   );
 
   return (
-    <div className="project-card" data-expanded={expanded || undefined}>
+    <div
+      className="project-card"
+      data-expanded={expanded || undefined}
+      onPointerEnter={shouldReduceMotion ? undefined : onPointerEnter}
+      onPointerLeave={shouldReduceMotion ? undefined : onPointerLeave}
+    >
       {card}
       <button
         type="button"
