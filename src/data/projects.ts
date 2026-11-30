@@ -5,8 +5,8 @@ export const projects = [
     id: "project_yuvraj_skills",
     slug: "yuvraj-skills",
     title: "Yuvraj Skills",
-    summary: "Some of the engineering playbooks I use with coding agents, from turning a product idea into a build plan to tracking down failures and checking the fix in a running app.",
-    description: "I published some of the playbooks I use with coding agents. Install one to turn a product brief into a frontend plan or backend contract, or to trace a bug from its first symptom through a fix you can verify in the running app.",
+    summary: "Yuvraj Skills packages some of the engineering playbooks I use with coding agents as individually installable Markdown files.",
+    description: "Yuvraj Skills packages some of the engineering playbooks I use with coding agents as individually installable Markdown files. One turns a product brief into a backend contract. Another follows a bug from the first reproducible symptom through checking the fix in the running app. You can use one workflow without adopting the rest of my setup. These are instructions I kept needing on different projects, so it made sense to write them down once and publish the ones other people could use.",
     category: "developer_tooling",
     type: "system",
     status: "portfolio_ready",
@@ -26,8 +26,8 @@ export const projects = [
     slug: "cyc-website",
     title: "Consult Your Community at UT Dallas",
     shortTitle: "CYC at UT Dallas",
-    summary: "I built the UT Dallas chapter site for a national consulting network that reports one million hours of pro bono work. Dallas business owners can bring a real business question directly to a student team.",
-    description: "I built the UT Dallas site for Consult Your Community. A Dallas business owner can see what a student consulting engagement involves and send a project inquiry directly to the chapter officers who review it.",
+    summary: "The UT Dallas Consult Your Community site routes consulting inquiries from Dallas businesses to the chapter officers who review them.",
+    description: "The UT Dallas Consult Your Community site uses TypeScript to route project inquiries to the chapter officers who review them. It gives local businesses seeking pro bono consulting and founders with a pricing or product question separate ways to describe the work. Sample questions help owners decide whether the chapter is a fit before reaching out. CYC reports about a million hours of pro bono consulting nationally. My reason for building the chapter site was local. A Dallas owner should be able to tell what our team can help with and how to reach us.",
     category: "product_system",
     type: "website",
     status: "live",
@@ -49,8 +49,8 @@ export const projects = [
     id: "project_books",
     slug: "books",
     title: "Yuvraj's Bookshelf",
-    summary: "An interactive shelf of the books I read. Browse by theme and open a book to explore it.",
-    description: "I wanted my reading list to feel like browsing an actual shelf. Pick a subject, scan the covers, and open a book that catches your eye. The public collection and my private reading room live in the same app.",
+    summary: "My bookshelf is a TypeScript app with a public reading catalogue and a separate private reading room.",
+    description: "My bookshelf is a TypeScript app with a public reading catalogue and a separate private reading room. The public view groups books by subject and lets you open a title directly from the shelf. Someone browsing can see what sits alongside a book they already know, and I can use the same app for my own reading. I built it around how I actually pick books. Most of the time I know what I'm in the mood to learn about before I know the title.",
     category: "product_system",
     type: "app",
     status: "live",
@@ -73,8 +73,8 @@ export const projects = [
     slug: "eon",
     title: "Eon",
     eyebrow: "HackUTA 2026",
-    summary: "I wanted to sketch an idea with someone on FaceTime using just my voice. With Eon, either caller can ask for a 3D model, point out a part, and talk through the next change together.",
-    description: "I wanted two people on FaceTime to be able to sketch an idea out loud. Ask Eon to draw a drone, pick a rotor, and ask how it works. It answers while both callers see the same 3D model. I worked on the call avatar and the memory that lets you pick up the design on your next call.",
+    summary: "Eon turns a spoken request into a 3D model that two people can edit together on a video call.",
+    description: "Eon lets two people build and revise a 3D model by talking to each other on a video call. Three.js renders the model, and LiveKit carries the scene as a shared video track. Eon can answer a question about the selected part while updating the drawing, and Studio saves revisions for the next call. At HackUTA we used it to design a drone out loud. The idea came from trying to explain a shape over FaceTime and wishing either person could just change the drawing.",
     problem: "On a call, I can say ‘this part right here’ and still leave the other person guessing. Even a screen share puts one person in charge of the drawing. I wanted both callers to be able to change the same picture as they talked.",
     solution: "Eon listens for its name, takes the conversation and selected part into account, and answers out loud while updating the scene. LiveKit carries the rendered scene as a video track. Studio keeps the views and revisions so the conversation can pick up where it left off.",
     detailSections: [
@@ -84,7 +84,7 @@ export const projects = [
         body: "An Electron renderer draws the Three.js scene. The shared viewer lets either person rotate the model or select a part. That selection goes into Eon’s next turn, so a request like ‘show me this from the side’ has a specific object to refer to.",
       },
     ],
-    whatItProves: "At HackUTA, I worked on the 3D call avatar and on carrying memory into a follow-up call. I cared about two small moments in particular. The avatar should only look busy when Eon is actually answering, and callers should be able to return to a design without describing it all over again.",
+    whatItProves: "Both callers can revise the same model during a call and reopen the design in a later session.",
     category: "ai_systems",
     type: "app",
     status: "portfolio_ready",
@@ -113,9 +113,9 @@ export const projects = [
     shortTitle: "LegacyDiff",
     eyebrow: "Software modernization",
     summary:
-      "Compare old and rewritten software, investigate differences with AI, and turn reviewed behavior decisions into runnable acceptance tests.",
+      "LegacyDiff compares an old Python program with its rewrite and turns decisions about how the code should behave into runnable tests.",
     description:
-      "A rewrite can pass every comparison and still copy a bug. LegacyDiff runs old and new Python code on the same inputs, then checks both against the requirements. Once a reviewer decides which behavior to keep, that decision becomes a runnable test.",
+      "LegacyDiff runs an old Python implementation and its rewrite on identical inputs, then checks both against the written requirements. In the React workspace, Nemotron agents investigate discrepancies and a reviewer can turn a decision into a runnable acceptance test. SpacetimeDB ties the approval to the exact versions under review, so a later edit can't inherit it. What interested me was the case where the rewrite fixes a bug. A comparison can tell you the programs disagree, but deciding which behavior to keep takes evidence.",
     category: "developer_tooling",
     type: "platform",
     status: "active_build",
@@ -189,9 +189,9 @@ export const projects = [
     shortTitle: "AWS Hack26",
     eyebrow: "Manufacturing decision support",
     summary:
-      "Manufacturing maintenance demo connecting model comparisons, a 3D technician console, and persistent simulated review workflows.",
+      "Our AWS Hack26 demo compares five families of predictive maintenance models and maps their warnings onto a 3D machining cell.",
     description:
-      "At AWS Hack26, I worked on a maintenance demo built around a 3D machining cell. Pick a machine warning, compare what different models flag on the same synthetic sensor data, and record whether you’d send a technician to investigate.",
+      "Our AWS Hack26 demo compares five families of predictive maintenance models on synthetic machine data. A Streamlit console connects the scikit-learn results to a 3D machining cell, so a technician can select a part, compare warnings, and save an inspection decision in SQLite. The reviews persist, including when two people try to update the same one. The part that interested me came after the model produced a score. I wanted to see what someone standing in front of the machine would need to know to act on it.",
     category: "ai_systems",
     type: "system",
     status: "active_build",
@@ -267,9 +267,9 @@ export const projects = [
     shortTitle: "Aletheia",
     eyebrow: "Flagship build",
     summary:
-      "Hybrid search platform running keyword and vector retrieval with reranking, evaluation pipelines, and ranking observability.",
+      "Aletheia searches the same collection by keyword and by meaning, then reranks the results from OpenSearch and Qdrant together.",
     description:
-      "I wanted to know when searching by meaning beats matching the exact words. Aletheia runs both searches on the same query, reranks the combined results, and lets me score a ranking change against a fixed set of queries.",
+      "Aletheia runs keyword search in OpenSearch and vector search in Qdrant behind one FastAPI endpoint, then merges and reranks the results. Its evaluation pipeline runs a fixed set of queries so I can inspect which documents moved and score the change. That's handy when an exact name matters more than a semantic match, or when a good result uses completely different wording. I built this to find out when vector search actually earns its place in the stack.",
     category: "ai_systems",
     type: "platform",
     status: "active_build",
@@ -343,9 +343,9 @@ export const projects = [
     shortTitle: "Atlas",
     eyebrow: "Flagship build",
     summary:
-      "Distributed crawl, extraction, versioning, and search platform with an on-demand AWS runtime.",
+      "Atlas crawls public websites across multiple workers, extracts the page text, and builds a searchable index with a history of each page.",
     description:
-      "I built the part of a search engine that happens before anyone types a query. Atlas crawls public pages, extracts the text, and keeps a version history as pages change. The crawler and search index run on AWS infrastructure I can spin up on demand.",
+      "Atlas is a distributed web crawler and search index built with Python, Redis, PostgreSQL, and OpenSearch. Workers fetch public pages on demand on AWS, extract the text, and keep revisions as the source changes. A search result can lead back to the version of the page that produced it, even after an edit. I wanted to build the part of a search engine you never interact with directly and understand how much of a good result depends on what happens before the query.",
     category: "search_infrastructure",
     type: "platform",
     status: "active_build",
@@ -416,9 +416,9 @@ export const projects = [
     shortTitle: "Vision Lock",
     eyebrow: "Computer vision system",
     summary:
-      "Local real-time object detection, multi-object tracking, target ranking, and gesture control with a text-defined vocabulary.",
+      "Vision Lock detects objects you name and follows a selected target through a live camera feed, all on the local GPU.",
     description:
-      "Type what you want to find on camera, then click or gesture to track it as it moves. Vision Lock runs locally and shows frame drops, latency, and GPU load as you use it. Camera frames stay out of storage.",
+      "Vision Lock detects objects you name with YOLO-World and tracks them through a live camera feed with BoT-SORT. You can lock onto a target with a click or hand gesture and inspect a second model's ranking of the cropped image. The WebSocket pipeline keeps one frame in flight to avoid a backlog. On a recorded RTX 4060 run, median end-to-end latency was 64 ms. I was curious how much work happens between a model recognizing an object once and a person being able to follow it as it moves.",
     category: "ai_systems",
     type: "system",
     status: "portfolio_ready",
@@ -528,9 +528,9 @@ export const projects = [
     shortTitle: "JARVIS",
     eyebrow: "Personal intelligence system",
     summary:
-      "Local-first personal intelligence spanning memory, voice, tools, permissions, and continuity across a Windows desktop and phone companion.",
+      "JARVIS connects a Windows desktop assistant and a phone companion to the same local memory and tools.",
     description:
-      "I built a local-first voice assistant that keeps its memory and tool permissions when I switch models. A Windows desktop app connects speech, local search, and tools. A separate policy layer decides which proposed actions can run.",
+      "JARVIS connects a Tauri desktop app and a phone companion to the same local assistant. A Python runtime handles voice and tools, SQLite keeps the memory, and a separate policy layer decides which proposed actions need approval. I can switch models, continue a conversation on another device, and keep the permissions I've already set. That continuity was the reason to build it. I'd like to try a better model when one comes along without having to start over with my own assistant.",
     category: "personal_os",
     type: "system",
     status: "active_build",
@@ -612,9 +612,9 @@ export const projects = [
     shortTitle: "WorldState",
     eyebrow: "Spatial intelligence prototype",
     summary:
-      "Local-first visual memory that turns ordinary camera input into a persistent, queryable model of a physical workspace.",
+      "WorldState turns camera observations into a searchable history of where objects were and what changed in a room.",
     description:
-      "A camera can show me what’s on my desk right now. I wanted to ask where something was last seen. WorldState keeps a spatial history of objects and changes, and ties each answer back to the observations that support it.",
+      "WorldState builds a local, searchable history of a room from camera observations. The Python backend records objects, positions, and changes over time, and a React and Three.js interface lets you inspect the scene. A last-seen result points back to the observation behind it, with enough context to judge how certain it is. I started with a question I'd actually ask about my desk. Where did I last see this thing? Answering that meant giving the camera a memory that survives the current frame.",
     category: "ai_systems",
     type: "system",
     status: "active_build",
@@ -695,9 +695,9 @@ export const projects = [
     shortTitle: "Answer Map",
     eyebrow: "Targeted work sample",
     summary:
-      "Realtime conversation intelligence built for Cluely that maps compound questions and verifies coverage against exact transcript evidence.",
+      "Answer Map tracks which parts of an interview question the speaker has answered and ties each one to the exact words in the transcript.",
     description:
-      "I built this interview copilot for a pitch to Cluely. It breaks a multipart question into individual asks, offers live guidance, and marks each part answered only when it can point to the exact words in the finalized transcript.",
+      "Answer Map uses OpenAI Realtime and a TypeScript backend to track the individual questions inside a live interview. It offers cues while someone is speaking, but only marks a question answered when it can quote the relevant words in the finalized transcript. If a newer turn arrives, the backend cancels stale analysis so an old answer can't overwrite the current one. I built it for a pitch to Cluely. I picked multipart questions because it's surprisingly easy to give a good answer to the first half and forget there was a second.",
     category: "ai_systems",
     type: "app",
     status: "portfolio_ready",
@@ -800,9 +800,9 @@ export const projects = [
     shortTitle: "Website",
     eyebrow: "Live build",
     summary:
-      "This site: a fully custom Next.js build with a hand-rolled motion system, two complete visual themes, and a canvas-rendered contact hologram.",
+      "This portfolio runs two visual themes from one Next.js app, with distinct layouts, scroll-driven motion, and an interactive contact globe drawn on canvas.",
     description:
-      "I designed and built the site you’re using. One Next.js app powers two distinct visual themes, scroll-driven motion, and a contact globe drawn on canvas. The navigation and project archive also work with JavaScript turned off.",
+      "This portfolio runs two visual themes from one Next.js app. They share project data but have their own typography and layouts, with scroll effects built in Motion and an interactive contact globe drawn on canvas. The navigation and archive also work with JavaScript off, and I only have to edit one record when a project changes. I wanted the site itself to be something you could judge my frontend work by, right down to how a card responds when you move through it.",
     category: "personal_os",
     type: "website",
     status: "live",
@@ -878,9 +878,9 @@ export const projects = [
     shortTitle: "Chronos",
     eyebrow: "Live product",
     summary:
-      "Public proof-of-work dashboard backed by a private time-investment ledger I use every day.",
+      "Chronos tracks practice sessions in a private Postgres ledger and publishes selected lifetime totals for each skill.",
     description:
-      "I use Chronos to track how much time I invest in a skill over months and years. Its private ledger records individual sessions, while a public dashboard shows selected lifetime totals without exposing my daily schedule.",
+      "Chronos records practice sessions in a private Supabase Postgres ledger and serves selected lifetime totals through Next.js. The database enforces one active timer, and stopping it gives me a chance to count the session or skip it. The public dashboard can show how many hours have gone into a skill without exposing my daily schedule. I use it because a day is too short a window for most things I'm trying to get better at. I wanted a record I could come back to months later.",
     category: "product_system",
     type: "app",
     status: "live",
@@ -973,9 +973,9 @@ export const projects = [
     shortTitle: "Capital",
     eyebrow: "Product system",
     summary:
-      "Private financial command center for account state, cash flow, spending intent, and net worth.",
+      "Capital syncs my accounts through Plaid and combines bank transactions and manual entries in a private Postgres ledger.",
     description:
-      "I built Capital because a bank balance tells me very little about what changed this month. It brings my accounts, recurring expenses, and monthly plan into one private view so I can trace a change in net worth back to the transactions behind it.",
+      "Capital uses Plaid to sync my accounts and keeps bank transactions and manual entries in a private Postgres ledger behind a Next.js app. It puts recurring expenses, monthly plans, and changes in net worth in the same view. If a balance moves, I can trace it to specific transactions and check how much of the remaining money is already committed. I built it because I could get balances from my bank apps just fine. Figuring out what had changed across accounts was the part that took time.",
     category: "product_system",
     type: "app",
     status: "portfolio_ready",
@@ -1064,9 +1064,9 @@ export const projects = [
     shortTitle: "Dallas 3D",
     eyebrow: "Geospatial research",
     summary:
-      "Reproducible downtown Dallas model for height provenance, line-of-sight coverage, and A* routing.",
+      "This Python model turns 1,553 downtown Dallas building footprints into 3D geometry for testing sight lines and routing around buildings at different altitudes.",
     description:
-      "I turned 1,553 OpenStreetMap building footprints into a 3D model of downtown Dallas. Each building height is labeled with its source or estimation method, so someone running visibility or A* routing experiments can inspect the assumptions behind a result.",
+      "This Python pipeline turns 1,553 OpenStreetMap building footprints into a 3D model of downtown Dallas for visibility and A* routing experiments. GeoPandas and Shapely handle the geometry, and every building records the source or estimation method for its height. In one experiment, six observation points had line of sight to 224 of 240 sampled targets. I wanted to know how much confidence to put in a route when the map is missing heights. Keeping those assumptions on the buildings makes it possible to check.",
     category: "product_system",
     type: "experiment",
     status: "portfolio_ready",
@@ -1161,9 +1161,9 @@ export const projects = [
     shortTitle: "Northstar",
     eyebrow: "Explainable AI prototype",
     summary:
-      "Memory-first financial planning agent with inspectable, approval-gated reasoning.",
+      "Northstar runs repeatable stress tests on a synthetic portfolio and uses a financial planning agent to explain what changed.",
     description:
-      "I co-built Northstar to see what it would take to trust a financial planning agent. Give it a synthetic portfolio and a goal, run a stress scenario, and inspect the math and remembered assumptions behind its plan before approving a next step.",
+      "Northstar pairs a financial planning agent with repeatable portfolio stress tests. Python handles the scenario math separately from the agent's explanation, and the React workspace shows the assumptions the agent carried over from earlier conversations. A user can inspect the result on a synthetic portfolio before approving a proposed next step. What drew me to this project was figuring out which parts of a financial tool I'd trust a model to explain and which parts I'd want to calculate and check myself.",
     category: "ai_systems",
     type: "app",
     status: "portfolio_ready",
@@ -1249,9 +1249,9 @@ export const projects = [
     shortTitle: "Axis",
     eyebrow: "Product system",
     summary:
-      "Spatial personal alignment system for seeing drift, choosing the next move, and getting back to action.",
+      "Axis puts goals, routines, and current work on a shared map in a Next.js and Supabase app.",
     description:
-      "I wanted to see when the things getting my attention had drifted away from the things I said mattered. Axis puts goals, routines, and current focus on the same map so I can spot the gap and decide what to pick up next.",
+      "Axis is a Next.js and Supabase app that lays out goals, routines, and current work on the same map. The spatial layout lets me look at a goal alongside the things I'm actually doing about it. That's useful when a routine has survived on my calendar long after my priorities have changed. I built it because crossing everything off a list can feel like a productive week, even when the thing I care about hasn't moved.",
     category: "personal_os",
     type: "system",
     status: "needs_review",
@@ -1321,9 +1321,9 @@ export const projects = [
     shortTitle: "Arcade",
     eyebrow: "Supporting build",
     summary:
-      "Browser arcade platform with multiple playable games built in React and TypeScript.",
+      "Arcade runs several playable React and TypeScript games in the browser, each with its own input and collision handling.",
     description:
-      "I put these games in one browser arcade to experiment with how they feel to play. A small change to input timing or collision handling is obvious the moment you try it. Each game credits any adapted or third-party work.",
+      "Arcade brings several playable games into one React and TypeScript app. The individual game loops handle input and collisions, so a change to how a keypress registers or when two objects meet is something you can feel on the next round. Each game credits the third-party work it uses. Games gave me a good way to practice frontend timing. A screen can look completely finished and still feel off the second you try to play it.",
     category: "frontend_experience",
     type: "website",
     status: "needs_review",
@@ -1395,9 +1395,9 @@ export const projects = [
     shortTitle: "Beyond Chat",
     eyebrow: "AI workspace",
     summary:
-      "Agent workspace for governed execution, connected knowledge, and durable, reviewable outputs.",
+      "Beyond Chat gives an AI agent access to connected sources and web search, then saves its work separately from the conversation.",
     description:
-      "Beyond Chat gives AI-assisted work a place to live after the conversation ends. An agent can draw on connected knowledge and web search, then save structured outputs that a person can review, keep, and build on in a later run.",
+      "Beyond Chat is a React and FastAPI workspace where an agent can search connected material, query the web through Tavily, and save structured results for review. OpenRouter handles model routing, and the work survives the conversation that produced it. You can reopen a result and build on it in another run without digging up the prompt that got you there. I liked the idea of designing around the thing you wanted to keep after a chat was over.",
     category: "ai_systems",
     type: "app",
     status: "draft",
@@ -1468,9 +1468,9 @@ export const projects = [
     shortTitle: "Lucca's Hair",
     eyebrow: "Client work",
     summary:
-      "Production client website with a verified Square booking flow, responsive UI, local SEO, tests, and CI.",
+      "Lucca's Hair is a Next.js salon site with local search metadata and appointment booking through Square.",
     description:
-      "I built and shipped this site for Lucca’s Hair so clients could find the salon and book a visit from their phones. I wired up and verified the Square booking flow, added local search metadata, and set up tests to run on future changes.",
+      "The Lucca's Hair site connects a responsive Next.js frontend to the salon's Square booking flow. Local search metadata helps clients find the business, and automated checks run in CI as the site changes. I tested the handoff on the path that matters to a customer on a phone, from finding the salon to getting through to an appointment. My priority on this build was handing over something the salon could keep using after the initial launch.",
     category: "product_system",
     type: "website",
     status: "live",
@@ -1519,9 +1519,9 @@ export const projects = [
     shortTitle: "Sticky",
     eyebrow: "Live product",
     summary:
-      "Private, connected task command center with recurring work, reminders, Realtime sync, and an agent-ready API.",
+      "Sticky keeps recurring tasks and reminders in sync between my devices and the coding agents that work on them.",
     description:
-      "I use Sticky to keep recurring tasks and reminders in sync across sessions. Its PostgreSQL-backed API lets my agents update the same task list I see on screen, so work recorded by an automation shows up alongside my own edits.",
+      "Sticky is a TypeScript task manager backed by PostgreSQL, with recurring reminders, real-time updates, and an API my agents can use. The app and the agents write to the same task records. If an automation finishes something while I'm working elsewhere, I see the update when I open my list. I wanted to stop being the person who had to remember that the work was done and then go tell the task app about it.",
     category: "personal_os",
     type: "app",
     status: "live",
@@ -1578,9 +1578,9 @@ export const projects = [
     shortTitle: "Studio",
     eyebrow: "Frontend design library",
     summary:
-      "A frontend design library with responsive previews, editable source downloads, and ready-to-host websites.",
+      "Studio lets you preview frontend designs at different screen sizes and download either the editable source or a static site ready to host.",
     description:
-      "My frontend experiments kept ending up in separate folders. I built Studio so I could try them side by side at different screen sizes. Each design comes with editable source and a static build you can host yourself.",
+      "Studio is a React and TypeScript gallery that discovers independent frontend designs from their project folders. Each design has responsive previews, editable source, and a static build you can download and host without the gallery. That makes it easy to compare a layout on desktop and mobile, then take just the design you want. I kept making frontend experiments in separate folders and losing track of the ones worth revisiting. Studio gave me a reason to finish them well enough for someone else to use.",
     category: "frontend_experience",
     type: "platform",
     status: "live",
@@ -1658,9 +1658,9 @@ export const projects = [
     shortTitle: "R2P Automation",
     eyebrow: "Developer tooling",
     summary:
-      "Operator-controlled Selenium workflow for authorized guest parking registration, with review-first defaults, tests, and CI.",
+      "This Python and Selenium tool fills out an authorized guest parking registration from private configuration and pauses for review before submission.",
     description:
-      "Guest parking meant filling out the same form over and over. I used Selenium to prepare it from private configuration, then stop for a human review before submission. The workflow has automated tests that run in CI.",
+      "This Python and Selenium tool prepares an authorized guest parking registration using details from private configuration. It fills the repetitive fields and pauses with the form ready for review. I can check the vehicle and registration before anything is submitted, and automated tests run in CI when the workflow changes. This one came out of doing the same chore enough times. The details rarely changed, so typing them again was an easy bit of effort to save.",
     category: "developer_tooling",
     type: "experiment",
     status: "portfolio_ready",

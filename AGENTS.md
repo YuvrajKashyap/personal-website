@@ -98,6 +98,7 @@ Alternate light mode is Ivory Observatory: ivory and beige editorial premium int
 - Treat `FormShell` as a wrapper. Use it with real form behavior only when the assigned step adds that backend boundary.
 - Keep internal page placeholders honest and clearly bounded.
 - Keep admin routes outside the public template system unless an assigned step changes that boundary.
+- Open project descriptions with what the software does and the engineering detail that matters. Keep the archive description in one paragraph. Explain how the stack handles the interesting engineering problem, show a concrete use, and close with the reason Yuvraj built it. Ground that reason in his own account or the problem the project addresses. Describe team projects as a whole unless he requests an individual contribution breakdown. Use Yuvraj's plain, conversational professional voice. Skip rhetorical hooks and sales copy.
 - Use typed project data from `src/data/projects.ts` and helpers from `src/lib/projects`.
 - Do not duplicate project preview content in Home when the shared project model can supply it.
 - Never invent project links, repositories, screenshots, videos, metrics, customer counts, revenue, users, or live data.
