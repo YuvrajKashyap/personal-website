@@ -10,44 +10,67 @@ type World = Readonly<{
   /** Orbits per minute. */
   pace: number;
   phase: number;
-  /** Lean of this orbit's plane, radians. */
+  /** Tilt of this orbit's plane, radians, and where it crosses the ecliptic. */
   lean: number;
   node: number;
   tone: number;
+  bands?: boolean;
   ring?: boolean;
   moon?: boolean;
 }>;
 
 const WORLDS: readonly World[] = [
-  { orbit: 0.2, size: 3.2, pace: 9.5, phase: 0.4, lean: 0.06, node: 0.3, tone: 0 },
-  { orbit: 0.32, size: 4.6, pace: 5.6, phase: 2.1, lean: -0.05, node: 1.7, tone: 1 },
-  { orbit: 0.47, size: 5.6, pace: 3.4, phase: 4.4, lean: 0.09, node: 2.6, tone: 2, moon: true },
-  { orbit: 0.66, size: 9, pace: 1.9, phase: 1.2, lean: -0.07, node: 4.1, tone: 3, ring: true },
-  { orbit: 0.86, size: 6.6, pace: 1.15, phase: 5.3, lean: 0.05, node: 5.2, tone: 4 },
+  { orbit: 0.17, size: 3.4, pace: 10.5, phase: 0.4, lean: 0.1, node: 0.3, tone: 0 },
+  { orbit: 0.29, size: 5, pace: 6.2, phase: 2.1, lean: -0.07, node: 1.7, tone: 1 },
+  { orbit: 0.43, size: 6.4, pace: 3.8, phase: 4.4, lean: 0.12, node: 2.6, tone: 2, moon: true },
+  { orbit: 0.7, size: 12.5, pace: 1.7, phase: 1.2, lean: -0.08, node: 4.1, tone: 3, bands: true, ring: true },
+  { orbit: 0.92, size: 8, pace: 1.05, phase: 5.3, lean: 0.06, node: 5.2, tone: 4, bands: true },
 ];
 
 const PALETTE = {
   dark: {
-    sun: "255 226 168",
-    orbit: "150 150 255",
-    tones: ["214 198 255", "126 156 255", "108 214 236", "214 150 240", "150 132 255"],
-    shade: "6 6 18",
+    sunCore: "255 250 232",
+    sun: "255 206 130",
+    orbit: "168 164 255",
+    belt: "214 208 255",
+    tones: ["226 214 255", "255 170 118", "104 214 236", "240 204 156", "132 156 255"],
+    bandInk: "96 60 40",
+    ring: "226 212 255",
+    comet: "200 236 255",
+    shade: "4 4 14",
+    haze: "124 108 255",
   },
   light: {
+    sunCore: "214 60 48",
     sun: "185 28 28",
     orbit: "127 29 29",
-    tones: ["150 70 60", "127 29 29", "180 110 84", "150 54 54", "112 72 60"],
+    belt: "127 29 29",
+    tones: ["176 120 104", "196 96 70", "150 110 96", "206 150 110", "132 76 70"],
+    bandInk: "110 40 34",
+    ring: "150 70 62",
+    comet: "150 54 54",
     shade: "247 239 227",
+    haze: "196 110 96",
   },
 } as const;
 
-const ORBIT_STEPS = 72;
+const ORBIT_STEPS = 96;
+const BELT_COUNT = 260;
+const BELT_INNER = 0.53;
+const BELT_OUTER = 0.61;
+/** Nearer things draw larger: the strength of the perspective. */
+const PERSPECTIVE = 0.3;
 
 /**
- * A working orrery: five worlds on inclined orbits around a star, projected
- * in true 3D and depth-sorted, so worlds pass behind and in front of the star.
- * The whole system tips toward the cursor. Decorative only, paused off
- * screen, one still frame for reduced-motion users.
+ * A working model solar system, seen from a low angle so it reads as a disc
+ * receding into space rather than a diagram. A glowing star sits at the
+ * centre; five shaded worlds ride inclined orbits and pass behind and in
+ * front of it, one ringed and one with a moon; an asteroid belt turns between
+ * them; a comet swings through on a long ellipse with its tail blown away
+ * from the star. The whole system tips toward the cursor.
+ *
+ * It fades out toward its own edges, so no orbit ever ends on a hard line. Decorative only, paused off screen, and a
+ * single still frame for reduced-motion users.
  */
 export function Orrery() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -65,15 +88,46 @@ export function Orrery() {
     let dpr = 1;
     let visible = false;
     let lastTime = 0;
-    let clock = 14;
+    let clock = 21;
     let tipX = 0;
     let tipY = 0;
     let targetTipX = 0;
     let targetTipY = 0;
 
-    // Scratch for the per-frame draw list: [depth, x, y, scale, index].
-    const order: number[][] = WORLDS.map(() => [0, 0, 0, 0, 0]);
+    // The belt: a few hundred rocks, each with its own lane, height and pace.
+    let seed = 4021;
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const beltAngle = new Float32Array(BELT_COUNT);
+    const beltRadius = new Float32Array(BELT_COUNT);
+    const beltLift = new Float32Array(BELT_COUNT);
+    const beltPace = new Float32Array(BELT_COUNT);
+    const beltSize = new Float32Array(BELT_COUNT);
+    for (let index = 0; index < BELT_COUNT; index += 1) {
+      beltAngle[index] = random() * Math.PI * 2;
+      beltRadius[index] = BELT_INNER + (BELT_OUTER - BELT_INNER) * (random() + random()) * 0.5;
+      beltLift[index] = (random() - 0.5) * 0.022;
+      beltPace[index] = 0.05 + random() * 0.03;
+      beltSize[index] = 0.5 + random() * random() * 1.3;
+    }
+
+    // Camera state for the current frame, shared by every projection.
+    let centerX = 0;
+    let centerY = 0;
+    let reach = 1;
+    let cosYaw = 1;
+    let sinYaw = 0;
+    let cosElev = 1;
+    let sinElev = 0;
     const point = { x: 0, y: 0, depth: 0, scale: 1 };
+    // Draw list: [depth, kind, index]. kind 0 is the star, 1 a world, 2 the comet.
+    const order: number[][] = Array.from({ length: WORLDS.length + 2 }, () => [0, 0, 0]);
+    const worldX = new Float32Array(WORLDS.length);
+    const worldY = new Float32Array(WORLDS.length);
+    const worldScale = new Float32Array(WORLDS.length);
+    const worldAngle = new Float32Array(WORLDS.length);
 
     const resize = () => {
       const rect = host.getBoundingClientRect();
@@ -85,32 +139,25 @@ export function Orrery() {
       canvas.height = Math.round(height * dpr);
     };
 
-    const project = (
-      radius: number,
-      angle: number,
-      world: World,
-      pitch: number,
-      yaw: number,
-    ) => {
-      // Position in the orbit's own plane, then lean that plane.
-      const ox = Math.cos(angle) * radius;
-      const oz = Math.sin(angle) * radius;
-      const cosN = Math.cos(world.node);
-      const sinN = Math.sin(world.node);
-      const lift = (ox * sinN - oz * cosN) * Math.sin(world.lean);
-      // Turn the whole system, then tip it toward the viewer.
-      const x = ox * Math.cos(yaw) - oz * Math.sin(yaw);
-      const z = ox * Math.sin(yaw) + oz * Math.cos(yaw);
-      const y = lift * Math.cos(pitch) - z * Math.sin(pitch);
-      const depth = lift * Math.sin(pitch) + z * Math.cos(pitch);
-      const scale = 2.6 / (2.6 + depth);
-      const reach = Math.min(width * 0.5, height * 0.86);
-      point.x = width / 2 + x * reach * scale;
-      point.y = height * 0.52 + y * reach * scale;
+    /** System coordinates (x across, y up, z toward the viewer) to the screen. */
+    const project = (x: number, y: number, z: number) => {
+      const xr = x * cosYaw - z * sinYaw;
+      const zr = x * sinYaw + z * cosYaw;
+      const depth = zr * cosElev + y * sinElev;
+      const scale = 1 / (1 - depth * PERSPECTIVE);
+      point.x = centerX + xr * reach * scale;
+      point.y = centerY + (zr * sinElev - y * cosElev) * reach * scale;
       point.depth = depth;
       point.scale = scale;
       return point;
     };
+
+    const onOrbit = (world: World, angle: number) =>
+      project(
+        Math.cos(angle) * world.orbit,
+        Math.sin(angle - world.node) * world.orbit * Math.sin(world.lean),
+        Math.sin(angle) * world.orbit,
+      );
 
     const render = (dt: number) => {
       if (width === 0 || height === 0) return;
@@ -118,40 +165,61 @@ export function Orrery() {
         document.documentElement.dataset.theme === "light" ? "light" : "dark";
       const palette = PALETTE[theme];
       const dark = theme === "dark";
+      const glowMode = dark ? "lighter" : "source-over";
 
       clock += dt;
-      const follow = 1 - Math.exp(-dt * 3);
+      const follow = dt > 0 ? 1 - Math.exp(-dt * 3) : 1;
       tipX += (targetTipX - tipX) * follow;
       tipY += (targetTipY - tipY) * follow;
-      const pitch = 1.12 + tipY * 0.34;
-      const yaw = clock * 0.05 + tipX * 0.7;
+      const elevation = 0.37 + tipY * 0.18;
+      const yaw = clock * 0.035 + tipX * 0.6;
+      cosYaw = Math.cos(yaw);
+      sinYaw = Math.sin(yaw);
+      cosElev = Math.cos(elevation);
+      sinElev = Math.sin(elevation);
+      centerX = width / 2;
+      centerY = height * 0.5;
+      reach = Math.min(width * 0.43, height * 1.04);
+      const unit = Math.max(0.62, Math.min(1.5, reach / 300));
 
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.clearRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height * 0.52;
+      context.lineCap = "round";
 
-      // Orbits: the far half is fainter than the near half.
+      // A faint disc of haze in the plane of the system ties it to the nebula.
+      context.save();
+      context.translate(centerX, centerY);
+      context.scale(1, sinElev * 1.25 + 0.06);
+      context.globalCompositeOperation = glowMode;
+      const haze = context.createRadialGradient(0, 0, reach * 0.06, 0, 0, reach * 1.08);
+      haze.addColorStop(0, `rgb(${palette.sun} / ${dark ? 0.2 : 0.1})`);
+      haze.addColorStop(0.3, `rgb(${palette.haze} / ${dark ? 0.1 : 0.06})`);
+      haze.addColorStop(1, `rgb(${palette.haze} / 0)`);
+      context.fillStyle = haze;
+      context.beginPath();
+      context.arc(0, 0, reach * 1.08, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+      context.globalCompositeOperation = "source-over";
+
+      // Orbits. Each is drawn in three passes by depth, so the far side of an
+      // orbit falls back and the near side comes forward.
       context.lineWidth = 1;
       for (const world of WORLDS) {
-        for (let pass = 0; pass < 2; pass += 1) {
-          const near = pass === 1;
-          context.strokeStyle = `rgb(${palette.orbit} / ${near ? 0.42 : 0.16})`;
+        for (let band = 0; band < 3; band += 1) {
+          const alpha = (band === 0 ? 0.1 : band === 1 ? 0.22 : 0.4) * (dark ? 1 : 0.8);
+          context.strokeStyle = `rgb(${palette.orbit} / ${alpha})`;
           context.beginPath();
           let drawing = false;
           for (let step = 0; step <= ORBIT_STEPS; step += 1) {
-            const p = project(
-              world.orbit,
-              (step / ORBIT_STEPS) * Math.PI * 2,
-              world,
-              pitch,
-              yaw,
-            );
-            if (p.depth < 0 === near) {
+            const p = onOrbit(world, (step / ORBIT_STEPS) * Math.PI * 2);
+            const lane = p.depth < -world.orbit * 0.33 ? 0 : p.depth < world.orbit * 0.33 ? 1 : 2;
+            if (lane === band) {
               if (drawing) context.lineTo(p.x, p.y);
               else context.moveTo(p.x, p.y);
               drawing = true;
             } else {
+              if (drawing) context.lineTo(p.x, p.y);
               drawing = false;
             }
           }
@@ -159,98 +227,324 @@ export function Orrery() {
         }
       }
 
+      // Asteroid belt.
+      for (let index = 0; index < BELT_COUNT; index += 1) {
+        const angle = beltAngle[index] + clock * beltPace[index];
+        const radius = beltRadius[index];
+        const p = project(Math.cos(angle) * radius, beltLift[index], Math.sin(angle) * radius);
+        const near = (p.depth / radius + 1) * 0.5;
+        const size = beltSize[index] * p.scale * unit;
+        context.fillStyle = `rgb(${palette.belt} / ${(0.14 + near * 0.5).toFixed(3)})`;
+        context.fillRect(p.x - size * 0.5, p.y - size * 0.5, size, size);
+      }
+
+      // Place the worlds, then sort everything by depth so the star, the
+      // worlds and the comet overlap correctly.
       WORLDS.forEach((world, index) => {
         const angle = world.phase + (clock * world.pace * Math.PI * 2) / 60;
-        const p = project(world.orbit, angle, world, pitch, yaw);
-        const slot = order[index];
-        slot[0] = p.depth;
-        slot[1] = p.x;
-        slot[2] = p.y;
-        slot[3] = p.scale;
-        slot[4] = index;
+        const p = onOrbit(world, angle);
+        worldX[index] = p.x;
+        worldY[index] = p.y;
+        worldScale[index] = p.scale;
+        worldAngle[index] = angle;
+        order[index + 1][0] = p.depth;
+        order[index + 1][1] = 1;
+        order[index + 1][2] = index;
       });
-      order.sort((a, b) => b[0] - a[0]);
+      order[0][0] = 0;
+      order[0][1] = 0;
+      order[0][2] = 0;
+
+      // Comet: a long ellipse solved with a few Newton steps of Kepler's
+      // equation, so it lingers far out and whips past the star.
+      const semiMajor = 0.66;
+      const eccentricity = 0.6;
+      const mean = clock * 0.24 + 1.4;
+      let anomaly = mean;
+      for (let step = 0; step < 5; step += 1) {
+        anomaly -=
+          (anomaly - eccentricity * Math.sin(anomaly) - mean) /
+          (1 - eccentricity * Math.cos(anomaly));
+      }
+      const cometPlaneX = semiMajor * (Math.cos(anomaly) - eccentricity);
+      const cometPlaneZ = semiMajor * Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(anomaly);
+      const cometTurn = 2.3;
+      const cometX = cometPlaneX * Math.cos(cometTurn) - cometPlaneZ * Math.sin(cometTurn);
+      const cometZ = cometPlaneX * Math.sin(cometTurn) + cometPlaneZ * Math.cos(cometTurn);
+      const comet = project(cometX, cometZ * 0.22, cometZ);
+      const cometScreenX = comet.x;
+      const cometScreenY = comet.y;
+      const cometScale = comet.scale;
+      const cometSlot = order[WORLDS.length + 1];
+      cometSlot[0] = comet.depth;
+      cometSlot[1] = 2;
+      cometSlot[2] = 0;
+      order.sort((a, b) => a[0] - b[0]);
+
+      const sunRadius = 15 * unit;
 
       const drawSun = () => {
-        const size = Math.min(width, height) * 0.05;
-        const corona = context.createRadialGradient(cx, cy, size * 0.3, cx, cy, size * 6);
-        corona.addColorStop(0, `rgb(${palette.sun} / ${dark ? 0.5 : 0.22})`);
-        corona.addColorStop(0.3, `rgb(${palette.sun} / ${dark ? 0.12 : 0.06})`);
+        context.globalCompositeOperation = glowMode;
+        const flicker = 1 + Math.sin(clock * 2.1) * 0.03 + Math.sin(clock * 4.7) * 0.02;
+        const corona = context.createRadialGradient(
+          centerX,
+          centerY,
+          sunRadius * 0.6,
+          centerX,
+          centerY,
+          sunRadius * 8.5 * flicker,
+        );
+        corona.addColorStop(0, `rgb(${palette.sun} / ${dark ? 0.62 : 0.3})`);
+        corona.addColorStop(0.14, `rgb(${palette.sun} / ${dark ? 0.26 : 0.13})`);
+        corona.addColorStop(0.42, `rgb(${palette.sun} / ${dark ? 0.07 : 0.04})`);
         corona.addColorStop(1, `rgb(${palette.sun} / 0)`);
         context.fillStyle = corona;
         context.beginPath();
-        context.arc(cx, cy, size * 6, 0, Math.PI * 2);
+        context.arc(centerX, centerY, sunRadius * 8.5 * flicker, 0, Math.PI * 2);
         context.fill();
-        context.fillStyle = dark ? "rgb(255 246 226)" : `rgb(${palette.sun})`;
+
+        // Tapered rays that breathe at their own rates.
+        for (let ray = 0; ray < 18; ray += 1) {
+          const angle = (ray / 18) * Math.PI * 2 + Math.sin(ray * 12.9898) * 0.25 + clock * 0.02;
+          const length =
+            sunRadius *
+            Math.max(0.5, 1.5 + Math.sin(clock * 0.8 + ray * 2.4) + 0.6 * Math.sin(clock * 1.5 + ray * 5.1));
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const half = sunRadius * 0.12;
+          const tipXAt = centerX + cos * (sunRadius + length);
+          const tipYAt = centerY + sin * (sunRadius + length);
+          const beam = context.createLinearGradient(
+            centerX + cos * sunRadius * 0.9,
+            centerY + sin * sunRadius * 0.9,
+            tipXAt,
+            tipYAt,
+          );
+          beam.addColorStop(0, `rgb(${palette.sun} / ${dark ? 0.34 : 0.16})`);
+          beam.addColorStop(1, `rgb(${palette.sun} / 0)`);
+          context.fillStyle = beam;
+          context.beginPath();
+          context.moveTo(centerX + cos * sunRadius * 0.9 - sin * half, centerY + sin * sunRadius * 0.9 + cos * half);
+          context.lineTo(tipXAt, tipYAt);
+          context.lineTo(centerX + cos * sunRadius * 0.9 + sin * half, centerY + sin * sunRadius * 0.9 - cos * half);
+          context.closePath();
+          context.fill();
+        }
+        context.globalCompositeOperation = "source-over";
+
+        const body = context.createRadialGradient(
+          centerX - sunRadius * 0.2,
+          centerY - sunRadius * 0.25,
+          sunRadius * 0.05,
+          centerX,
+          centerY,
+          sunRadius,
+        );
+        body.addColorStop(0, `rgb(${palette.sunCore})`);
+        body.addColorStop(0.62, `rgb(${palette.sunCore})`);
+        body.addColorStop(1, `rgb(${palette.sun})`);
+        context.fillStyle = body;
         context.beginPath();
-        context.arc(cx, cy, size, 0, Math.PI * 2);
+        context.arc(centerX, centerY, sunRadius, 0, Math.PI * 2);
         context.fill();
       };
 
-      let sunDrawn = false;
-      for (const slot of order) {
-        if (!sunDrawn && slot[0] < 0) {
-          drawSun();
-          sunDrawn = true;
-        }
+      const drawRing = (x: number, y: number, radius: number, front: boolean) => {
+        const start = front ? 0 : Math.PI;
+        const end = front ? Math.PI : Math.PI * 2;
+        // The rings lie in the plane of the system, so they share its tilt.
+        const flatten = sinElev * 1.04 + 0.04;
+        context.strokeStyle = `rgb(${palette.ring} / ${front ? 0.72 : 0.4})`;
+        context.lineWidth = Math.max(1.2, radius * 0.26);
+        context.beginPath();
+        context.ellipse(x, y, radius * 1.92, radius * 1.92 * flatten, -0.16, start, end);
+        context.stroke();
+        context.strokeStyle = `rgb(${palette.ring} / ${front ? 0.4 : 0.22})`;
+        context.lineWidth = Math.max(0.8, radius * 0.1);
+        context.beginPath();
+        context.ellipse(x, y, radius * 2.36, radius * 2.36 * flatten, -0.16, start, end);
+        context.stroke();
+      };
 
-        const world = WORLDS[slot[4]];
-        const x = slot[1];
-        const y = slot[2];
-        const radius = world.size * slot[3] * Math.min(1.7, width / 330);
+      const drawWorld = (index: number) => {
+        const world = WORLDS[index];
+        const x = worldX[index];
+        const y = worldY[index];
+        const radius = world.size * worldScale[index] * unit;
         const tone = palette.tones[world.tone];
 
-        // Lit from the star: the bright spot sits on the side facing it.
-        const toSunX = cx - x;
-        const toSunY = cy - y;
+        // Lit from the star: the bright limb faces it.
+        const toSunX = centerX - x;
+        const toSunY = centerY - y;
         const span = Math.hypot(toSunX, toSunY) + 0.001;
-        const hx = x + (toSunX / span) * radius * 0.45;
-        const hy = y + (toSunY / span) * radius * 0.45;
+        const lightX = toSunX / span;
+        const lightY = toSunY / span;
 
-        if (world.ring) {
-          context.strokeStyle = `rgb(${tone} / 0.5)`;
-          context.lineWidth = Math.max(1, radius * 0.22);
+        if (dark) {
+          context.globalCompositeOperation = "lighter";
+          const aura = context.createRadialGradient(x, y, radius * 0.8, x, y, radius * 2.6);
+          aura.addColorStop(0, `rgb(${tone} / 0.2)`);
+          aura.addColorStop(1, `rgb(${tone} / 0)`);
+          context.fillStyle = aura;
           context.beginPath();
-          context.ellipse(x, y, radius * 2, radius * 0.56, -0.38, Math.PI, Math.PI * 2);
-          context.stroke();
+          context.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+          context.fill();
+          context.globalCompositeOperation = "source-over";
         }
 
-        const shading = context.createRadialGradient(hx, hy, radius * 0.1, x, y, radius);
-        shading.addColorStop(0, `rgb(${tone})`);
-        shading.addColorStop(0.55, `rgb(${tone} / ${dark ? 0.82 : 0.9})`);
-        shading.addColorStop(1, `rgb(${palette.shade} / ${dark ? 0.96 : 0.2})`);
-        context.fillStyle = dark ? `rgb(${palette.shade})` : `rgb(${tone} / 0.5)`;
+        if (world.ring) drawRing(x, y, radius, false);
+
+        context.fillStyle = `rgb(${tone})`;
         context.beginPath();
         context.arc(x, y, radius, 0, Math.PI * 2);
         context.fill();
-        context.fillStyle = shading;
+
+        if (world.bands) {
+          context.save();
+          context.beginPath();
+          context.arc(x, y, radius, 0, Math.PI * 2);
+          context.clip();
+          context.translate(x, y);
+          context.rotate(-0.16);
+          context.fillStyle = `rgb(${palette.bandInk} / 0.26)`;
+          context.fillRect(-radius, -radius * 0.62, radius * 2, radius * 0.22);
+          context.fillRect(-radius, -radius * 0.08, radius * 2, radius * 0.26);
+          context.fillRect(-radius, radius * 0.46, radius * 2, radius * 0.16);
+          context.fillStyle = "rgb(255 255 255 / 0.16)";
+          context.fillRect(-radius, -radius * 0.32, radius * 2, radius * 0.14);
+          context.fillRect(-radius, radius * 0.24, radius * 2, radius * 0.12);
+          context.restore();
+        }
+
+        // Night side: darkness gathers on the limb facing away from the star.
+        const night = context.createRadialGradient(
+          x + lightX * radius * 0.55,
+          y + lightY * radius * 0.55,
+          radius * 0.25,
+          x,
+          y,
+          radius * 1.02,
+        );
+        night.addColorStop(0, `rgb(${palette.shade} / 0)`);
+        night.addColorStop(0.5, `rgb(${palette.shade} / ${dark ? 0.22 : 0.08})`);
+        night.addColorStop(1, `rgb(${palette.shade} / ${dark ? 0.94 : 0.5})`);
+        context.fillStyle = night;
+        context.beginPath();
+        context.arc(x, y, radius * 1.01, 0, Math.PI * 2);
+        context.fill();
+
+        // A specular glint where the starlight lands.
+        const glint = context.createRadialGradient(
+          x + lightX * radius * 0.5,
+          y + lightY * radius * 0.5,
+          0,
+          x + lightX * radius * 0.5,
+          y + lightY * radius * 0.5,
+          radius * 0.7,
+        );
+        glint.addColorStop(0, `rgb(255 255 255 / ${dark ? 0.5 : 0.36})`);
+        glint.addColorStop(1, "rgb(255 255 255 / 0)");
+        context.fillStyle = glint;
         context.beginPath();
         context.arc(x, y, radius, 0, Math.PI * 2);
         context.fill();
 
-        if (world.ring) {
-          context.strokeStyle = `rgb(${tone} / 0.7)`;
-          context.lineWidth = Math.max(1, radius * 0.22);
-          context.beginPath();
-          context.ellipse(x, y, radius * 2, radius * 0.56, -0.38, 0, Math.PI);
-          context.stroke();
-        }
+        if (world.ring) drawRing(x, y, radius, true);
 
         if (world.moon) {
-          const swing = clock * 1.9;
-          context.fillStyle = `rgb(${tone} / 0.85)`;
+          const swing = clock * 1.7;
+          const moonX = x + Math.cos(swing) * radius * 2.7;
+          const moonY = y + Math.sin(swing) * radius * 2.7 * (sinElev + 0.08);
+          context.fillStyle = `rgb(${palette.belt} / 0.9)`;
           context.beginPath();
-          context.arc(
-            x + Math.cos(swing) * radius * 2.5,
-            y + Math.sin(swing) * radius * 0.9,
-            Math.max(1, radius * 0.26),
-            0,
-            Math.PI * 2,
-          );
+          context.arc(moonX, moonY, Math.max(1.1, radius * 0.24), 0, Math.PI * 2);
           context.fill();
         }
+      };
+
+      const drawTrail = (index: number) => {
+        // A bright arc trailing each world shows which way it is travelling.
+        const world = WORLDS[index];
+        const steps = 16;
+        const sweep = Math.min(1.1, 0.34 / world.orbit + 0.2);
+        let fromX = worldX[index];
+        let fromY = worldY[index];
+        for (let step = 1; step <= steps; step += 1) {
+          const p = onOrbit(world, worldAngle[index] - (step / steps) * sweep);
+          const life = 1 - step / steps;
+          context.strokeStyle = `rgb(${palette.tones[world.tone]} / ${(life * life * 0.6).toFixed(3)})`;
+          context.lineWidth = 0.7 + life * 1.3;
+          context.beginPath();
+          context.moveTo(fromX, fromY);
+          context.lineTo(p.x, p.y);
+          context.stroke();
+          fromX = p.x;
+          fromY = p.y;
+        }
+      };
+
+      const drawComet = () => {
+        const awayX = cometScreenX - centerX;
+        const awayY = cometScreenY - centerY;
+        const distance = Math.hypot(awayX, awayY) + 0.001;
+        // The tail always points away from the star and grows as it nears.
+        const heat = Math.min(1, (reach * 0.3) / distance);
+        const length = reach * (0.1 + 0.3 * heat);
+        const tailX = cometScreenX + (awayX / distance) * length;
+        const tailY = cometScreenY + (awayY / distance) * length;
+        context.globalCompositeOperation = glowMode;
+        for (let strand = 0; strand < 2; strand += 1) {
+          const tail = context.createLinearGradient(cometScreenX, cometScreenY, tailX, tailY);
+          tail.addColorStop(0, `rgb(${palette.comet} / ${(strand === 0 ? 0.22 : 0.7) * (0.45 + heat * 0.55)})`);
+          tail.addColorStop(1, `rgb(${palette.comet} / 0)`);
+          context.strokeStyle = tail;
+          context.lineWidth = (strand === 0 ? 5 : 1.4) * cometScale * unit;
+          context.beginPath();
+          context.moveTo(cometScreenX, cometScreenY);
+          context.lineTo(tailX, tailY);
+          context.stroke();
+        }
+        const head = context.createRadialGradient(
+          cometScreenX,
+          cometScreenY,
+          0,
+          cometScreenX,
+          cometScreenY,
+          7 * cometScale * unit,
+        );
+        head.addColorStop(0, `rgb(${dark ? "255 255 255" : palette.comet} / 0.95)`);
+        head.addColorStop(0.3, `rgb(${palette.comet} / 0.5)`);
+        head.addColorStop(1, `rgb(${palette.comet} / 0)`);
+        context.fillStyle = head;
+        context.beginPath();
+        context.arc(cometScreenX, cometScreenY, 7 * cometScale * unit, 0, Math.PI * 2);
+        context.fill();
+        context.globalCompositeOperation = "source-over";
+      };
+
+      for (let index = 0; index < WORLDS.length; index += 1) drawTrail(index);
+      context.lineWidth = 1;
+
+      for (const slot of order) {
+        if (slot[1] === 0) drawSun();
+        else if (slot[1] === 1) drawWorld(slot[2]);
+        else drawComet();
       }
-      if (!sunDrawn) drawSun();
+
+      // Fade the whole picture out toward the edges of the canvas, so no
+      // orbit can end on a hard line. Done here rather than with a CSS mask:
+      // masking a canvas that repaints every frame makes the browser
+      // re-composite it off screen each time.
+      context.save();
+      context.globalCompositeOperation = "destination-in";
+      context.translate(centerX, centerY);
+      context.scale(width / 2, height / 2);
+      const edge = context.createRadialGradient(0, 0, 0.6, 0, 0, 1);
+      edge.addColorStop(0, "rgb(0 0 0 / 1)");
+      edge.addColorStop(1, "rgb(0 0 0 / 0)");
+      context.fillStyle = edge;
+      context.fillRect(-1, -1, 2, 2);
+      context.restore();
     };
 
     const loop = createFrameLoop(

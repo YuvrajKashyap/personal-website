@@ -352,3 +352,9 @@ The standalone interior pages were removed. Home is the public site, so the imme
 - `HoverWaveText` and `SplitTextReveal` group letters by word (`.hover-wave-word`, `.split-text-word`) so narrow screens never break a line mid-word.
 - Below 1280px the header gains a soft veil once the page has scrolled, so page text no longer tangles with the floating controls.
 - Phones: worlds drop their glow filter and redraw at 20 fps, the footer star's plasma repaints every third frame, contact icons sit in two rows of three, and touch tiles get a deeper scrim.
+
+### Project cards and the solar system (2026-11-29)
+
+- Cards at rest are smoked glass with `.project-tile-ghost`, a faint top-masked copy of the cover, and stack labels that always glow (gold in dark, laal in light). Yuvraj asked for the labels to be lit without hover.
+- The hover detail panel is `.project-tile-extension-body`: a near-solid surface (anything more translucent lets the card beneath read through the text) that shares the card's lit border, with a hairline of light at the join, a brighter opening line, and a footer naming where the link goes. The surface lives on the body, not the collapsing wrapper, so a closed panel leaves no border behind. Its text fades in through `--description-in`, set in the same three places as `--description-row`.
+- `Orrery.tsx` was rebuilt as a low-angle 3D system: perspective projection, depth-sorted star, worlds and comet, three-pass orbits that fall back on the far side, an asteroid belt, motion trails, a banded ringed giant, and a comet on a Kepler ellipse with its tail blown away from the star. `.orrery` is wide and low with a radial mask, so nothing is cut off. The earlier version drew near-circular orbits clipped by the canvas edge.

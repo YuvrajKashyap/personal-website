@@ -223,6 +223,19 @@ function ProjectTileBody({
     <>
       <div className="project-tile-inner" onPointerMove={shouldReduceMotion ? undefined : onPointerMove}>
         <div className="project-tile-thumb" data-category={project.category}>
+          {/* At rest the card carries a faint wash of its own cover, so the
+              grid reads as a wall of work rather than a wall of boxes. The
+              full preview below takes over on hover. It is the same file the
+              preview loads, so it costs no extra request. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="project-tile-ghost"
+            src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            aria-hidden="true"
+          />
           <motion.span
             className="project-tile-preview"
             style={
@@ -285,7 +298,15 @@ function ProjectTileBody({
       </div>
       <div className="project-tile-extension">
         <div>
-          <p id={descriptionId}>{project.description}</p>
+          <div className="project-tile-extension-body">
+            <p id={descriptionId}>{project.description}</p>
+            {archiveLink ? (
+              <span className="project-tile-extension-foot" aria-hidden="true">
+                <span>{archiveLink.type === "repo" ? "Open on GitHub" : "Visit the live site"}</span>
+                <span className="project-tile-extension-arrow">↗</span>
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
     </>

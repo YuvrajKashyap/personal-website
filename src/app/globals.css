@@ -6751,3 +6751,337 @@ html[data-theme="light"] .celestial-comet {
 .home-hero-media-light:has(.home-hero-lens[data-active="true"][data-source="image"]) .home-hero-lens-under {
   opacity: 0;
 }
+
+/* ------------------------------------------------------------------
+   Project cards, second pass.
+   At rest: smoked glass with a faint wash of the project's own cover and
+   stack labels that always glow. On hover: the card lifts, the cover blooms,
+   and a glass detail panel unfolds beneath it as one continuous object.
+------------------------------------------------------------------- */
+.project-tile-thumb {
+  min-height: 15.5rem;
+  border-color: rgb(196 188 255 / 0.13);
+  background:
+    linear-gradient(158deg, rgb(150 140 255 / 0.1), transparent 46%),
+    linear-gradient(0deg, rgb(8 9 17 / 0.86), rgb(9 10 19 / 0.66));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 14px 40px rgb(0 0 0 / 0.26);
+}
+
+html[data-theme="light"] .project-tile-thumb {
+  border-color: rgb(111 67 48 / 0.16);
+  background:
+    linear-gradient(158deg, rgb(185 28 28 / 0.05), transparent 46%),
+    linear-gradient(0deg, rgb(255 250 242 / 0.9), rgb(255 250 242 / 0.7));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 14px 36px rgb(97 59 39 / 0.1);
+}
+
+.project-tile-ghost {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: top center;
+  opacity: 0.26;
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-theme="light"] .project-tile-ghost {
+  opacity: 0.3;
+}
+
+/* The wash is present along the top edge and gone well before the title.
+   A plain gradient laid over it does that. A CSS mask or filter on each image
+   would look the same but has to be re-composited over the moving sky. */
+.project-tile-thumb::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgb(9 10 19 / 0) 0%,
+    rgb(9 10 19 / 0.55) 30%,
+    rgb(9 10 19 / 0.96) 62%
+  );
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-theme="light"] .project-tile-thumb::after {
+  background: linear-gradient(
+    180deg,
+    rgb(255 250 242 / 0) 0%,
+    rgb(255 250 242 / 0.6) 30%,
+    rgb(255 250 242 / 0.97) 62%
+  );
+}
+
+.project-card:is(:hover, :focus-within) .project-tile-ghost,
+.project-card[data-expanded] .project-tile-ghost,
+.project-card:is(:hover, :focus-within) .project-tile-thumb::after,
+.project-card[data-expanded] .project-tile-thumb::after {
+  opacity: 0;
+}
+
+/* Touch tiles already show the full preview while on screen. */
+@media (hover: none) {
+  .project-tile-ghost,
+  .project-tile-thumb::after {
+    display: none;
+  }
+}
+
+/* Stack labels: always lit, so the grid sparkles before anything is hovered. */
+.project-tile-stack li {
+  color: var(--accent-strong, var(--accent));
+  text-shadow:
+    0 0 14px rgb(240 201 106 / 0.5),
+    0 0 3px rgb(240 201 106 / 0.28);
+}
+
+.project-tile-stack li + li::before {
+  color: rgb(240 201 106 / 0.5);
+  text-shadow: none;
+}
+
+html[data-theme="light"] .project-tile-stack li {
+  color: var(--accent);
+  text-shadow: 0 0 12px rgb(185 28 28 / 0.26);
+}
+
+html[data-theme="light"] .project-tile-stack li + li::before {
+  color: rgb(185 28 28 / 0.45);
+}
+
+.project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+  text-shadow:
+    0 0 16px rgb(240 201 106 / 0.6),
+    0 1px 8px rgb(5 6 10 / 0.95);
+}
+
+html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+  text-shadow:
+    0 0 14px rgb(255 114 97 / 0.5),
+    0 1px 8px rgb(5 6 10 / 0.95);
+}
+
+/* The cover keeps its top third open and goes solid behind the copy, so a
+   screenshot with large type of its own can never fight the title. */
+.project-tile-preview-scrim {
+  background: linear-gradient(
+    180deg,
+    rgb(5 6 10 / 0.04) 0%,
+    rgb(5 6 10 / 0.16) 26%,
+    rgb(5 6 10 / 0.84) 54%,
+    rgb(5 6 10 / 0.97) 100%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-card {
+    transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .project-card:is(:hover, :focus-within) {
+    transform: translateY(-6px);
+  }
+
+  .project-tile:hover .project-tile-thumb,
+  .project-card:focus-within .project-tile-thumb {
+    border-color: rgb(240 201 106 / 0.5);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 30px 70px rgb(0 0 0 / 0.55),
+      0 0 70px rgb(124 108 255 / 0.2);
+  }
+
+  html[data-theme="light"] .project-tile:hover .project-tile-thumb,
+  html[data-theme="light"] .project-card:focus-within .project-tile-thumb {
+    border-color: rgb(185 28 28 / 0.42);
+    box-shadow:
+      0 30px 60px rgb(70 25 23 / 0.2),
+      0 0 60px rgb(185 28 28 / 0.1);
+  }
+}
+
+/* The detail panel. Its body carries the surface, so the collapsed panel
+   leaves nothing behind, not even a border. */
+.project-tile-extension p {
+  padding: 1.1rem 1.25rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--foreground-soft);
+  font-size: 0.87rem;
+  line-height: 1.64;
+}
+
+/* The opening line reads a touch brighter, like a lead-in. */
+.project-tile-extension p::first-line {
+  color: var(--foreground);
+}
+
+.project-tile-extension-body {
+  position: relative;
+  border: 1px solid rgb(240 201 106 / 0.5);
+  border-top: 0;
+  border-radius: 0 0 1rem 1rem;
+  /* Near-solid on purpose. The panel floats over the card below it, and at
+     any real translucency that card's title reads straight through the text.
+     With this little showing through, a backdrop blur would buy nothing. */
+  background: linear-gradient(180deg, rgb(12 13 24 / 0.99), rgb(9 10 19 / 0.985));
+  box-shadow:
+    0 34px 70px rgb(0 0 0 / 0.6),
+    0 0 70px rgb(124 108 255 / 0.16);
+}
+
+/* A hairline of light where the cover hands over to the panel. */
+.project-tile-extension-body::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(240 201 106 / 0.55), transparent);
+}
+
+html[data-theme="light"] .project-tile-extension-body {
+  border-color: rgb(185 28 28 / 0.42);
+  background: linear-gradient(180deg, rgb(255 251 244 / 0.995), rgb(255 248 238 / 0.99));
+  box-shadow:
+    0 30px 60px rgb(70 25 23 / 0.18),
+    0 0 60px rgb(185 28 28 / 0.08);
+}
+
+html[data-theme="light"] .project-tile-extension-body::before {
+  background: linear-gradient(90deg, transparent, rgb(185 28 28 / 0.45), transparent);
+}
+
+.project-tile-extension-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.35rem 1.25rem 0;
+  border-top: 1px solid var(--home-flow-border);
+  padding: 0.7rem 0 0.95rem;
+  color: var(--accent-strong, var(--accent));
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+}
+
+html[data-theme="light"] .project-tile-extension-foot {
+  color: var(--accent);
+}
+
+.project-tile-extension-arrow {
+  font-size: 0.95rem;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.project-card:hover .project-tile-extension-arrow {
+  transform: translate(2px, -2px);
+}
+
+/* A card without a link still needs breathing room under its text. */
+.project-tile-extension-body > p:last-child {
+  padding-bottom: 1.15rem;
+}
+
+/* The text settles in a beat after the panel opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .project-tile-extension-body > * {
+    opacity: var(--description-in, 0);
+    transform: translateY(calc((1 - var(--description-in, 0)) * -0.4rem));
+    transition:
+      opacity 360ms ease 90ms,
+      transform 460ms cubic-bezier(0.16, 1, 0.3, 1) 90ms;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-card:is(:hover, :focus-within) {
+    --description-in: 1;
+  }
+}
+
+.project-card[data-expanded] {
+  --description-in: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  html:not([data-motion-ready]) .project-card {
+    --description-in: 1;
+  }
+
+  /* On touch the panel sits in the flow, so it drops the heavy float shadow. */
+  .project-tile-extension-body {
+    box-shadow: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Solar system beside the Projects title. Wide and low, so the tilted disc
+   fits the header band, and faded toward its edges so no orbit is ever cut.
+------------------------------------------------------------------- */
+.orrery {
+  top: clamp(-1rem, 1vw, 2rem);
+  right: clamp(-6rem, -3vw, 0rem);
+  width: clamp(26rem, 52vw, 52rem);
+  aspect-ratio: 1.9;
+}
+
+@media (max-width: 899px) {
+  .orrery {
+    top: -1.5rem;
+    right: 50%;
+    translate: 50% 0;
+    width: min(118vw, 34rem);
+    opacity: 0.8;
+  }
+}
+
+/* Touch "More" control: a small glass pill in the card's own language,
+   instead of a solid box. The 2.75rem hit area is kept for thumbs. */
+@media (hover: none), (pointer: coarse) {
+  html[data-motion-ready] .project-card-toggle {
+    inset: 0.85rem 0.85rem auto auto;
+    justify-content: center;
+    min-width: 2.75rem;
+    padding-inline: 0.85rem;
+    border: 1px solid rgb(240 201 106 / 0.42);
+    border-radius: 999px;
+    /* Solid enough to read over any cover without a backdrop blur: twenty
+       blurred pills over a moving sky is cost a phone should not pay. */
+    background: rgb(6 7 13 / 0.86);
+    color: var(--accent-strong, var(--accent));
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+  }
+
+  html[data-theme="light"][data-motion-ready] .project-card-toggle {
+    border-color: rgb(255 114 97 / 0.6);
+    background: rgb(20 10 9 / 0.8);
+    color: #ffb4a8;
+  }
+
+  /* The pill takes the top right corner, so that bracket steps aside. */
+  html[data-motion-ready] .project-tile-corner.is-tr {
+    display: none;
+  }
+}
