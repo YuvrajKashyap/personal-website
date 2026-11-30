@@ -1929,16 +1929,27 @@ html[data-theme="light"] .hero-name-line {
   );
 }
 
-.home-sections[data-home-variant="dark"] {
-  /* The first chapter's glow extends into the hero overlap. Fade the
-     whole incoming scene so overflow clipping can't cut a line through it. */
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    rgb(0 0 0 / 0.15) calc(var(--home-transition-depth) * 0.25),
-    rgb(0 0 0 / 0.85) calc(var(--home-transition-depth) * 0.75),
-    black var(--home-transition-depth)
-  );
+@media (min-width: 900px) and (pointer: fine) {
+  .home-sections[data-home-variant="dark"] {
+    /* The first chapter's glow extends into the hero overlap. Fade the
+       whole incoming scene so overflow clipping can't cut a line through it. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.15) calc(var(--home-transition-depth) * 0.25),
+      rgb(0 0 0 / 0.85) calc(var(--home-transition-depth) * 0.75),
+      black var(--home-transition-depth)
+    );
+  }
+}
+
+/* The mobile chapters can run to tens of thousands of device pixels.
+   Keep their hero fade in the existing overlap gradient, and start the
+   About glow below that edge instead of masking the entire scrolling page. */
+@media (max-width: 899px), (pointer: coarse) {
+  .home-page-dark .home-about-chapter::before {
+    top: 0;
+  }
 }
 
 .home-sections[data-home-variant="light"] {
@@ -6121,7 +6132,9 @@ html[data-theme="light"] .page-backdrop-gradient {
    keeps only the fade that hands the hero over; ::after closes the page. */
 .home-sections::before,
 .home-sections[data-home-variant="light"]::before {
-  /* Eased, long handoff from the hero: no edge anywhere along it. */
+  /* The incoming fade ends here; its layer need not span all the chapters. */
+  bottom: auto;
+  height: 32rem;
   background: linear-gradient(
     180deg,
     var(--background) 0%,

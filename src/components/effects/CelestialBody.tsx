@@ -86,6 +86,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     let lastDraw = 0;
     let turn = 0.08;
     let lastTime = 0;
+    const mobile = window.matchMedia("(pointer: coarse), (max-width: 899px)").matches;
     const frameMs = window.matchMedia("(pointer: coarse)").matches
       ? FRAME_MS_TOUCH
       : FRAME_MS;
@@ -129,7 +130,8 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
 
     let disposed = false;
-    let timerDone = false;
+    let startTimer: number | undefined;
+    let started = false;
     // This world's handle in the pixel worker (0: none), whether a turn is
     // being painted there, and the turn waiting behind it (-1: none).
     let remoteWorld = 0;
@@ -185,7 +187,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
 
     /** Builds once the first-paint delay has passed and the bakes are in. */
     const buildWhenReady = () => {
-      if (disposed || !timerDone) return;
+      if (disposed || !started) return;
       if (!scene) {
         void loadScene().then(buildWhenReady);
         return;
@@ -196,7 +198,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
         build();
         wake();
         // Bake the other theme in the background so a switch is instant.
-        void prefetch(theme === "dark" ? "light" : "dark");
+        if (!mobile) void prefetch(theme === "dark" ? "light" : "dark");
         return;
       }
       void prefetch(theme).then(buildWhenReady);
@@ -258,25 +260,29 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       }
     };
 
-    // Start the bakes now, in the worker, but keep the first draw off the
-    // first paint as before.
-    void prefetch(readTheme());
-    void loadScene();
-    const timer = window.setTimeout(() => {
-      timerDone = true;
+    // Keep offscreen worlds and alternate-theme textures out of phone startup.
+    const start = () => {
+      if (started || disposed) return;
+      started = true;
       buildWhenReady();
-    }, 350);
+    };
+    if (!mobile) {
+      void prefetch(readTheme());
+      void loadScene();
+      startTimer = window.setTimeout(start, 350);
+    }
 
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
         visible = entries.some((entry) => entry.isIntersecting);
+        if (mobile && visible) start();
         wake();
       },
       { rootMargin: "120px" },
     );
     const themeObserver = new MutationObserver(() => {
       // Before the first build, the pending one picks up the new theme.
-      if (!timerDone || host.dataset.ready !== "true") return;
+      if (!started || host.dataset.ready !== "true") return;
       // Usually prefetched already; if not, bake right here as before.
       build();
       wake();
@@ -292,7 +298,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     return () => {
       disposed = true;
       pixelWorker.removeWorld(remoteWorld);
-      window.clearTimeout(timer);
+      window.clearTimeout(startTimer);
       if (frame !== 0) window.cancelAnimationFrame(frame);
       intersectionObserver.disconnect();
       themeObserver.disconnect();

@@ -302,3 +302,7 @@ Codex's in-app browser verified project cards fit at widths of 320, 390, 768, 10
 ## Script-disabled public pages, November 29, 2026
 
 Codex's in-app browser loaded the local production build in a same-origin sandbox with scripts disabled. Both saved themes passed on Home, all 24 published project pages, the general 404 and a missing local project (54 page loads). Checks covered heading visibility, recovery links, dark and ivory backgrounds, all Home project cards, the native email link and the absence of inactive search and copy controls. Both missing URLs returned HTTP 404. With scripting enabled, the theme switched in both directions, search narrowed the grid to Eon and the copy button replaced the fallback link. No production deployment or remote project database was tested.
+
+## Phone homepage startup
+
+The local production build ran in a 390 × 844 viewport for three visits (dark, light, dark). Before the change, all 48 project image elements were eager and all seven decorative worlds initialized before scrolling. Afterward, all 48 remained browser-lazy, zero worlds initialized above the fold, and the dark theme had no mask on the 13,355 CSS-pixel chapter container. Project covers and a nearby landmark loaded after scrolling to Projects on all three visits. This measures page behavior in the in-app browser; the affected iPhone's process termination was not reproduced.

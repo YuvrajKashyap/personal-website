@@ -15,11 +15,14 @@ type NetworkInformation = { saveData?: boolean; effectiveType?: string };
  * visit scroll like a returning one. Nothing on screen changes: the same
  * images, just already there when they are reached.
  *
- * Skipped when the visitor asked to save data or is on a very slow
+ * Phones and touch devices keep native lazy loading to bound decoded image memory.
+ * Also skipped when the visitor asked to save data or is on a very slow
  * connection; those keep the browser's normal lazy loading.
  */
 export function WarmLazyImages() {
   useEffect(() => {
+    if (!window.matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)").matches) return;
+
     const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
     if (connection?.saveData || /2g$/.test(connection?.effectiveType ?? "")) return;
 
