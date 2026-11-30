@@ -282,18 +282,22 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
               <HoverWaveText text={entry.role} />
             </h3>
             <p className="resume-entry-org">{entry.organization}</p>
-            <ul className="resume-entry-points">
-              {entry.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-            <ul className="resume-entry-skills" aria-label="Skills used">
-              {entry.skills.map((skill) => (
-                <motion.li key={skill} variants={chipVariants}>
-                  {skill}
-                </motion.li>
-              ))}
-            </ul>
+            {entry.bullets.length > 0 && (
+              <ul className="resume-entry-points">
+                {entry.bullets.map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            )}
+            {entry.skills.length > 0 && (
+              <ul className="resume-entry-skills" aria-label="Skills used">
+                {entry.skills.map((skill) => (
+                  <motion.li key={skill} variants={chipVariants}>
+                    {skill}
+                  </motion.li>
+                ))}
+              </ul>
+            )}
           </motion.div>
         </motion.article>
       ))}

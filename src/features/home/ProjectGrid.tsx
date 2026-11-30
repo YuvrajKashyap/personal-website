@@ -101,6 +101,8 @@ function ProjectTileBody({
 }: Readonly<{ project: ProjectTileData; tileRef: RefObject<HTMLDivElement | null> }>) {
   const shouldReduceMotion = useReducedMotion();
   const finePointer = useFinePointer();
+  const [expanded, setExpanded] = useState(false);
+  const descriptionId = `project-description-${project.slug}`;
   const hoverStartedAtRef = useRef<number | null>(null);
   const hoverQualifiedRef = useRef(false);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -267,7 +269,7 @@ function ProjectTileBody({
         <span className="project-tile-corner is-br" aria-hidden="true" />
         <div className="project-tile-thumb-copy">
           <strong>{project.title}</strong>
-          <p className="project-tile-summary">{project.description}</p>
+          <p id={descriptionId} className="project-tile-summary">{project.description}</p>
           {project.stack.length > 0 ? (
             <ul className="project-tile-stack" aria-label="Tech stack">
               {project.stack.slice(0, 3).map((item) => (
@@ -293,7 +295,7 @@ function ProjectTileBody({
   // lives here rather than on the layout wrapper.
   const previewFlag = previewActive || undefined;
 
-  return archiveLink ? (
+  const card = archiveLink ? (
     <a
       href={archiveLink.href}
       className="project-tile focus-ring"
@@ -301,6 +303,7 @@ function ProjectTileBody({
       rel="noreferrer"
       aria-label={`Open ${project.title} on ${archiveLink.type === "repo" ? "GitHub" : "the live site"}`}
       data-preview-active={previewFlag}
+      aria-describedby={descriptionId}
     >
       {tileContent}
     </a>
@@ -308,6 +311,22 @@ function ProjectTileBody({
     <article className="project-tile" data-preview-active={previewFlag}>
       {tileContent}
     </article>
+  );
+
+  return (
+    <div className="project-card" data-expanded={expanded || undefined}>
+      {card}
+      <button
+        type="button"
+        className="project-card-toggle focus-ring"
+        aria-label={`${expanded ? "Collapse" : "Expand"} ${project.title} description`}
+        aria-expanded={expanded}
+        aria-controls={descriptionId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? "Less" : "More"}
+      </button>
+    </div>
   );
 }
 

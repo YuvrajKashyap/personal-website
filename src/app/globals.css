@@ -2916,6 +2916,36 @@ html[data-theme="light"] .resume-download:focus-visible {
   gap: clamp(1.6rem, 3vw, 2.4rem);
 }
 
+/* Each card grows from its own top edge; its row mates stay compact. */
+.project-grid > * {
+  align-self: start;
+  min-width: 0;
+}
+
+.project-card {
+  position: relative;
+}
+
+.project-card-toggle {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  html[data-motion-ready] .project-card-toggle {
+    position: absolute;
+    inset: 0.5rem auto auto 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.6rem;
+    color: var(--foreground);
+    background: var(--background);
+    border-radius: 0.5rem;
+    font: inherit;
+    font-size: 0.8rem;
+  }
+}
+
 .project-tile {
   display: block;
   height: 100%;
@@ -3045,6 +3075,24 @@ html[data-theme="light"] .resume-download:focus-visible {
   transition:
     color 260ms ease,
     text-shadow 260ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-card:not(:hover):not(:focus-within) .project-tile-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  html[data-motion-ready] .project-card:not([data-expanded]) .project-tile-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
 }
 
 .project-tile:hover .project-tile-summary {

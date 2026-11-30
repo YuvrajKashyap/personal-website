@@ -17,6 +17,14 @@ export const resumeEducation = {
 
 export const resumeRoles = [
   {
+    id: "base-power-swe-intern",
+    role: "Software Engineering Intern",
+    organization: "Base Power · Austin, TX",
+    period: "Incoming",
+    bullets: [],
+    skills: [],
+  },
+  {
     id: "medceptor-swe-intern",
     role: "Software Engineering Intern",
     organization: "Medceptor",
