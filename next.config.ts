@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   async headers() {
     const media = "public, max-age=86400, stale-while-revalidate=604800";
     return [
-      ...["hero", "project-previews", "portrait", "og"].map((folder) => ({
+      ...["hero", "sky", "project-previews", "portrait", "og"].map((folder) => ({
         source: `/media/${folder}/:path*`,
         headers: [{ key: "Cache-Control", value: media }],
       })),

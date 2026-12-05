@@ -1,8 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import type { CSSProperties } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 
 type SplitTextRevealProps = Readonly<{
@@ -73,7 +74,7 @@ export function SplitTextReveal({
   hoverWave = false,
   className,
 }: SplitTextRevealProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
 

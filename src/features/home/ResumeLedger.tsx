@@ -3,7 +3,6 @@
 import {
   motion,
   useMotionValue,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -11,6 +10,7 @@ import {
 } from "motion/react";
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import type { ResumeRole } from "@/features/experience/experience-content";
@@ -193,7 +193,7 @@ function trackSpotlight(event: PointerEvent<HTMLElement>) {
 export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLSpanElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
   const { scrollYProgress } = useScroll({

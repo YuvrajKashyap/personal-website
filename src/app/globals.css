@@ -2999,6 +2999,15 @@ html[data-theme="light"] .resume-download:focus-visible {
     box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Keep distant touch previews out of the compositor during a fling. These
+   decorative layers are absolutely sized; the card and its controls stay
+   in normal layout, including when searching or expanding a description. */
+@media (pointer: coarse) {
+  .project-tile-preview {
+    content-visibility: auto;
+  }
+}
+
 /* Screenshot preview that irises open from the cursor entry point on hover.
    The clip-path circle is driven per-tile from JS; everything under it goes
    cinematic: dark scrim for legibility, copy flips to light in both themes. */
@@ -6110,6 +6119,7 @@ html[data-theme="light"] .page-backdrop-gradient {
 }
 
 .cosmos-nebula {
+  background: var(--nebula-dark) center / 100% 100% no-repeat;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -6120,6 +6130,10 @@ html[data-theme="light"] .page-backdrop-gradient {
   will-change: transform, opacity;
 }
 
+
+html[data-theme="light"] .cosmos-nebula {
+  background-image: var(--nebula-light);
+}
 
 .cosmos-stars {
   position: absolute;

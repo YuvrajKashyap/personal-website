@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useReducedMotion } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { homeContent } from "@/features/home/home-content";
 import { useHeroActivity } from "@/features/home/useHeroActivity";
 
@@ -12,7 +12,7 @@ type HeroNameHeadlineProps = {
 
 export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
   const lockupRef = useRef<HTMLHeadingElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const isHeroActive = useHeroActivity(lockupRef);
 
   // The glow eases its registered inputs (see `@property --hero-name-*` in

@@ -1,9 +1,10 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useCursorTrailEnabled } from "@/components/theme/CursorTrailToggle";
 
 const TRAIL_DELAY = 1.7;
@@ -112,7 +113,7 @@ export function NavCallouts({
   variant = "desktop",
 }: Readonly<{ variant?: "desktop" | "compact" }>) {
   const pathname = usePathname();
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const trailEnabled = useCursorTrailEnabled();
   const [mounted, setMounted] = useState(false);
   const [themeTouched, setThemeTouched] = useState(false);

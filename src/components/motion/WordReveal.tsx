@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { gravitationalEase } from "@/lib/motion/presets";
 
 type WordRevealProps = Readonly<{
@@ -39,7 +40,7 @@ export function WordReveal({
   delay = 0,
   inView = false,
 }: WordRevealProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
 
   if (shouldReduceMotion) {
     return <span className={className}>{text}</span>;

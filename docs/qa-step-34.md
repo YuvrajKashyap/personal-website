@@ -306,3 +306,15 @@ Codex's in-app browser loaded the local production build in a same-origin sandbo
 ## Phone homepage startup
 
 The local production build ran in a 390 × 844 viewport for three visits (dark, light, dark). Before the change, all 48 project image elements were eager and all seven decorative worlds initialized before scrolling. Afterward, all 48 remained browser-lazy, zero worlds initialized above the fold, and the dark theme had no mask on the 13,355 CSS-pixel chapter container. Project covers and a nearby landmark loaded after scrolling to Projects on all three visits. This measures page behavior in the in-app browser; the affected iPhone's process termination was not reproduced.
+
+## Fast scrolling on phones, December 4, 2026
+
+Compared production builds against `c10f813`. At 390 × 844 and DPR 3, reduced-motion loads on the baseline raised React hydration error 418 in WebKit and Chromium in both themes. A development build traced the first mismatch to the scroll progress bar. Other Home components also chose different markup based on the browser motion preference during hydration.
+
+Three Chromium runs per build traversed the full page four times with motion enabled. The peak payload of registered planet tables in the pixel worker fell from 9,474,080 to 4,318,112 bytes. Returning to the hero left zero bytes of registered planet tables, down from 9,474,080. These counts exclude canvas and browser-managed memory. Median frame interval stayed at 16.7 ms. The 95th percentile varied between 33.4 and 50 ms on the baseline and was 33.4 ms on the candidate.
+
+The idle transition canvas fell from 740,610 pixels to one. The three cloud generation jobs disappeared from the device, along with 4,816,896 bytes of cached two-theme RGBA arrays. Generating those clouds took 275–284 ms across three local Node runs. Cold loads now fetch 148,026 bytes of dark or 112,128 bytes of light lossless artwork. Regenerate with `node scripts/assets/prepare-nebula.mjs`; the generator compares decoded pixels including alpha. All ten planet and theme combinations produced byte-identical surface and lighting tables to the baseline.
+
+Mobile-sized Chromium and WebKit exercised fast reversals through all 24 cards, fresh navigation, search, touch disclosure, both themes, and both motion preferences. Run `node scripts/qa/verify-home-scroll.mjs webkit` or substitute `chromium` against a production server using `HOME_QA_BASE_URL`. Supply `PLAYWRIGHT_MODULE_URL` when the browser runner is installed outside this repo. Hero and Projects screenshots were compared in both themes. Layout checks also covered 768, 1024 and 1440 px, with script-disabled checks from 320 to 1440 px.
+
+Build, lint, typecheck, 34 Node tests and the mail copy check passed. The separate mail viewport script failed its desktop composition assertion on both the baseline and candidate. A physical iPhone, its crash log, and its memory limit were unavailable. This establishes a hydration fix and lower graphics memory pressure. It does not establish the precise cause of the reported Safari process termination.

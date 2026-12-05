@@ -137,6 +137,13 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     let remoteWorld = 0;
     let worldInFlight = false;
     let queuedTurn = -1;
+    let registerWorld: (() => number) | undefined;
+    const releaseWorkerWorld = () => {
+      pixelWorker.removeWorld(remoteWorld);
+      remoteWorld = 0;
+      worldInFlight = false;
+      queuedTurn = -1;
+    };
     // Set when a sprite cannot be baked off-thread (no OffscreenCanvas); the
     // body is then painted here, exactly as before the worker existed.
     let paintHere = false;
@@ -158,8 +165,10 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       }
     };
 
+    let builtTheme: CosmosTheme | undefined;
     const build = () => {
       const theme = readTheme();
+      if (builtTheme === theme) return;
       if (kind === "galaxy" || kind === "comet") {
         drawSprite(theme, spriteJob(theme) as SpriteJob);
       } else {
@@ -173,21 +182,20 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
         world = scene ? scene.createWorld(body, spec.world, theme, bake) : null;
         world?.draw(turn);
         // Later turns are worked out in the pixel worker (see drawWorld).
-        pixelWorker.removeWorld(remoteWorld);
-        remoteWorld = world ? pixelWorker.addWorld(spec.world, theme, bake) : 0;
-        worldInFlight = false;
-        queuedTurn = -1;
+        releaseWorkerWorld();
+        registerWorld = () => pixelWorker.addWorld(spec.world, theme, bake);
         if (backJob && frontJob) {
           if (backRef.current) putPixels(backRef.current, takeBake(backJob));
           if (frontRef.current) putPixels(frontRef.current, takeBake(frontJob));
         }
       }
+      builtTheme = theme;
       host.dataset.ready = "true";
     };
 
     /** Builds once the first-paint delay has passed and the bakes are in. */
     const buildWhenReady = () => {
-      if (disposed || !started) return;
+      if (disposed || !started || (mobile && !visible)) return;
       if (!scene) {
         void loadScene().then(buildWhenReady);
         return;
@@ -210,6 +218,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
      * `world.draw` would have written. Without a worker it runs here.
      */
     const drawWorld = (next: number) => {
+      if (!remoteWorld && registerWorld && pixelWorker.alive()) remoteWorld = registerWorld();
       if (!remoteWorld || !pixelWorker.alive()) {
         world?.draw(next);
         return;
@@ -222,8 +231,8 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       const handle = remoteWorld;
       worldInFlight = true;
       const sent = pixelWorker.paintWorld(handle, next, (pixels) => {
-        worldInFlight = false;
         if (disposed || handle !== remoteWorld) return;
+        worldInFlight = false;
         body
           .getContext("2d")
           ?.putImageData(new ImageData(pixels, body.width, body.height), 0, 0);
@@ -275,7 +284,11 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
         visible = entries.some((entry) => entry.isIntersecting);
-        if (mobile && visible) start();
+        if (mobile) {
+          if (!visible) releaseWorkerWorld();
+          else if (!started) start();
+          else if (builtTheme !== readTheme()) buildWhenReady();
+        }
         wake();
       },
       { rootMargin: "120px" },
@@ -283,9 +296,8 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     const themeObserver = new MutationObserver(() => {
       // Before the first build, the pending one picks up the new theme.
       if (!started || host.dataset.ready !== "true") return;
-      // Usually prefetched already; if not, bake right here as before.
-      build();
-      wake();
+      // A phone that has scrolled away picks up the new palette on return.
+      buildWhenReady();
     });
 
     intersectionObserver.observe(host);
@@ -297,7 +309,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
 
     return () => {
       disposed = true;
-      pixelWorker.removeWorld(remoteWorld);
+      releaseWorkerWorld();
       window.clearTimeout(startTimer);
       if (frame !== 0) window.cancelAnimationFrame(frame);
       intersectionObserver.disconnect();

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { scrollCueMotion, slowRevealTransition } from "@/lib/motion/presets";
 
 export function MotionScrollCue() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const pulseRef = useRef<HTMLSpanElement>(null);
 
   // The line's endless pulse is a CSS animation (home-scroll-cue-pulse in

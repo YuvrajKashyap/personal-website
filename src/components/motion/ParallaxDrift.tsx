@@ -2,11 +2,12 @@
 
 import {
   motion,
-  useReducedMotion,
   useScroll,
   useTransform,
 } from "motion/react";
 import { useRef, type ReactNode } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type ParallaxDriftProps = Readonly<{
   children: ReactNode;
@@ -21,7 +22,7 @@ export function ParallaxDrift({
   range = 26,
 }: ParallaxDriftProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start end", "end start"],

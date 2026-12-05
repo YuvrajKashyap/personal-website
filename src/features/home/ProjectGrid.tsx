@@ -6,7 +6,6 @@ import {
   useInView,
   useMotionTemplate,
   useMotionValue,
-  useReducedMotion,
   useSpring,
   useTransform,
 } from "motion/react";
@@ -21,6 +20,7 @@ import {
   type RefObject,
 } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import { gravitationalEase } from "@/lib/motion/presets";
@@ -99,7 +99,7 @@ function ProjectTileBody({
   project,
   tileRef,
 }: Readonly<{ project: ProjectTileData; tileRef: RefObject<HTMLDivElement | null> }>) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
   const [expanded, setExpanded] = useState(false);
   const descriptionId = `project-description-${project.slug}`;
@@ -240,7 +240,7 @@ function ProjectTileBody({
             className="project-tile-preview"
             style={
               shouldReduceMotion
-                ? undefined
+                ? { clipPath: "none" }
                 : finePointer
                   ? { clipPath: previewClip }
                   : // clipPath must be explicitly cleared: the server render
@@ -357,13 +357,16 @@ function ProjectTileBody({
 }
 
 function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const tileRef = useRef<HTMLDivElement>(null);
 
   return (
     <motion.div
       ref={tileRef}
       layout={shouldReduceMotion ? false : "position"}
+      animate={shouldReduceMotion ? {
+        opacity: 1, y: 0, rotateX: 0, scale: 1, filter: "none", transition: { duration: 0 },
+      } : undefined}
       variants={shouldReduceMotion ? undefined : cardVariants}
       exit={
         shouldReduceMotion
@@ -400,7 +403,7 @@ function buildHaystack(project: ProjectTileData) {
 }
 
 export function ProjectGrid({ projects }: ProjectGridProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
   const searchInput = useRef<HTMLInputElement>(null);

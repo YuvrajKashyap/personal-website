@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 
-import { peekBake, requestBake } from "@/components/effects/bake-client";
-import type { NebulaJob } from "@/components/effects/bake-jobs";
 import {
   createStarfield,
-  putPixels,
   type CosmosTheme,
 } from "@/components/effects/cosmos-scene";
 import { createLensSky, type LensTitleRect } from "@/components/effects/lens-sky";
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
-
-const NEBULA_SIZE = 448;
 
 /** Where each cloud rests, how far it travels over the scroll, and its drift. */
 const NEBULA_LAYERS = [
@@ -95,7 +90,7 @@ export function CosmosBackdrop() {
   const hostRef = useRef<HTMLDivElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
   const lensRef = useRef<HTMLCanvasElement>(null);
-  const nebulaRefs = useRef<(HTMLCanvasElement | null)[]>([]);
+  const nebulaRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -169,45 +164,25 @@ export function CosmosBackdrop() {
       });
     };
 
-    let disposed = false;
-    const nebulaJob = (index: number): NebulaJob => ({
-      type: "nebula",
-      seed: NEBULA_LAYERS[index].seed,
-      index,
-      size: NEBULA_SIZE,
-    });
-    const drawNebula = (index: number) => {
-      const target = nebulaRefs.current[index];
-      const baked = peekBake(nebulaJob(index));
-      if (target && baked) putPixels(target, baked[readTheme()]);
-    };
-
     const paint = () => {
       const theme = readTheme();
       starfield.setTheme(theme);
       sky?.setTheme(theme === "light", SKY_INK[theme].star, SKY_INK[theme].title);
-      // The clouds are baked off the main thread (both themes at once), so a
-      // theme switch after the first bake is just a pixel copy.
-      NEBULA_LAYERS.forEach((_, index) => {
-        if (peekBake(nebulaJob(index))) {
-          drawNebula(index);
-          return;
-        }
-        void requestBake(nebulaJob(index)).then(() => {
-          if (!disposed) drawNebula(index);
-        });
-      });
     };
 
+    let measuredDpr = 0;
     const measure = () => {
       const rect = host.getBoundingClientRect();
       scrollY = window.scrollY;
       ghostsMoved = true;
       hostTop = rect.top + scrollY;
       hostHeight = Math.max(1, rect.height);
-      viewport = window.innerHeight || 1;
-      width = window.innerWidth;
       const dpr = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.25 : 1.5);
+      const height = window.innerHeight || 1;
+      if (viewport === height && width === window.innerWidth && measuredDpr === dpr) return;
+      measuredDpr = dpr;
+      viewport = height;
+      width = window.innerWidth;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(viewport * dpr);
       starfield.resize(width, viewport, dpr);
@@ -391,7 +366,6 @@ export function CosmosBackdrop() {
     reducedMotion.addEventListener("change", wake);
 
     return () => {
-      disposed = true;
       loop.stop();
       setSkyLive(false);
       sky?.dispose();
@@ -411,14 +385,16 @@ export function CosmosBackdrop() {
     <div ref={hostRef} className="cosmos" aria-hidden="true">
       <div className="cosmos-stage">
         {NEBULA_LAYERS.map((layer, index) => (
-          <canvas
+          <div
             key={layer.seed}
             ref={(node) => {
               nebulaRefs.current[index] = node;
             }}
             className="cosmos-nebula"
-            width={NEBULA_SIZE}
-            height={NEBULA_SIZE}
+            style={{
+              "--nebula-dark": `url(/media/sky/nebula-${layer.seed}-dark.webp)`,
+              "--nebula-light": `url(/media/sky/nebula-${layer.seed}-light.webp)`,
+            } as CSSProperties}
           />
         ))}
         <canvas ref={lensRef} className="cosmos-stars" />

@@ -190,6 +190,8 @@ export function WarpTransit() {
         if (!running) {
           lastTime = 0;
           canvas.dataset.active = "false";
+          canvas.width = canvas.height = 1;
+          width = height = 0;
         }
         return running;
       },
@@ -229,14 +231,16 @@ export function WarpTransit() {
       if (isWarpLink(event)) controllerRef.current?.engage();
     };
 
-    resize();
-    window.addEventListener("resize", resize);
+    const resizeActive = () => {
+      if (phase !== "idle") resize();
+    };
+    window.addEventListener("resize", resizeActive);
     document.addEventListener("click", onClick);
 
     return () => {
       loop.stop();
       controllerRef.current = null;
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", resizeActive);
       document.removeEventListener("click", onClick);
     };
   }, []);
@@ -250,6 +254,8 @@ export function WarpTransit() {
   return (
     <canvas
       ref={canvasRef}
+      width={1}
+      height={1}
       aria-hidden="true"
       className="warp-transit"
       data-active="false"

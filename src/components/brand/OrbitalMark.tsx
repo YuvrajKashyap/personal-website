@@ -3,11 +3,12 @@
 import {
   motion,
   useMotionValueEvent,
-  useReducedMotion,
   useSpring,
   useTransform,
 } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type OrbitalMarkProps = Readonly<{
   className?: string;
@@ -129,7 +130,7 @@ export function OrbitalMark({ className, variant = "nav" }: OrbitalMarkProps) {
   const frameRef = useRef<HTMLSpanElement>(null);
   const moonRotorRef = useRef<SVGGElement>(null);
   const asteroidRotorRef = useRef<SVGGElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const [ripple, setRipple] = useState(0);
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, "");

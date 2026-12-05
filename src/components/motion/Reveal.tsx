@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import {
   blurIn,
@@ -42,7 +43,7 @@ export function Reveal({
   variant = "fade-up",
   viewportAmount = 0.2,
 }: RevealProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   // Driven by the surrounding section when one is present and this Reveal is in
   // its scroll-triggered ("inView") mode — so it reveals/hides with the whole

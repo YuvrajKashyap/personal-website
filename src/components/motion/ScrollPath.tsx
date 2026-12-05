@@ -5,7 +5,6 @@ import {
   useMotionTemplate,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -20,6 +19,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 const WIDE_QUERY = "(min-width: 900px)";
 const PATH_SEGMENT_HEIGHT = 384;
@@ -513,7 +514,7 @@ function StaticScrollPathScene({
 export function ScrollPath() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const layoutSignatureRef = useRef("");
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const isWide = useSyncExternalStore(
     subscribeToWide,
     getWideSnapshot,

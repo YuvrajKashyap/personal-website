@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { siteConfig } from "@/config/site";
 import resumeIcon from "../../../assets/icons/resume-icon.svg";
@@ -388,7 +389,7 @@ function rowVariants(delay: number): Variants {
 }
 
 export function HeroActionLinks() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const reachOutActions = getReachOutActions();
 
   if (shouldReduceMotion) {
