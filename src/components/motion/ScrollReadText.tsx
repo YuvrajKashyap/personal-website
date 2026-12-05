@@ -27,10 +27,12 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
   const end = start + step * 6;
   const opacity = useTransform(progress, [start, end], [0.1, 1]);
   const y = useTransform(progress, [start, end], [12, 0]);
-  const filter = useTransform(progress, [start, end], [
-    "blur(7px)",
-    "blur(0px)",
-  ]);
+  // Fully read words drop the filter: it looks the same as blur(0px), and
+  // Safari stops drawing each of them through an offscreen image.
+  const filter = useTransform(progress, (value) => {
+    const read = Math.min(1, Math.max(0, (value - start) / (end - start)));
+    return read >= 1 ? "none" : `blur(${(7 * (1 - read)).toFixed(3)}px)`;
+  });
   const glow = useTransform(
     progress,
     [start, start + step * 3, end],
