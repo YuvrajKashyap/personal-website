@@ -6119,7 +6119,6 @@ html[data-theme="light"] .page-backdrop-gradient {
 }
 
 .cosmos-nebula {
-  background: var(--nebula-dark) center / 100% 100% no-repeat;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -6130,10 +6129,6 @@ html[data-theme="light"] .page-backdrop-gradient {
   will-change: transform, opacity;
 }
 
-
-html[data-theme="light"] .cosmos-nebula {
-  background-image: var(--nebula-light);
-}
 
 .cosmos-stars {
   position: absolute;

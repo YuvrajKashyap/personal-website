@@ -477,6 +477,9 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
       </div>
 
       <motion.div
+        // The server cannot know the motion preference, so it renders the entrance
+        // pose. Reduced-motion visitors get a remount straight to rest.
+        key={shouldReduceMotion ? "still" : "animated"}
         className="project-grid"
         initial={shouldReduceMotion ? false : "hidden"}
         animate={sectionDriven ? (section ? "visible" : "hidden") : undefined}

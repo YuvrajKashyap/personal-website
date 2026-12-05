@@ -1,7 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 
 import styles from "./MailPage.module.css";
@@ -52,7 +53,7 @@ function stampVariants(tilt: number): Variants {
  * owns the entrance transform, so the two never clobber each other).
  */
 export function StampTitle({ text, className }: StampTitleProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
   const words = text.split(" ");

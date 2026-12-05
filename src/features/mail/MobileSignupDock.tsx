@@ -1,7 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 import styles from "./MailPage.module.css";
 
@@ -15,7 +17,7 @@ type MobileSignupDockProps = Readonly<{
  * screen, and never renders on desktop or for confirmed subscribers.
  */
 export function MobileSignupDock({ confirmed = false }: MobileSignupDockProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const [isMobile, setIsMobile] = useState(false);
   const [ready, setReady] = useState(false);
   const [letterVisible, setLetterVisible] = useState(false);

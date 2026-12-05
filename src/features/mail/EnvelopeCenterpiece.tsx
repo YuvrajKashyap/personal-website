@@ -4,7 +4,6 @@ import {
   motion,
   useInView,
   useMotionTemplate,
-  useReducedMotion,
   useSpring,
 } from "motion/react";
 import {
@@ -16,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { MAIL_OPENED_EVENT, MAIL_SENT_EVENT } from "@/features/mail/mail-events";
 import { Postmark } from "@/features/mail/Postmark";
 import { gravitationalEase } from "@/lib/motion/presets";
@@ -65,7 +65,7 @@ export function EnvelopeCenterpiece({
   confirmed = false,
   children,
 }: EnvelopeCenterpieceProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const skipTheater = shouldReduceMotion || confirmed;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -178,7 +178,7 @@ export function EnvelopeCenterpiece({
     schedule(1460, () => setPhase("presented"));
   }, []);
 
-  // useReducedMotion can settle after hydration; never leave a reduced-motion
+  // The motion preference settles after hydration; never leave a reduced-motion
   // visitor stuck behind a sealed envelope with no way in.
   useEffect(() => {
     if (skipTheater && !startedRef.current) {
@@ -354,13 +354,15 @@ export function EnvelopeCenterpiece({
       className={styles.centerpiece}
       initial={shouldReduceMotion ? false : { opacity: 0, y: -64 }}
       animate={
-        shouldReduceMotion
-          ? undefined
-          : inView
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: -64 }
+        shouldReduceMotion || inView ? { opacity: 1, y: 0 } : { opacity: 0, y: -64 }
       }
-      transition={{ type: "spring", stiffness: 190, damping: 19, mass: 0.9 }}
+      // The server renders the hidden entrance pose. A reduced-motion visitor
+      // jumps straight to rest once the preference is read after hydration.
+      transition={
+        shouldReduceMotion
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 190, damping: 19, mass: 0.9 }
+      }
     >
       <motion.div
         ref={tiltFrameRef}
@@ -409,13 +411,17 @@ export function EnvelopeCenterpiece({
                     ? { opacity: 0.5, scale: 1, rotate: -12 }
                     : { opacity: 0, scale: 1.7, rotate: -2 }
                 }
-                transition={{
-                  type: "spring",
-                  stiffness: 380,
-                  damping: 22,
-                  mass: 0.7,
-                  delay: presented && !shouldReduceMotion ? 0.32 : 0,
-                }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0 }
+                    : {
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 22,
+                        mass: 0.7,
+                        delay: presented ? 0.32 : 0,
+                      }
+                }
                 aria-hidden="true"
               >
                 <Postmark markId="letter-mark" bars />
@@ -423,18 +429,19 @@ export function EnvelopeCenterpiece({
 
               {confirmed ? (
                 <motion.div
+                  // The stamp starts its entrance before the motion preference
+                  // is read; a reduced-motion visitor gets it remounted at rest.
+                  key={shouldReduceMotion ? "still" : "animated"}
                   className={styles.deliveredStamp}
                   initial={
                     shouldReduceMotion ? false : { opacity: 0, scale: 2.2, rotate: 2 }
                   }
                   animate={{ opacity: 1, scale: 1, rotate: -7 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 460,
-                    damping: 24,
-                    mass: 0.8,
-                    delay: shouldReduceMotion ? 0 : 0.55,
-                  }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 460, damping: 24, mass: 0.8, delay: 0.55 }
+                  }
                   aria-hidden="true"
                 >
                   Delivered
@@ -491,7 +498,9 @@ export function EnvelopeCenterpiece({
                   ? { opacity: 1, y: 0 }
                   : { opacity: 0, y: 8 }
               }
-              transition={{ duration: 0.4, ease: gravitationalEase }}
+              transition={
+                shouldReduceMotion ? { duration: 0 } : { duration: 0.4, ease: gravitationalEase }
+              }
             >
               Break the seal
             </motion.p>

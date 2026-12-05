@@ -1,8 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { MAIL_SENT_EVENT, type MailSentDetail } from "@/features/mail/mail-events";
 import { orbitalEase } from "@/lib/motion/presets";
 
@@ -19,7 +20,7 @@ type Flight = Readonly<{
  * flies it up and off the top-right of the viewport, trailing a soft glow.
  */
 export function PaperPlaneOverlay() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const [flight, setFlight] = useState<Flight | null>(null);
 
   useEffect(() => {

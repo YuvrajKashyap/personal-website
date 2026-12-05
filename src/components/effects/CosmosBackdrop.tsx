@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   createStarfield,
@@ -8,6 +8,8 @@ import {
 } from "@/components/effects/cosmos-scene";
 import { createLensSky, type LensTitleRect } from "@/components/effects/lens-sky";
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
+
+const NEBULA_SIZE = 448;
 
 /** Where each cloud rests, how far it travels over the scroll, and its drift. */
 const NEBULA_LAYERS = [
@@ -90,7 +92,7 @@ export function CosmosBackdrop() {
   const hostRef = useRef<HTMLDivElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
   const lensRef = useRef<HTMLCanvasElement>(null);
-  const nebulaRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const nebulaRefs = useRef<(HTMLCanvasElement | null)[]>([]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -164,10 +166,36 @@ export function CosmosBackdrop() {
       });
     };
 
+    // The clouds are pre-made lossless images (scripts/assets/prepare-nebula.mjs)
+    // copied into small canvases. CSS stretches a canvas as one GPU texture;
+    // as a background image, each 130vmax layer would be redrawn at full
+    // device resolution, which costs phones tens of megabytes.
+    let disposed = false;
+    let nebulaTheme: CosmosTheme | undefined;
+    const drawNebulae = (theme: CosmosTheme) => {
+      if (nebulaTheme === theme) return;
+      nebulaTheme = theme;
+      NEBULA_LAYERS.forEach((layer, index) => {
+        const image = new Image();
+        image.src = `/media/sky/nebula-${layer.seed}-${theme}.webp`;
+        image
+          .decode()
+          .then(() => {
+            const target = nebulaRefs.current[index];
+            const context = target?.getContext("2d");
+            if (disposed || nebulaTheme !== theme || !target || !context) return;
+            context.clearRect(0, 0, target.width, target.height);
+            context.drawImage(image, 0, 0, target.width, target.height);
+          })
+          .catch(() => {});
+      });
+    };
+
     const paint = () => {
       const theme = readTheme();
       starfield.setTheme(theme);
       sky?.setTheme(theme === "light", SKY_INK[theme].star, SKY_INK[theme].title);
+      drawNebulae(theme);
     };
 
     let measuredDpr = 0;
@@ -366,6 +394,7 @@ export function CosmosBackdrop() {
     reducedMotion.addEventListener("change", wake);
 
     return () => {
+      disposed = true;
       loop.stop();
       setSkyLive(false);
       sky?.dispose();
@@ -385,16 +414,14 @@ export function CosmosBackdrop() {
     <div ref={hostRef} className="cosmos" aria-hidden="true">
       <div className="cosmos-stage">
         {NEBULA_LAYERS.map((layer, index) => (
-          <div
+          <canvas
             key={layer.seed}
             ref={(node) => {
               nebulaRefs.current[index] = node;
             }}
             className="cosmos-nebula"
-            style={{
-              "--nebula-dark": `url(/media/sky/nebula-${layer.seed}-dark.webp)`,
-              "--nebula-light": `url(/media/sky/nebula-${layer.seed}-light.webp)`,
-            } as CSSProperties}
+            width={NEBULA_SIZE}
+            height={NEBULA_SIZE}
           />
         ))}
         <canvas ref={lensRef} className="cosmos-stars" />

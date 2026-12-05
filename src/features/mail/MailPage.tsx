@@ -1,9 +1,10 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { SiteEmblemLink } from "@/components/layout/SiteEmblemLink";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { ParallaxDrift } from "@/components/motion/ParallaxDrift";
@@ -70,7 +71,7 @@ type ManifestNoteProps = Readonly<{
 }>;
 
 function ManifestNote({ index, code, title, body }: ManifestNoteProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const state = section ? "visible" : "hidden";
 

@@ -52,6 +52,9 @@ export function Reveal({
 
   return (
     <motion.div
+      // The server cannot know the motion preference, so it renders the entrance
+      // pose. Reduced-motion visitors get a remount straight to rest.
+      key={shouldReduceMotion ? "still" : "animated"}
       className={className}
       initial={shouldReduceMotion ? false : "hidden"}
       animate={
