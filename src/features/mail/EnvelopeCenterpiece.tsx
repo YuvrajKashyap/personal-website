@@ -4,7 +4,6 @@ import {
   motion,
   useInView,
   useMotionTemplate,
-  useReducedMotion,
   useSpring,
 } from "motion/react";
 import {
@@ -16,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { MAIL_OPENED_EVENT, MAIL_SENT_EVENT } from "@/features/mail/mail-events";
 import { Postmark } from "@/features/mail/Postmark";
 import { gravitationalEase } from "@/lib/motion/presets";
@@ -65,7 +65,7 @@ export function EnvelopeCenterpiece({
   confirmed = false,
   children,
 }: EnvelopeCenterpieceProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const skipTheater = shouldReduceMotion || confirmed;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -178,7 +178,7 @@ export function EnvelopeCenterpiece({
     schedule(1460, () => setPhase("presented"));
   }, []);
 
-  // useReducedMotion can settle after hydration; never leave a reduced-motion
+  // The motion preference settles after hydration; never leave a reduced-motion
   // visitor stuck behind a sealed envelope with no way in.
   useEffect(() => {
     if (skipTheater && !startedRef.current) {
@@ -354,13 +354,15 @@ export function EnvelopeCenterpiece({
       className={styles.centerpiece}
       initial={shouldReduceMotion ? false : { opacity: 0, y: -64 }}
       animate={
-        shouldReduceMotion
-          ? undefined
-          : inView
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: -64 }
+        shouldReduceMotion || inView ? { opacity: 1, y: 0 } : { opacity: 0, y: -64 }
       }
-      transition={{ type: "spring", stiffness: 190, damping: 19, mass: 0.9 }}
+      // The server renders the hidden entrance pose. A reduced-motion visitor
+      // jumps straight to rest once the preference is read after hydration.
+      transition={
+        shouldReduceMotion
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 190, damping: 19, mass: 0.9 }
+      }
     >
       <motion.div
         ref={tiltFrameRef}

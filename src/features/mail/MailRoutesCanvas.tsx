@@ -1,8 +1,8 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { MAIL_OPENED_EVENT, MAIL_SENT_EVENT } from "@/features/mail/mail-events";
 import {
   createMailRoutesScene,
@@ -52,7 +52,7 @@ function measureCanvas(canvas: HTMLCanvasElement) {
 export function MailRoutesCanvas({ className }: RouteCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [workerFailed, setWorkerFailed] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const reduceMotion = shouldReduceMotion === true;
 
   useEffect(() => {
@@ -311,7 +311,9 @@ export function MailRoutesCanvas({ className }: RouteCanvasProps) {
 
   return (
     <canvas
-      key={workerFailed ? "main" : "worker"}
+      // A canvas handed to the worker cannot draw here again, so a change in
+      // either mode starts from a fresh element.
+      key={`${workerFailed ? "main" : "worker"}-${reduceMotion ? "still" : "live"}`}
       ref={canvasRef}
       className={className}
       aria-hidden="true"
