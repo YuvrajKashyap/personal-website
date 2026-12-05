@@ -118,6 +118,14 @@ const MAX_WAVES = 5;
 const TRAIL_POINTS = 44;
 const TRAIL_STEP = 0.045;
 const SETTLE_SECONDS = 1.9;
+// Arriving at the bottom of the page fast drops the footer well deeper for
+// a moment, like a net taking the weight, then it springs back. Speeds are
+// in well-heights per second; anything slower than CATCH_MIN does nothing.
+const CATCH_MIN = 1.5;
+const CATCH_MAX = 12;
+const CATCH_KICK = 4.6;
+const CATCH_OMEGA = 9;
+const CATCH_DAMPING = 0.42;
 /**
  * Seconds a worker-painted star surface may be off the frame's exact time and
  * still be used. Consecutive frame times differ by under half a millisecond
@@ -198,6 +206,11 @@ export function createSpacetimeScene(
   let primaryZ = 2;
   let primaryMass = config.mass;
   let settle = 0;
+  // The net catch (footer well only): extra depth on a damped spring.
+  let catchDepth = 0;
+  let catchSpeed = 0;
+  let lastScroll = 0;
+  let scrollVelocity = 0;
   let elapsed = 0;
   let openingWaveSent = false;
   let trailClock = 0;
@@ -282,6 +295,38 @@ export function createSpacetimeScene(
   // Reused per frame so the field loop never allocates.
   const projected = { x: 0, y: 0, scale: 0 };
 
+  function wellMass() {
+    return primaryMass * settle * (1 + catchDepth);
+  }
+
+  /** Watches the approach to the bottom and drives the catch spring. */
+  function stepCatch(dt: number) {
+    const previous = lastScroll;
+    const delta = scroll - previous;
+    lastScroll = scroll;
+    // Progress is capped at 1 until the well is in view, so a step from the
+    // cap says nothing about speed. Only a well already seen part way in can
+    // be flung onto; a jump (a link, a restored position) never sets it off.
+    if (previous >= 0.999) scrollVelocity = 0;
+    else scrollVelocity += (delta / dt - scrollVelocity) * (1 - Math.exp(-dt * 30));
+    // Resting at the bottom of the page reads 0; arriving is the step onto it.
+    if (previous > 0.0005 && previous < 0.999 && scroll <= 0.0005) {
+      // A hard fling crosses the well in a frame or two, before the smoothed
+      // speed catches up, so the last step counts on its own as well.
+      const speed = Math.max(-scrollVelocity, -delta / dt);
+      catchSpeed += CATCH_KICK * smoothstep(CATCH_MIN, CATCH_MAX, speed);
+      scrollVelocity = 0;
+    }
+    // Fixed small steps keep the spring the same at any frame rate.
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      catchSpeed -=
+        (CATCH_OMEGA * CATCH_OMEGA * catchDepth + 2 * CATCH_DAMPING * CATCH_OMEGA * catchSpeed) * step;
+      catchDepth += catchSpeed * step;
+    }
+    if (Math.abs(catchDepth) < 0.0005 && Math.abs(catchSpeed) < 0.005) catchDepth = catchSpeed = 0;
+  }
+
   function setPitch() {
     const pitch = config.pitch + scroll * config.scrollPitch;
     cosP = Math.cos(pitch);
@@ -342,7 +387,7 @@ export function createSpacetimeScene(
       const dz = out.z - primaryZ;
       const actual =
         ownDepth +
-        (primaryMass * settle) / Math.sqrt(dx * dx + dz * dz + config.soft * config.soft);
+        wellMass() / Math.sqrt(dx * dx + dz * dz + config.soft * config.soft);
       // Half steps keep it from overshooting on the steep wall near the star.
       drop += (actual - drop) * 0.5;
     }
@@ -385,7 +430,7 @@ export function createSpacetimeScene(
     let dx = x - primaryX;
     let dz = z - primaryZ;
     let total =
-      (primaryMass * settle) / Math.sqrt(dx * dx + dz * dz + config.soft * config.soft);
+      wellMass() / Math.sqrt(dx * dx + dz * dz + config.soft * config.soft);
     if (cursor.mass > 0.0005) {
       dx = x - cursor.x;
       dz = z - cursor.z;
@@ -550,7 +595,7 @@ export function createSpacetimeScene(
         let dx = x - primaryX;
         let dz = z - primaryZ;
         let inverse2 = 1 / (dx * dx + dz * dz + config.soft * config.soft);
-        let mass = primaryMass * settle;
+        let mass = wellMass();
         depth += mass * Math.sqrt(inverse2);
         px -= dx * PULL * mass * inverse2;
         pz -= dz * PULL * mass * inverse2;
@@ -1055,12 +1100,16 @@ export function createSpacetimeScene(
         settle = 1;
         cursor.mass = 0;
         waves.length = 0;
+        catchDepth = catchSpeed = scrollVelocity = 0;
+        lastScroll = scroll;
       } else {
         const dt = Math.min(0.05, Math.max(0, dtSeconds));
         elapsed += dt;
         lastStarDt = dt;
         const t = Math.min(1, elapsed / SETTLE_SECONDS);
         settle = 1 - Math.pow(1 - t, 4);
+        if (variant === "well" && dt > 0) stepCatch(dt);
+        else lastScroll = scroll;
 
         if (!openingWaveSent && elapsed > 0.45) {
           openingWaveSent = true;

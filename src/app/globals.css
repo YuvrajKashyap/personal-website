@@ -4176,6 +4176,13 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
 
 .home-role-cycle__word {
   display: inline-block;
+  /* Safari clips a filtered element, and its text-shadow glow, to the
+     element's box, which drew a hard rectangle around the lit word. The
+     padding gives the 1.8rem glow room inside the box; the equal negative
+     margin keeps the layout exactly where it was. */
+  padding: 2.25rem;
+  margin: -2.25rem;
+  pointer-events: none;
   color: color-mix(in srgb, var(--accent) 62%, var(--muted-foreground));
   filter: brightness(1);
   text-shadow: 0 0 0 transparent;
