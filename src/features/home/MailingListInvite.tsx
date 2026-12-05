@@ -1,10 +1,9 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { motion } from "motion/react";
 import Link from "next/link";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import { gravitationalEase } from "@/lib/motion/presets";

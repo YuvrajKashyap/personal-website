@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useMotionTemplate,
@@ -11,6 +9,8 @@ import {
 } from "motion/react";
 import Image from "next/image";
 import type { PointerEvent } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 const TILT_SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
 

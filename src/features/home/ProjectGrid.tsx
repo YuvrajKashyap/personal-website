@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   AnimatePresence,
   motion,
@@ -22,6 +20,7 @@ import {
   type RefObject,
 } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import { gravitationalEase } from "@/lib/motion/presets";

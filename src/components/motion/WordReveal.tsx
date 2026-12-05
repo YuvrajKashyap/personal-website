@@ -1,9 +1,8 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { motion, type Variants } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { gravitationalEase } from "@/lib/motion/presets";
 
 type WordRevealProps = Readonly<{

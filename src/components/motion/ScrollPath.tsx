@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useMotionTemplate,
@@ -21,6 +19,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 const WIDE_QUERY = "(min-width: 900px)";
 const PATH_SEGMENT_HEIGHT = 384;

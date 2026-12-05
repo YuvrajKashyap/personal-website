@@ -1,10 +1,9 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { scrollCueMotion, slowRevealTransition } from "@/lib/motion/presets";
 
 export function MotionScrollCue() {

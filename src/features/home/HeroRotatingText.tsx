@@ -1,10 +1,8 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { useEffect, useRef, useState } from "react";
 
-
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { homeContent } from "@/features/home/home-content";
 import { useHeroActivity } from "@/features/home/useHeroActivity";
 

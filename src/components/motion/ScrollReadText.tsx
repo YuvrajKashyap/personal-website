@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useScroll,
@@ -10,6 +8,8 @@ import {
   type MotionValue,
 } from "motion/react";
 import { Fragment, useMemo, useRef } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type ScrollReadTextProps = Readonly<{
   className?: string;

@@ -1,13 +1,13 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useScroll,
   useTransform,
 } from "motion/react";
 import { useRef, type ReactNode } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type ParallaxDriftProps = Readonly<{
   children: ReactNode;

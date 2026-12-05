@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useMotionValue,
@@ -12,6 +10,7 @@ import {
 } from "motion/react";
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import type { ResumeRole } from "@/features/experience/experience-content";

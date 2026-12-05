@@ -1,10 +1,9 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { motion, useMotionValue } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useCursorTrailEnabled } from "@/components/theme/CursorTrailToggle";
 import { createCursorTrailScene } from "@/components/motion/cursor-trail-scene";
 import type {

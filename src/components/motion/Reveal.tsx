@@ -1,9 +1,8 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { motion } from "motion/react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import {
   blurIn,

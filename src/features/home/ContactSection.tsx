@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   AnimatePresence,
   motion,
@@ -9,6 +7,7 @@ import {
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";

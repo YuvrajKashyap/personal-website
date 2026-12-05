@@ -1,8 +1,8 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import { motion, useScroll, useSpring } from "motion/react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 export function ScrollProgressBar() {
   const shouldReduceMotion = usePrefersReducedMotion();

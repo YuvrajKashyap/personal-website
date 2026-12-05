@@ -1,7 +1,5 @@
 "use client";
 
-import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-
 import {
   motion,
   useMotionValueEvent,
@@ -9,6 +7,8 @@ import {
   useTransform,
 } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type OrbitalMarkProps = Readonly<{
   className?: string;
