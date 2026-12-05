@@ -23,16 +23,36 @@ type ReadWordProps = Readonly<{
   word: string;
 }>;
 
+// The glow's own halo, as in .scroll-read-word-glow.
+const GLOW_HALO = [18, 42];
+
+/**
+ * A soft blur drawn as a text shadow: the letters' fill is hidden and a
+ * blurred copy of them is painted in their colour. A shadow blur of 2r looks
+ * like filter: blur(r). Safari draws filters through offscreen images that,
+ * while these words animated, sampled stray pixels and left long vertical
+ * lines across the paragraph (dark in light mode, purple in dark mode); text
+ * shadows never take that path.
+ */
+function blurredText(blur: number, halo: readonly number[] = []) {
+  const radius = blur * 2;
+  const glow = halo
+    .map((size) => `0 0 ${Math.hypot(size, radius).toFixed(2)}px var(--glow-primary)`)
+    .join(", ");
+  if (radius < 0.1) return { fill: "currentcolor", shadow: glow || "none" };
+  const letters = `0 0 ${radius.toFixed(2)}px currentcolor`;
+  return { fill: "transparent", shadow: glow ? `${letters}, ${glow}` : letters };
+}
+
 function ReadWord({ progress, step, start, word }: ReadWordProps) {
   const end = start + step * 6;
   const opacity = useTransform(progress, [start, end], [0.1, 1]);
   const y = useTransform(progress, [start, end], [12, 0]);
-  // Fully read words drop the filter: it looks the same as blur(0px), and
-  // Safari stops drawing each of them through an offscreen image.
-  const filter = useTransform(progress, (value) => {
-    const read = Math.min(1, Math.max(0, (value - start) / (end - start)));
-    return read >= 1 ? "none" : `blur(${(7 * (1 - read)).toFixed(3)}px)`;
-  });
+  const blur = useTransform(progress, [start, end], [7, 0]);
+  const baseFill = useTransform(blur, (value) => blurredText(value).fill);
+  const baseShadow = useTransform(blur, (value) => blurredText(value).shadow);
+  const glowFill = useTransform(blur, (value) => blurredText(value, GLOW_HALO).fill);
+  const glowShadow = useTransform(blur, (value) => blurredText(value, GLOW_HALO).shadow);
   const glow = useTransform(
     progress,
     [start, start + step * 3, end],
@@ -40,13 +60,16 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
   );
 
   return (
-    <motion.span className="scroll-read-word" style={{ y, filter }}>
-      <motion.span className="scroll-read-word-base" style={{ opacity }}>
+    <motion.span className="scroll-read-word" style={{ y }}>
+      <motion.span
+        className="scroll-read-word-base"
+        style={{ opacity, WebkitTextFillColor: baseFill, textShadow: baseShadow }}
+      >
         {word}
       </motion.span>
       <motion.span
         className="scroll-read-word-glow"
-        style={{ opacity: glow }}
+        style={{ opacity: glow, WebkitTextFillColor: glowFill, textShadow: glowShadow }}
         aria-hidden="true"
       >
         {word}

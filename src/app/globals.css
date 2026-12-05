@@ -2317,31 +2317,19 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
 }
 
 .scroll-read-word {
-  /* Safari draws a filtered element from an image of its own box and, past
-     that box, repeats the image's edge pixels across the whole glow area, so
-     a letter touching the edge of a revealing word became a long dark line.
-     Empty room around the letters, wide enough for the glow, leaves nothing
-     at the edge to repeat; the equal negative margin keeps the text exactly
-     where it was. */
-  --scroll-read-room: 2.75rem;
   position: relative;
   display: inline-block;
-  padding: var(--scroll-read-room);
-  margin: calc(-1 * var(--scroll-read-room));
-  /* The room overlaps neighbouring words; only the letters take touches. */
-  pointer-events: none;
   /* text-indent inherits; keep the paragraph indent off the word boxes */
   text-indent: 0;
 }
 
 .scroll-read-word-base {
   display: inline-block;
-  pointer-events: auto;
 }
 
 .scroll-read-word-glow {
   position: absolute;
-  inset: var(--scroll-read-room);
+  inset: 0;
   color: var(--accent-strong);
   text-shadow:
     0 0 18px var(--glow-primary),
