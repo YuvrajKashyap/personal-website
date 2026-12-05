@@ -2327,6 +2327,15 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   display: inline-block;
 }
 
+/* High contrast drops text shadows, which draw the still-blurred words;
+   keep their letters filled so the whole paragraph stays readable. */
+@media (forced-colors: active) {
+  .scroll-read-word-base,
+  .scroll-read-word-glow {
+    -webkit-text-fill-color: currentcolor !important;
+  }
+}
+
 .scroll-read-word-glow {
   position: absolute;
   inset: 0;

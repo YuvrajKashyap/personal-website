@@ -34,14 +34,19 @@ const GLOW_HALO = [18, 42];
  * lines across the paragraph (dark in light mode, purple in dark mode); text
  * shadows never take that path.
  */
-function blurredText(blur: number, halo: readonly number[] = []) {
+function blurShadow(blur: number, halo: readonly number[] = []) {
   const radius = blur * 2;
-  const glow = halo
-    .map((size) => `0 0 ${Math.hypot(size, radius).toFixed(2)}px var(--glow-primary)`)
-    .join(", ");
-  if (radius < 0.1) return { fill: "currentcolor", shadow: glow || "none" };
-  const letters = `0 0 ${radius.toFixed(2)}px currentcolor`;
-  return { fill: "transparent", shadow: glow ? `${letters}, ${glow}` : letters };
+  // A blurred halo widens in quadrature: hypot(halo, 2r).
+  const parts = halo.map(
+    (size) => `0 0 ${Math.hypot(size, radius).toFixed(2)}px var(--glow-primary)`,
+  );
+  if (isBlurred(blur)) parts.unshift(`0 0 ${radius.toFixed(2)}px currentcolor`);
+  return parts.length > 0 ? parts.join(", ") : "none";
+}
+
+/** Below this the shadow copy and solid text look the same; use solid text. */
+function isBlurred(blur: number) {
+  return blur >= 0.05;
 }
 
 function ReadWord({ progress, step, start, word }: ReadWordProps) {
@@ -49,10 +54,10 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
   const opacity = useTransform(progress, [start, end], [0.1, 1]);
   const y = useTransform(progress, [start, end], [12, 0]);
   const blur = useTransform(progress, [start, end], [7, 0]);
-  const baseFill = useTransform(blur, (value) => blurredText(value).fill);
-  const baseShadow = useTransform(blur, (value) => blurredText(value).shadow);
-  const glowFill = useTransform(blur, (value) => blurredText(value, GLOW_HALO).fill);
-  const glowShadow = useTransform(blur, (value) => blurredText(value, GLOW_HALO).shadow);
+  // While blurred, the letters are drawn only by their shadow copy.
+  const fill = useTransform(blur, (value) => (isBlurred(value) ? "transparent" : "currentcolor"));
+  const baseShadow = useTransform(blur, (value) => blurShadow(value));
+  const glowShadow = useTransform(blur, (value) => blurShadow(value, GLOW_HALO));
   const glow = useTransform(
     progress,
     [start, start + step * 3, end],
@@ -63,13 +68,13 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
     <motion.span className="scroll-read-word" style={{ y }}>
       <motion.span
         className="scroll-read-word-base"
-        style={{ opacity, WebkitTextFillColor: baseFill, textShadow: baseShadow }}
+        style={{ opacity, WebkitTextFillColor: fill, textShadow: baseShadow }}
       >
         {word}
       </motion.span>
       <motion.span
         className="scroll-read-word-glow"
-        style={{ opacity: glow, WebkitTextFillColor: glowFill, textShadow: glowShadow }}
+        style={{ opacity: glow, WebkitTextFillColor: fill, textShadow: glowShadow }}
         aria-hidden="true"
       >
         {word}
