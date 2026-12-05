@@ -3,8 +3,8 @@
  *
  * Two parts, both pure functions of canvas state so they can be driven by any
  * frame loop:
- *  - `paintNebula` bakes a domain-warped noise cloud into a tiny canvas once.
- *    CSS stretches and moves it, so the clouds cost nothing per frame.
+ *  - `bakeNebula` generates each theme’s cloud artwork ahead of time.
+ *    CSS stretches and moves the resulting lossless image.
  *  - `createStarfield` draws a three-depth starfield every frame: stars
  *    twinkle, slide past at different speeds as the page scrolls, stretch into
  *    streaks when the scroll is fast, lean away from the cursor, and now and

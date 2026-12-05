@@ -1,11 +1,12 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
 import {
   motion,
   useMotionTemplate,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -513,7 +514,7 @@ function StaticScrollPathScene({
 export function ScrollPath() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const layoutSignatureRef = useRef("");
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const isWide = useSyncExternalStore(
     subscribeToWide,
     getWideSnapshot,

@@ -1,6 +1,8 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
+
 import { useEffect, useRef } from "react";
 
 import { CONTACT_COPY_EVENT } from "@/features/home/contact-events";
@@ -163,7 +165,7 @@ function easeOutCubic(value: number) {
  */
 export function ContactSignal() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const mountedCanvas = canvasRef.current;

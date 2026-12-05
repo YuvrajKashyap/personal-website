@@ -1,6 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
+import { motion, type Variants } from "motion/react";
 
 import { Magnetic } from "@/components/motion/Magnetic";
 import { siteConfig } from "@/config/site";
@@ -388,7 +390,7 @@ function rowVariants(delay: number): Variants {
 }
 
 export function HeroActionLinks() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const reachOutActions = getReachOutActions();
 
   if (shouldReduceMotion) {

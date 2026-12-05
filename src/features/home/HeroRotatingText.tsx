@@ -1,7 +1,9 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+
 
 import { homeContent } from "@/features/home/home-content";
 import { useHeroActivity } from "@/features/home/useHeroActivity";
@@ -34,7 +36,7 @@ export function HeroRotatingText({
 }: Readonly<{
   className?: string;
 }>) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const textRef = useRef<HTMLParagraphElement>(null);
   const isHeroActive = useHeroActivity(textRef);
   const lines = homeContent.bodyLines;

@@ -1,9 +1,10 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
 import {
   AnimatePresence,
   motion,
-  useReducedMotion,
   type Variants,
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -130,7 +131,7 @@ async function writeToClipboard(text: string) {
 }
 
 function EmailCopyCard() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copied = copyState === "copied";
   const statusLabel = {
@@ -250,7 +251,7 @@ function EmailCopyCard() {
  * escape hatch, and the same magnetic social buttons used in the hero.
  */
 export function ContactSection() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const socialActions = getReachOutActions();
   const section = useSectionReveal();
   const sectionDriven = !shouldReduceMotion && section !== null;
@@ -263,6 +264,7 @@ export function ContactSection() {
   return (
     <div className="home-contact-stage">
       <motion.div
+        key={shouldReduceMotion ? "still" : "animated"}
         className="home-contact-copy"
         initial={shouldReduceMotion ? undefined : "hidden"}
         animate={sectionAnimate}

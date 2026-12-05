@@ -1,6 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
+import { motion } from "motion/react";
 import Link from "next/link";
 
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -22,7 +24,7 @@ import styles from "./MailingListInvite.module.css";
  * motion div owns the slide-in, so the two transforms never clobber.
  */
 export function MailingListRail() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = !shouldReduceMotion && section !== null;
 

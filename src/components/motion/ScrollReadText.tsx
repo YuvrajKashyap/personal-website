@@ -1,8 +1,9 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
 import {
   motion,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -60,7 +61,7 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
  */
 export function ScrollReadText({ className, text }: ScrollReadTextProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const paragraphs = useMemo(() => {
     const blocks = text
       .split(/\n\s*\n/)

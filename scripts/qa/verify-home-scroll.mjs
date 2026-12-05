@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+
+const { webkit, chromium } = await import(process.env.PLAYWRIGHT_MODULE_URL || "playwright");
+const base = process.env.HOME_QA_BASE_URL || "http://localhost:3000";
+const browsers = { webkit, chromium };
+const engine = process.argv[2] || "webkit";
+const browser = await browsers[engine].launch();
+
+try {
+  for (const theme of ["dark", "light"]) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+    });
+    await context.addCookies([{ name: "yk-theme", value: theme, url: base }]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("crash", () => errors.push("renderer crashed"));
+    for (const motion of ["no-preference", "reduce"]) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto(base, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("html[data-motion-ready]", { state: "attached" });
+      const cards = page.locator(".project-card");
+      const total = await cards.count();
+      assert.ok(total > 1);
+      assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+
+      // Move multiple screens per frame, reversing through the entire archive.
+      await page.evaluate(async () => {
+        const bottom = document.documentElement.scrollHeight - innerHeight;
+        for (let pass = 0; pass < 3; pass++) {
+          for (const fraction of [0, .2, .4, .65, .9, 1, .7, .5, .25, 0]) {
+            scrollTo({ top: fraction * bottom, behavior: "instant" });
+            await new Promise(requestAnimationFrame);
+          }
+        }
+      });
+      await cards.first().scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".project-grid > *")).opacity) > .95);
+      const search = page.getByRole("textbox", { name: "Search projects" });
+      await search.fill("HackUTA");
+      await page.waitForFunction(() => document.querySelectorAll(".project-card").length === 1);
+      await cards.first().scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".project-grid > *")).opacity) > .95);
+      const toggle = cards.getByRole("button", { name: /expand/i });
+      await toggle.tap();
+      assert.equal(await cards.locator("button").getAttribute("aria-expanded"), "true");
+      assert.match(await cards.locator("a").getAttribute("href"), /github\.com/i);
+      await search.fill("");
+      await page.waitForFunction(n => document.querySelectorAll(".project-card").length === n, total);
+      assert.equal(await page.locator(".warp-transit").evaluate(el => el.width * el.height), 1);
+      assert.deepEqual(errors, []);
+      console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);
+    }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

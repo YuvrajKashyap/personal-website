@@ -1,10 +1,11 @@
 "use client";
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+
 import {
   motion,
   useMotionTemplate,
   useMotionValue,
-  useReducedMotion,
   useSpring,
   useTransform,
 } from "motion/react";
@@ -18,7 +19,7 @@ const TILT_SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
  * that tracks the pointer, and settles flat when the pointer leaves.
  */
 export function AboutPortrait() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
 
   const pointerX = useMotionValue(0.5);
   const pointerY = useMotionValue(0.5);

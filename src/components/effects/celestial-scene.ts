@@ -321,19 +321,31 @@ export function bakeWorld(
   const ly = -0.48;
   const lz = 0.64;
 
-  const pixels: number[] = [];
-  const rows: number[] = [];
-  const longitudes: number[] = [];
-  const lights: number[] = [];
-  const rims: number[] = [];
-
+  // Count the disk row by row so the worker allocates each final table once.
+  // Five growing JS arrays previously coexisted with their five typed copies.
+  const starts = new Uint32Array(size);
+  const ends = new Uint32Array(size);
+  let count = 0;
   for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
+    const dy = y + 0.5 - center;
+    const spanSquared = (radius + 1.5) ** 2 - dy * dy;
+    if (spanSquared < 0) continue;
+    const span = Math.sqrt(spanSquared);
+    starts[y] = Math.max(0, Math.ceil(center - 0.5 - span));
+    ends[y] = Math.min(size, Math.floor(center - 0.5 + span) + 1);
+    count += ends[y] - starts[y];
+  }
+  const pixel = new Uint32Array(count);
+  const row = new Uint32Array(count);
+  const longitude = new Float32Array(count);
+  const light = new Float32Array(count);
+  const rim = new Float32Array(count);
+  let index = 0;
+  for (let y = 0; y < size; y += 1) {
+    const dy = y + 0.5 - center;
+    for (let x = starts[y]; x < ends[y]; x += 1) {
       const dx = x + 0.5 - center;
-      const dy = y + 0.5 - center;
       const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance > radius + 1.5) continue;
-
       const nx = dx / radius;
       const ny = dy / radius;
       const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
@@ -341,33 +353,22 @@ export function bakeWorld(
       const px = nx * cosT + ny * sinT;
       const py = Math.max(-1, Math.min(1, -nx * sinT + ny * cosT));
       const latitude = Math.asin(py);
-      const longitude = Math.atan2(px, nz) / (Math.PI * 2);
+      longitude[index] = Math.atan2(px, nz) / (Math.PI * 2);
 
       const diffuse = Math.max(0, nx * lx + ny * ly + nz * lz);
       const offset = (y * size + x) * 4;
-      pixels.push(offset);
-      rows.push(
-        Math.min(MAP_HEIGHT - 1, Math.floor((latitude / Math.PI + 0.5) * MAP_HEIGHT)) *
-          MAP_WIDTH,
-      );
-      longitudes.push(longitude);
-      lights.push(style.ambient + (1 - style.ambient) * Math.pow(diffuse, 0.85));
-      rims.push(Math.pow(1 - nz, 3) * diffuse * 0.9);
+      pixel[index] = offset;
+      row[index] = Math.min(MAP_HEIGHT - 1, Math.floor((latitude / Math.PI + 0.5) * MAP_HEIGHT)) * MAP_WIDTH;
+      light[index] = style.ambient + (1 - style.ambient) * Math.pow(diffuse, 0.85);
+      rim[index] = Math.pow(1 - nz, 3) * diffuse * 0.9;
+      index += 1;
       data[offset + 3] = Math.round(
         255 * (1 - smoothstep(radius - 1.5, radius + 1.5, distance)),
       );
     }
   }
 
-  return {
-    map,
-    data,
-    pixel: Uint32Array.from(pixels),
-    row: Uint32Array.from(rows),
-    longitude: Float32Array.from(longitudes),
-    light: Float32Array.from(lights),
-    rim: Float32Array.from(rims),
-  };
+  return { map, data, pixel, row, longitude, light, rim };
 }
 
 /**
