@@ -235,11 +235,18 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
 
   return (
     <motion.div
+      // The server cannot know the motion preference, so it renders the entrance
+      // pose. Reduced-motion visitors get a remount straight to rest.
+      key={shouldReduceMotion ? "still" : "animated"}
       ref={ref}
       className="resume-ledger"
       initial={shouldReduceMotion ? false : "hidden"}
-      animate={sectionDriven ? (section ? "visible" : "hidden") : undefined}
-      whileInView={sectionDriven ? undefined : "visible"}
+      // With reduced motion nothing is driven, so the roles' clip wipe, which
+      // MotionConfig does not skip, never runs and every role stays at rest.
+      animate={
+        shouldReduceMotion || !sectionDriven ? undefined : section ? "visible" : "hidden"
+      }
+      whileInView={shouldReduceMotion || sectionDriven ? undefined : "visible"}
       viewport={sectionDriven ? undefined : { amount: 0.15, once: false }}
       variants={shouldReduceMotion ? undefined : ledgerVariants}
     >
