@@ -125,10 +125,10 @@ const SETTLE_SECONDS = 1.9;
 // well, so it moves with the scroll instead of after it.
 const CATCH_MIN = 1.5;
 const CATCH_MAX = 12;
-const CATCH_DEPTH = 0.48;
+const CATCH_DEPTH = 0.58;
 const CATCH_ZONE = 0.6;
-const CATCH_OMEGA = 10;
-const CATCH_DAMPING = 0.42;
+const CATCH_OMEGA = 12;
+const CATCH_DAMPING = 0.36;
 /** Height of the ripple a full-strength catch sends out through the fabric. */
 const CATCH_RIPPLE = 0.06;
 /**
