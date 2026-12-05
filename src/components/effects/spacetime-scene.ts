@@ -118,14 +118,19 @@ const MAX_WAVES = 5;
 const TRAIL_POINTS = 44;
 const TRAIL_STEP = 0.045;
 const SETTLE_SECONDS = 1.9;
-// Arriving at the bottom of the page fast drops the footer well deeper for
-// a moment, like a net taking the weight, then it springs back. Speeds are
-// in well-heights per second; anything slower than CATCH_MIN does nothing.
+// Coming down onto the bottom of the page fast stretches the footer well like
+// a net taking the weight: deepest on the frame the page stops, then it
+// springs back. Speeds are in well-heights per second; anything slower than
+// CATCH_MIN does nothing. The stretch builds over the last CATCH_ZONE of the
+// well, so it moves with the scroll instead of after it.
 const CATCH_MIN = 1.5;
 const CATCH_MAX = 12;
-const CATCH_KICK = 4.6;
-const CATCH_OMEGA = 9;
+const CATCH_DEPTH = 0.48;
+const CATCH_ZONE = 0.6;
+const CATCH_OMEGA = 10;
 const CATCH_DAMPING = 0.42;
+/** Height of the ripple a full-strength catch sends out through the fabric. */
+const CATCH_RIPPLE = 0.06;
 /**
  * Seconds a worker-painted star surface may be off the frame's exact time and
  * still be used. Consecutive frame times differ by under half a millisecond
@@ -211,6 +216,7 @@ export function createSpacetimeScene(
   let catchSpeed = 0;
   let lastScroll = 0;
   let scrollVelocity = 0;
+  let approaching = false;
   let elapsed = 0;
   let openingWaveSent = false;
   let trailClock = 0;
@@ -299,23 +305,39 @@ export function createSpacetimeScene(
     return primaryMass * settle * (1 + catchDepth);
   }
 
-  /** Watches the approach to the bottom and drives the catch spring. */
+  /** Stretches the well with a fast approach to the bottom, then springs it back. */
   function stepCatch(dt: number) {
     const previous = lastScroll;
     const delta = scroll - previous;
     lastScroll = scroll;
     // Progress is capped at 1 until the well is in view, so a step from the
-    // cap says nothing about speed. Only a well already seen part way in can
-    // be flung onto; a jump (a link, a restored position) never sets it off.
-    if (previous >= 0.999) scrollVelocity = 0;
-    else scrollVelocity += (delta / dt - scrollVelocity) * (1 - Math.exp(-dt * 30));
-    // Resting at the bottom of the page reads 0; arriving is the step onto it.
-    if (previous > 0.0005 && previous < 0.999 && scroll <= 0.0005) {
-      // A hard fling crosses the well in a frame or two, before the smoothed
-      // speed catches up, so the last step counts on its own as well.
-      const speed = Math.max(-scrollVelocity, -delta / dt);
-      catchSpeed += CATCH_KICK * smoothstep(CATCH_MIN, CATCH_MAX, speed);
+    // cap says nothing about speed: a jump (a link, a restored position)
+    // never stretches it.
+    let speed = 0;
+    if (previous >= 0.999) {
       scrollVelocity = 0;
+    } else {
+      scrollVelocity += (delta / dt - scrollVelocity) * (1 - Math.exp(-dt * 30));
+      // A hard fling crosses the well in a frame or two, before the smoothed
+      // speed catches up, so this frame's own step counts as well.
+      speed = Math.max(-scrollVelocity, -delta / dt);
+    }
+    // Coming down holds the net; stopping at the bottom or turning back lets
+    // go. A frame with no step mid-fling (high refresh rates) still holds.
+    if (delta < 0) approaching = true;
+    else if (delta > 0 || scroll <= 0.0005) approaching = false;
+    // Held to the scroll: deeper the faster and the nearer the bottom, so it
+    // peaks on the frame the page stops. Then the spring carries it back up.
+    const strength = approaching ? smoothstep(CATCH_MIN, CATCH_MAX, speed) : 0;
+    const stretch = CATCH_DEPTH * strength * (1 - smoothstep(0, CATCH_ZONE, scroll));
+    // The frame the page lands, the impact rolls out through the fabric.
+    if (delta < 0 && scroll <= 0.0005 && strength > 0.1) {
+      addWave(primaryX, primaryZ, CATCH_RIPPLE * strength);
+    }
+    if (approaching && stretch >= catchDepth) {
+      catchDepth = stretch;
+      catchSpeed = 0;
+      return;
     }
     // Fixed small steps keep the spring the same at any frame rate.
     for (let left = dt; left > 0; left -= 1 / 120) {
@@ -1101,6 +1123,7 @@ export function createSpacetimeScene(
         cursor.mass = 0;
         waves.length = 0;
         catchDepth = catchSpeed = scrollVelocity = 0;
+        approaching = false;
         lastScroll = scroll;
       } else {
         const dt = Math.min(0.05, Math.max(0, dtSeconds));
