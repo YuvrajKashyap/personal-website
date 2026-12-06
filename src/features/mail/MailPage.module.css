@@ -2070,3 +2070,183 @@
     animation: none;
   }
 }
+
+
+/* ==================================================================
+   Night airmail, second pass.
+   The page joins the same universe as Home: real stars the cursor bends,
+   a turning moon in place of the flat disc, and an envelope that reads as
+   paper instead of a dark slab.
+   ================================================================== */
+
+/* ---------- Sky ---------- */
+
+.skyStars {
+  position: absolute;
+  inset: 0;
+}
+
+.skyStars canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The flat disc becomes a real, lit, slowly turning world. The wrapper keeps
+   the glow; the world itself is the shared CelestialBody, pinned in place. */
+.skyOrb {
+  top: 4.5%;
+  right: 13%;
+  width: clamp(64px, 7.2vw, 108px);
+  background: none;
+  box-shadow: 0 0 120px 46px rgb(214 208 255 / 0.13);
+  opacity: 1;
+}
+
+.skyOrb :global(.celestial) {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  filter: none;
+  opacity: 1 !important;
+}
+
+.skyOrb :global(.celestial-drift) {
+  animation: none !important;
+  transform: none !important;
+}
+
+:global(html[data-theme="light"]) .skyOrb {
+  background: none;
+  box-shadow: 0 0 110px 46px rgb(255 190 110 / 0.3);
+  opacity: 1;
+}
+
+/* ---------- Chrome ---------- */
+
+/* On the two-column layout the opened letter rises into the top right
+   corner, where the theme toggle used to sit on top of its heading. The
+   toggle moves beside the emblem, into open sky. */
+@media (min-width: 1181px) {
+  .topBar {
+    justify-content: flex-start;
+    gap: clamp(1rem, 2vw, 1.75rem);
+  }
+}
+
+/* ---------- Envelope ---------- */
+
+/* Midnight-blue stock instead of charcoal. Mixing gold into it turned it
+   slate grey, so the gold stays in the foil details. */
+:global(html[data-theme="dark"]) .page {
+  --envelope-tone: #1c2950;
+  --envelope-tone-deep: #0d1430;
+  --envelope-foil: rgb(240 201 106 / 0.7);
+}
+
+:global(html[data-theme="light"]) .page {
+  --envelope-foil: rgb(185 28 28 / 0.5);
+}
+
+/* Paper grain: one tiny noise tile, laid over every panel of the envelope. */
+.envBack,
+.pocket,
+.flapFace {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  background-blend-mode: overlay;
+}
+
+.envBack {
+  background-color: var(--envelope-tone-deep);
+  box-shadow:
+    0 40px 70px rgb(0 0 0 / 0.42),
+    0 0 90px rgb(124 108 255 / 0.1);
+}
+
+/* Key light from the upper left, falling off toward the lower right. */
+.pocket {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 12% 0%, rgb(255 255 255 / 0.1), transparent 55%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--envelope-tone) 90%, white 10%) 0%,
+      var(--envelope-tone) 46%,
+      var(--envelope-tone-deep) 100%
+    );
+  background-size: 180px 180px, auto, auto;
+  background-blend-mode: overlay, normal, normal;
+}
+
+.flapFace {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(
+      195deg,
+      color-mix(in srgb, var(--envelope-tone) 84%, white 16%),
+      var(--envelope-tone-deep) 88%
+    );
+  background-size: 180px 180px, auto;
+  background-blend-mode: overlay, normal;
+}
+
+/* A foil hairline along the fold lines and the rim. */
+.pocket::after {
+  border-color: color-mix(in srgb, var(--envelope-foil) 46%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+/* The liner: a field of small foil stars, seen when the flap lifts. */
+.envLining {
+  background:
+    radial-gradient(circle, var(--envelope-foil) 0 1px, transparent 1.6px) 0 0 / 22px 22px,
+    radial-gradient(circle, color-mix(in srgb, var(--envelope-foil) 60%, transparent) 0 0.8px, transparent 1.4px)
+      11px 11px / 22px 22px,
+    linear-gradient(180deg, color-mix(in srgb, black 46%, var(--envelope-tone-deep)), var(--envelope-tone-deep) 70%);
+}
+
+/* Address lines and the corner stamp are pressed in foil. */
+.envAddress span {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--envelope-foil) 78%, transparent),
+    color-mix(in srgb, var(--envelope-foil) 24%, transparent)
+  );
+}
+
+.envStamp {
+  border-color: color-mix(in srgb, var(--envelope-foil) 72%, transparent);
+  color: var(--envelope-foil);
+}
+
+/* A pool of warm light on the "desk" under the envelope. */
+.envelope::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+  inset: auto 6% -13% 6%;
+  height: 26%;
+  background: radial-gradient(closest-side, rgb(240 201 106 / 0.2), transparent);
+}
+
+:global(html[data-theme="light"]) .envelope::after {
+  background: radial-gradient(closest-side, rgb(185 28 28 / 0.12), transparent);
+}
+
+/* Phones: the moon used to be hidden. It now hangs in the open band of sky
+   between the view toggle and the letter. */
+@media (max-width: 767px) {
+  .skyOrb {
+    display: block;
+    top: 19dvh;
+    right: 9%;
+    width: 58px;
+  }
+}

@@ -11,9 +11,11 @@ import { ParallaxDrift } from "@/components/motion/ParallaxDrift";
 import { Reveal } from "@/components/motion/Reveal";
 import { SectionReveal } from "@/components/motion/SectionReveal";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
+import { CelestialBody } from "@/components/effects/CelestialBody";
 import { EnvelopeCenterpiece } from "@/features/mail/EnvelopeCenterpiece";
 import { KitSignupForm } from "@/features/mail/KitSignupForm";
 import { MailRoutesCanvas } from "@/features/mail/MailRoutesCanvas";
+import { MailSky } from "@/features/mail/MailSky";
 import { mailPageContent } from "@/features/mail/mail-content";
 import { PaperPlaneOverlay } from "@/features/mail/PaperPlaneOverlay";
 import { Postmark } from "@/features/mail/Postmark";
@@ -175,7 +177,10 @@ export function MailPage({ confirmed = false }: MailPageProps) {
     <main className={`internal-page ${styles.page}`}>
       <div className={styles.sky} aria-hidden="true">
         <div className={styles.skyGlowTop} />
-        <div className={styles.skyOrb} />
+        <MailSky className={styles.skyStars} />
+        <div className={styles.skyOrb}>
+          <CelestialBody kind="moon" />
+        </div>
         <div ref={auroraOneRef} className={styles.skyAuroraOne} />
         <div ref={auroraTwoRef} className={styles.skyAuroraTwo} />
         <div className={styles.skyHorizon} />
