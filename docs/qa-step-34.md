@@ -354,3 +354,33 @@ Follow-up: the padding did not remove the lines. A later screenshot showed the l
 Against `main` at two reading positions on a phone in both themes, the mean pixel difference was under 1/255 and the screenshots matched by eye. Fully read text was pixel-identical, letter boxes and hit tests matched, and no element in the paragraph had a filter. Over six throttled slow-scroll rounds, the median frame interval was about 44 ms, against 47 ms on `main`. The load-error script, the fling stress test, lint, typecheck and 34 Node tests passed. WebKit was not available here.
 
 Review follow-up: base and glow share one fill value per word, so the reveal no longer builds and discards shadow strings to decide the fill. Forced-colours mode strips text shadows. With Chromium emulating it, the 11 still-blurred words would have been invisible. A `forced-colors` rule now keeps their letters filled, and all 11 showed. The rendered output was unchanged from the previous commit: mid-reveal differences from `main` matched it, and fully read text was pixel-identical.
+
+## Slow scrolling through the hero and About, December 5, 2026
+
+Slow scrolling from the hero into About was the roughest stretch of the site on a phone. On a production build at 390 × 844, DPR 3 and 4× CPU throttle, a finger drag at about 250 px/s left most hero frames and about a third of About frames over 50 ms. Fast scrolling was fine. Switching suspects off one at a time showed the About reveal was most of it. Removing only its glow copy's shadows cut frames over 50 ms from 358 to 183; hiding the paragraph cut them to 108. PostHog's scroll listener and the cosmos backdrop made no difference. The hero video and the typing line each made a small one.
+
+The reveal re-blurred each word on every frame. A word mid-read changed its text shadow every frame, and its glow copy's 18 and 42 px halos widened with the blur. On a slow scroll, six to nine words are mid-read at once, so each frame re-rastered large blurred areas. A fast scroll passes them in a few frames, which is why only slow scrolling stuttered.
+
+Each word is now painted once in three focus stages (7 px blur, 3 px blur and sharp) plus a glow fixed at the height of the sweep. Scrolling only crossfades them and lifts the word. The blur between stages is a crossfade (`focusStage` in `src/lib/motion/focus-stage.ts`). Each stage stacks over the blurrier one, with its opacity solved so the pair keeps the old strength of 10% to 100%. Only words mid-read, plus one step either side, get their own layers, so their fades and lift are composited and repaint nothing. Words that have not started or have finished are plain painted text again. The blur is still drawn with text shadows, so Safari's filter lines cannot come back, and forced-colours mode still fills every stage's letters.
+
+The hero had three smaller costs:
+- The role words' pulse animated colour, brightness and text shadow, which repainted the words on every frame. It now fades a painted copy (`::after`, with the word's padding so Safari has room for the glow) over the resting word, with the same 9 s cycle, the same stagger and the lift unchanged.
+- The typing line went through React state on every keystroke, which re-rendered the page from the root down to the line about 25 times a second. Characters are now written straight into the line's text node, and React renders only when the whole line changes, for the screen-reader copy.
+- The hero copy's lift and fade repainted the whole page on every frame of the dive. It now has its own layer only while mid-dive, so the hero at rest renders as before. The dive also lands exactly on 0 and 1 now, instead of stopping up to 0.002 short.
+
+Results against live `main` (`8bc14a6`), interleaved, two rounds each, at the same throttle:
+
+| Scroll | Section | `main`, frames over 50 ms | This change |
+| --- | --- | --- | --- |
+| Phone, slow | Hero | 86%, 62% | 33%, 34% |
+| Phone, slow | About | 47%, 27% | 14%, 17% |
+| Phone, slow | Whole page | 726, 459 | 338, 327 |
+| Phone, fast | All sections | Unchanged within noise | Unchanged within noise |
+
+On desktop, unthrottled, a slow wheel scroll through the hero and About had 52 and 56 frames over 34 ms on `main`, and 15 and 11 with this change. The 95th percentile frame went from 50 ms to 33 ms, and About went from 15% of frames over 34 ms to about 1%.
+
+Pixel checks against `main` on a phone:
+- About paragraph: untouched words differed by at most 20/255, and read words by at most 4/255. Mid-read frames differed by at most 2/255 on average, and side by side they show the same blur, rise and gold sweep.
+- Role words: freezing the pulse at ten moments, the rest pose was identical (at most 1/255). The peak differed by at most 40/255 on about 2% of the row, at the glow's anti-aliased edges, and the in-between moments by at most 30/255.
+
+WebKit was available this time. Mid-read About screenshots in both themes showed no stray lines, and the home scroll script passed in WebKit. The load-error script, the home scroll script in Chromium, lint, typecheck and 31 Node tests (including four new ones for `focusStage`) passed. The machine had 60–70% background CPU load during timing, so single runs were noisy. Every comparison above was interleaved.
