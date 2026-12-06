@@ -31,6 +31,11 @@ export function HeroDive() {
     if (reducedMotion || prefersReducedMotion()) return;
 
     const targets = Array.from(section.querySelectorAll<HTMLElement>(DIVE_TARGETS));
+    // The copy lifts and fades as the hero leaves. Without its own layer each
+    // of those frames repainted the whole page; with one it is composited.
+    // The layer exists only mid-dive, so the hero at rest renders as before.
+    const copy = targets.filter((target) => !target.matches(".home-hero-media"));
+    let lifted = false;
     let frame = 0;
     let last = -1;
     let height = section.offsetHeight || 1;
@@ -39,10 +44,16 @@ export function HeroDive() {
     const apply = () => {
       frame = 0;
       const progress = Math.min(1, Math.max(0, scrollY / height));
-      if (Math.abs(progress - last) < 0.002) return;
+      // Always land exactly on the ends, so a hero back at rest is fully at rest.
+      if (progress === last || (Math.abs(progress - last) < 0.002 && progress > 0 && progress < 1)) return;
       last = progress;
       const value = progress.toFixed(3);
       for (const target of targets) target.style.setProperty("--dive", value);
+      const midDive = progress > 0 && progress < 1;
+      if (midDive !== lifted) {
+        lifted = midDive;
+        for (const target of copy) target.style.willChange = midDive ? "translate, opacity" : "";
+      }
     };
 
     const schedule = () => {
@@ -70,6 +81,7 @@ export function HeroDive() {
       resizeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
       for (const target of targets) target.style.removeProperty("--dive");
+      for (const target of copy) target.style.willChange = "";
     };
   }, [reducedMotion]);
 
