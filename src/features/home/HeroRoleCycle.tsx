@@ -8,7 +8,7 @@ export function HeroRoleCycle() {
     >
       <span aria-hidden="true" className="home-role-cycle__words">
         {homeContent.roles.map((role) => (
-          <span className="home-role-cycle__word" key={role}>
+          <span className="home-role-cycle__word" data-word={`${role}.`} key={role}>
             {role}.
           </span>
         ))}
