@@ -12,6 +12,7 @@ const typeDelayMs = 44;
 const deleteDelayMs = 24;
 const holdDelayMs = 1450;
 const restartDelayMs = 260;
+const EMPTY = "\u00A0";
 
 function shuffleLineIndexes(length: number, avoidFirstIndex?: number) {
   const indexes = Array.from({ length }, (_, index) => index);
@@ -29,6 +30,23 @@ function shuffleLineIndexes(length: number, avoidFirstIndex?: number) {
   return indexes;
 }
 
+type TypingState = {
+  order: number[];
+  ready: boolean;
+  index: number;
+  length: number;
+  phase: TypingPhase;
+};
+
+/**
+ * Types, holds and deletes the hero's lines one character at a time.
+ *
+ * Each character is written straight into the text node rather than through
+ * React state: a keystroke every 24-44ms used to re-render the page from the
+ * root down to this line, about 25 renders a second, all while the reader was
+ * scrolling out of the hero. React now renders only when the whole line
+ * changes, for the screen-reader copy.
+ */
 export function HeroRotatingText({
   className,
 }: Readonly<{
@@ -36,99 +54,109 @@ export function HeroRotatingText({
 }>) {
   const shouldReduceMotion = usePrefersReducedMotion();
   const textRef = useRef<HTMLParagraphElement>(null);
+  const valueRef = useRef<HTMLSpanElement>(null);
   const isHeroActive = useHeroActivity(textRef);
   const lines = homeContent.bodyLines;
-  const [lineOrder, setLineOrder] = useState(() =>
-    Array.from({ length: lines.length }, (_, index) => index),
-  );
-  const [isOrderReady, setIsOrderReady] = useState(false);
-  const [lineIndex, setLineIndex] = useState(0);
-  const [visibleLength, setVisibleLength] = useState(0);
-  const [phase, setPhase] = useState<TypingPhase>("typing");
-  const currentLine = lines[lineOrder[lineIndex] ?? 0] ?? lines[0];
-  const visibleText = shouldReduceMotion
-    ? currentLine
-    : currentLine.slice(0, visibleLength);
+  const stateRef = useRef<TypingState>({
+    order: Array.from({ length: lines.length }, (_, index) => index),
+    ready: false,
+    index: 0,
+    length: 0,
+    phase: "typing",
+  });
+  const [currentLine, setCurrentLine] = useState<string>(lines[0]);
 
   useEffect(() => {
     if (!isHeroActive) {
       return undefined;
     }
 
-    if (!isOrderReady) {
-      const timeout = window.setTimeout(() => {
-        setLineOrder(shuffleLineIndexes(lines.length));
-        setLineIndex(0);
-        setVisibleLength(0);
-        setPhase("typing");
-        setIsOrderReady(true);
-      }, 0);
+    const state = stateRef.current;
+    const lineOf = () => lines[state.order[state.index] ?? 0] ?? lines[0];
+    // React rendered the text node once (a non-breaking space); writing its
+    // value keeps React's node in place, so its later renders leave it alone.
+    const show = () => {
+      const node = valueRef.current?.firstChild;
+      if (!node) return;
+      const visible = lineOf().slice(0, state.length) || EMPTY;
+      if (node.nodeValue !== visible) node.nodeValue = visible;
+    };
 
-      return () => window.clearTimeout(timeout);
-    }
+    let timeout = 0;
+    const schedule = (step: () => void, delay: number) => {
+      timeout = window.setTimeout(() => {
+        step();
+        tick();
+      }, delay);
+    };
 
-    if (shouldReduceMotion) {
-      return undefined;
-    }
+    function tick() {
+      if (!state.ready) {
+        schedule(() => {
+          state.order = shuffleLineIndexes(lines.length);
+          state.index = 0;
+          state.length = 0;
+          state.phase = "typing";
+          state.ready = true;
+          setCurrentLine(lineOf());
+          show();
+        }, 0);
+        return;
+      }
 
-    if (phase === "typing") {
-      const timeout = window.setTimeout(
-        () => {
-          if (visibleLength >= currentLine.length) {
-            setPhase("holding");
-            return;
+      if (shouldReduceMotion) {
+        return;
+      }
+
+      const line = lineOf();
+
+      if (state.phase === "typing") {
+        const done = state.length >= line.length;
+        schedule(
+          () => {
+            if (done) state.phase = "holding";
+            else state.length += 1;
+            show();
+          },
+          done ? holdDelayMs : typeDelayMs,
+        );
+        return;
+      }
+
+      if (state.phase === "holding") {
+        schedule(() => {
+          state.phase = "deleting";
+        }, restartDelayMs);
+        return;
+      }
+
+      if (state.length <= 0) {
+        schedule(() => {
+          const nextIndex = state.index + 1;
+          if (nextIndex >= state.order.length) {
+            state.order = shuffleLineIndexes(lines.length, state.order[state.index]);
+            state.index = 0;
+          } else {
+            state.index = nextIndex;
           }
+          state.phase = "typing";
+          setCurrentLine(lineOf());
+          show();
+        }, restartDelayMs);
+        return;
+      }
 
-          setVisibleLength((length) => length + 1);
-        },
-        visibleLength >= currentLine.length ? holdDelayMs : typeDelayMs,
-      );
-
-      return () => window.clearTimeout(timeout);
+      schedule(() => {
+        state.length = Math.max(0, state.length - 1);
+        show();
+      }, deleteDelayMs);
     }
 
-    if (phase === "holding") {
-      const timeout = window.setTimeout(() => {
-        setPhase("deleting");
-      }, restartDelayMs);
-
-      return () => window.clearTimeout(timeout);
-    }
-
-    if (visibleLength <= 0) {
-      const timeout = window.setTimeout(() => {
-        const nextIndex = lineIndex + 1;
-
-        if (nextIndex >= lineOrder.length) {
-          setLineOrder(shuffleLineIndexes(lines.length, lineOrder[lineIndex]));
-          setLineIndex(0);
-        } else {
-          setLineIndex(nextIndex);
-        }
-
-        setPhase("typing");
-      }, restartDelayMs);
-
-      return () => window.clearTimeout(timeout);
-    }
-
-    const timeout = window.setTimeout(() => {
-      setVisibleLength((length) => Math.max(0, length - 1));
-    }, deleteDelayMs);
+    show();
+    tick();
 
     return () => window.clearTimeout(timeout);
-  }, [
-    currentLine,
-    isHeroActive,
-    isOrderReady,
-    lineIndex,
-    lineOrder,
-    lineOrder.length,
-    lines.length,
-    phase,
-    shouldReduceMotion,
-    visibleLength,
-  ]);
+  }, [isHeroActive, lines, shouldReduceMotion]);
 
   return (
     <p
@@ -138,9 +166,15 @@ export function HeroRotatingText({
       ref={textRef}
     >
       <span className="visually-hidden">{currentLine}</span>
-      <span aria-hidden="true" className="hero-rotating-text__value">
-        {visibleText || "\u00A0"}
-      </span>
+      {shouldReduceMotion ? (
+        <span aria-hidden="true" className="hero-rotating-text__value">
+          {currentLine}
+        </span>
+      ) : (
+        <span aria-hidden="true" className="hero-rotating-text__value" ref={valueRef}>
+          {EMPTY}
+        </span>
+      )}
       {shouldReduceMotion ? null : (
         <span aria-hidden="true" className="hero-rotating-text__cursor" />
       )}

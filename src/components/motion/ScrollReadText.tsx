@@ -9,6 +9,7 @@ import {
 } from "motion/react";
 import { Fragment, useMemo, useRef } from "react";
 
+import { focusStage } from "@/lib/motion/focus-stage";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 type ScrollReadTextProps = Readonly<{
@@ -23,58 +24,50 @@ type ReadWordProps = Readonly<{
   word: string;
 }>;
 
-// The glow's own halo, as in .scroll-read-word-glow.
-const GLOW_HALO = [18, 42];
-
-/**
- * A soft blur drawn as a text shadow: the letters' fill is hidden and a
- * blurred copy of them is painted in their colour. A shadow blur of 2r looks
- * like filter: blur(r). Safari draws filters through offscreen images that,
- * while these words animated, sampled stray pixels and left long vertical
- * lines across the paragraph (dark in light mode, purple in dark mode); text
- * shadows never take that path.
- */
-function blurShadow(blur: number, halo: readonly number[] = []) {
-  const radius = blur * 2;
-  // A blurred halo widens in quadrature: hypot(halo, 2r).
-  const parts = halo.map(
-    (size) => `0 0 ${Math.hypot(size, radius).toFixed(2)}px var(--glow-primary)`,
-  );
-  if (isBlurred(blur)) parts.unshift(`0 0 ${radius.toFixed(2)}px currentcolor`);
-  return parts.length > 0 ? parts.join(", ") : "none";
-}
-
-/** Below this the shadow copy and solid text look the same; use solid text. */
-function isBlurred(blur: number) {
-  return blur >= 0.05;
-}
-
 function ReadWord({ progress, step, start, word }: ReadWordProps) {
   const end = start + step * 6;
-  const opacity = useTransform(progress, [start, end], [0.1, 1]);
-  const y = useTransform(progress, [start, end], [12, 0]);
-  const blur = useTransform(progress, [start, end], [7, 0]);
-  // While blurred, the letters are drawn only by their shadow copy.
-  const fill = useTransform(blur, (value) => (isBlurred(value) ? "transparent" : "currentcolor"));
-  const baseShadow = useTransform(blur, (value) => blurShadow(value));
-  const glowShadow = useTransform(blur, (value) => blurShadow(value, GLOW_HALO));
+  const t = useTransform(progress, [start, end], [0, 1]);
+  const y = useTransform(t, [0, 1], [12, 0]);
+  const soft = useTransform(t, (value) => focusStage(value).soft);
+  const mid = useTransform(t, (value) => focusStage(value).mid);
+  const sharp = useTransform(t, (value) => focusStage(value).sharp);
   const glow = useTransform(
     progress,
     [start, start + step * 3, end],
     [0, 1, 0],
   );
+  // Only the few words mid-read get their own GPU layers; a word that has not
+  // started or has finished is plain painted text again. While it has a layer,
+  // its fades and lift are composited, so a scroll frame repaints nothing.
+  const layer = useTransform(progress, (value) =>
+    value > start - step && value < end + step ? "transform, opacity" : "auto",
+  );
 
   return (
-    <motion.span className="scroll-read-word" style={{ y }}>
+    <motion.span className="scroll-read-word" style={{ y, willChange: layer }}>
+      <motion.span
+        className="scroll-read-word-soft"
+        style={{ opacity: soft, willChange: layer }}
+        aria-hidden="true"
+      >
+        {word}
+      </motion.span>
+      <motion.span
+        className="scroll-read-word-mid"
+        style={{ opacity: mid, willChange: layer }}
+        aria-hidden="true"
+      >
+        {word}
+      </motion.span>
       <motion.span
         className="scroll-read-word-base"
-        style={{ opacity, WebkitTextFillColor: fill, textShadow: baseShadow }}
+        style={{ opacity: sharp, willChange: layer }}
       >
         {word}
       </motion.span>
       <motion.span
         className="scroll-read-word-glow"
-        style={{ opacity: glow, WebkitTextFillColor: fill, textShadow: glowShadow }}
+        style={{ opacity: glow, willChange: layer }}
         aria-hidden="true"
       >
         {word}

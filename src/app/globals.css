@@ -1672,6 +1672,7 @@ html[data-theme="light"] .hero-name-line {
 
 [data-hero-activity="paused"] .hero-name-lockup,
 [data-hero-activity="paused"] .home-role-cycle__word,
+[data-hero-activity="paused"] .home-role-cycle__word::after,
 [data-hero-activity="paused"] .hero-ai-nudge-arrow,
 [data-hero-activity="paused"] .hero-rotating-text__cursor {
   animation-play-state: paused;
@@ -2323,27 +2324,49 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   text-indent: 0;
 }
 
+/* Each word is painted once in three focus stages plus a glow, stacked on
+   the sharp copy that holds the layout. Scrolling only crossfades them (see
+   focusStage), so no frame repaints a blur. A text shadow of 2r looks like
+   filter: blur(r); shadows rather than filters keep Safari from leaving
+   stray lines through the paragraph. */
 .scroll-read-word-base {
   display: inline-block;
 }
 
-/* High contrast drops text shadows, which draw the still-blurred words;
-   keep their letters filled so the whole paragraph stays readable. */
-@media (forced-colors: active) {
-  .scroll-read-word-base,
-  .scroll-read-word-glow {
-    -webkit-text-fill-color: currentcolor !important;
-  }
-}
-
+.scroll-read-word-soft,
+.scroll-read-word-mid,
 .scroll-read-word-glow {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.scroll-read-word-soft {
+  text-shadow: 0 0 14px currentcolor;
+}
+
+.scroll-read-word-mid {
+  text-shadow: 0 0 6px currentcolor;
+}
+
+/* The glow at the height of the sweep, half way into focus. */
+.scroll-read-word-glow {
   color: var(--accent-strong);
   text-shadow:
-    0 0 18px var(--glow-primary),
-    0 0 42px var(--glow-primary);
-  pointer-events: none;
+    0 0 7px currentcolor,
+    0 0 19.3px var(--glow-primary),
+    0 0 42.6px var(--glow-primary);
+}
+
+/* High contrast drops text shadows, which draw the blurred stages; fill
+   their letters so the whole paragraph stays readable. */
+@media (forced-colors: active) {
+  .scroll-read-word-soft,
+  .scroll-read-word-mid,
+  .scroll-read-word-glow {
+    -webkit-text-fill-color: currentcolor !important;
+  }
 }
 
 .home-about-portrait {
@@ -4184,6 +4207,7 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
 }
 
 .home-role-cycle__word {
+  position: relative;
   display: inline-block;
   /* Safari clips a filtered element, and its text-shadow glow, to the
      element's box, which drew a hard rectangle around the lit word. The
@@ -4193,14 +4217,33 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
   margin: -2.25rem;
   pointer-events: none;
   color: color-mix(in srgb, var(--accent) 62%, var(--muted-foreground));
-  filter: brightness(1);
-  text-shadow: 0 0 0 transparent;
   transform: translateY(0) scale(1);
   transform-origin: center;
-  animation: home-role-radiance 9s linear infinite;
-  /* transform only: color/filter/text-shadow are not compositable, hinting
-     them just forces extra layer invalidation */
+  animation: home-role-lift 9s linear infinite;
   will-change: transform;
+}
+
+/* The lit word, painted once: brighter colour, glow and brightness at the
+   height of the pulse. The pulse fades it in and out over the resting word,
+   so no frame repaints a glow; the old pulse animated the colour, filter and
+   text shadow, which repainted the word on every frame. The copy has the
+   word's padding so Safari has room for the glow inside its box. */
+.home-role-cycle__word::after {
+  content: attr(data-word);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  color: var(--accent-strong);
+  filter: brightness(1.15);
+  text-shadow:
+    0 0 0.35rem var(--role-glow-color),
+    0 0 1rem var(--role-glow-soft),
+    0 0 1.8rem var(--role-glow-soft);
+  white-space: nowrap;
+  opacity: 0;
+  animation: home-role-glow 9s linear infinite;
+  animation-delay: inherit;
+  will-change: opacity;
 }
 
 .home-role-cycle__word:nth-child(2) {
@@ -4221,43 +4264,48 @@ html[data-theme="light"] .home-role-cycle__word {
   --role-glow-soft: rgb(185 28 28 / 0.22);
 }
 
-@keyframes home-role-radiance {
+/* One pulse per word every 9s, staggered 3s apart. The lift and the glow
+   share the old pulse's timing; the glow's in-between strengths stand in for
+   the old in-between shadows. */
+@keyframes home-role-lift {
   0%,
   33.333%,
   100% {
-    color: color-mix(in srgb, var(--accent) 62%, var(--muted-foreground));
-    filter: brightness(1);
-    text-shadow: 0 0 0 transparent;
     transform: translateY(0) scale(1);
   }
 
   4% {
-    color: color-mix(in srgb, var(--accent-strong) 78%, var(--accent));
-    filter: brightness(1.06);
-    text-shadow:
-      0 0 0.18rem color-mix(in srgb, var(--role-glow-color) 58%, transparent),
-      0 0 0.65rem color-mix(in srgb, var(--role-glow-soft) 70%, transparent);
     transform: translateY(-0.015em) scale(1.008);
   }
 
   10%,
   23% {
-    color: var(--accent-strong);
-    filter: brightness(1.15);
-    text-shadow:
-      0 0 0.35rem var(--role-glow-color),
-      0 0 1rem var(--role-glow-soft),
-      0 0 1.8rem var(--role-glow-soft);
     transform: translateY(-0.035em) scale(1.018);
   }
 
   29% {
-    color: color-mix(in srgb, var(--accent-strong) 74%, var(--accent));
-    filter: brightness(1.05);
-    text-shadow:
-      0 0 0.16rem color-mix(in srgb, var(--role-glow-color) 46%, transparent),
-      0 0 0.55rem color-mix(in srgb, var(--role-glow-soft) 56%, transparent);
     transform: translateY(-0.01em) scale(1.006);
+  }
+}
+
+@keyframes home-role-glow {
+  0%,
+  33.333%,
+  100% {
+    opacity: 0;
+  }
+
+  4% {
+    opacity: 0.62;
+  }
+
+  10%,
+  23% {
+    opacity: 1;
+  }
+
+  29% {
+    opacity: 0.52;
   }
 }
 
@@ -5389,8 +5437,10 @@ html[data-theme="light"] .project-detail-media {
 @media (prefers-reduced-motion: reduce) {
   .home-role-cycle__word {
     color: var(--accent);
-    filter: none;
-    text-shadow: none;
+  }
+
+  .home-role-cycle__word::after {
+    display: none;
   }
 
   .home-hero-video {
