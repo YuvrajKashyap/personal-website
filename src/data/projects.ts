@@ -697,7 +697,7 @@ export const projects = [
     summary:
       "Answer Map tracks which parts of an interview question the speaker has answered and ties each one to the exact words in the transcript.",
     description:
-      "Answer Map uses OpenAI Realtime and a TypeScript backend to track the individual questions inside a live interview. It offers cues while someone is speaking, but only marks a question answered when it can quote the relevant words in the finalized transcript. If a newer turn arrives, the backend cancels stale analysis so an old answer can't overwrite the current one. I built it for a pitch to Cluely. I picked multipart questions because it's surprisingly easy to give a good answer to the first half and forget there was a second.",
+      "Answer Map uses OpenAI Realtime and a TypeScript backend to track the individual questions inside a live interview. It offers cues while someone is speaking, but only marks a question answered when it can quote the relevant words in the finalized transcript. If a newer turn arrives, the backend cancels stale analysis so an old answer can't overwrite the current one. I built it because it's surprisingly easy to give a good answer to the first half and forget there was a second.",
     category: "ai_systems",
     type: "app",
     status: "portfolio_ready",
@@ -740,11 +740,6 @@ export const projects = [
       "Initiative and realtime AI engineering across streaming, concurrency, evidence validation, security boundaries, desktop integration, and deterministic public demonstration.",
     detailSections: [
       {
-        eyebrow: "Outreach",
-        title: "Built before asking for attention",
-        body: "Answer Map was built and shipped as a focused work sample for Cluely, so the outreach arrived with a working product, a live demo, and an inspectable repository.",
-      },
-      {
         eyebrow: "Realtime State",
         title: "Fast cues without stale state",
         body: "Transcript text paints immediately while analysis stays cancellable and finalized coverage updates stay serialized, so late responses cannot overwrite newer state.",
@@ -760,7 +755,7 @@ export const projects = [
         body: "The public build runs a deterministic Guided replay with no credentials, private API calls, or OpenAI spend. Live microphone, model streaming, screen context, and persistence remain local-only paths.",
       },
     ],
-    timelineLabel: "Targeted Cluely work sample / live Guided demo",
+    timelineLabel: "Live Guided demo",
     shippedAt: "2026-07-29",
     updatedAt: "2026-07-30",
     notes:
