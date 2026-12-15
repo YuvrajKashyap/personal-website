@@ -38,12 +38,12 @@ export const resumeRoles = [
   },
   {
     id: "cyc-vp-finance",
-    role: "Engineering Lead & Senior Consultant",
+    role: "President",
     organization: "Consult Your Community · UT Dallas",
     period: "Jan 2026 — Present",
     current: true,
     bullets: [
-      "I led development of Glydr's gaming hub, from defining the first version with the client to handing it over. Glydr adopted the hub, which reached over 1,500 users.",
+      "I run the UT Dallas chapter, recruit new clients, manage client and partner relationships, and coordinate project teams. I started as a project team lead and became Head of Engineering before taking on the presidency. I also supported Glydr's hardware work and led delivery of its web-based gaming hub, which Glydr adopted and more than 1,500 people used.",
       "I cut page load time from 3.9 seconds to 1.4 by optimizing assets and caching data. I also tuned database queries and removed duplicate requests, bringing API response time down from 610 ms to 220 ms.",
     ],
     skills: ["Web prototyping", "Requirements scoping", "Technical delivery"],
