@@ -32,7 +32,7 @@ export const resumeRoles = [
     current: false,
     bullets: [
       "I automated question imports and validation, cutting the time to process 100 questions from 70 minutes to 15.",
-      "I built the question bank and practice exams that let Medceptor expand into CNA and LPN prep. Students could filter questions by track and level, take a scored exam, and review their answers.",
+      "I built the question bank and practice exams that brought CNA and LPN prep to Medceptor, a platform serving 2,100+ paying users. Students could filter questions by track and level, take a scored exam, and review their answers.",
     ],
     skills: ["Next.js", "TypeScript", "Django", "Supabase/Postgres"],
   },
@@ -43,7 +43,7 @@ export const resumeRoles = [
     period: "Jan 2026 — Present",
     current: true,
     bullets: [
-      "I run the UT Dallas chapter, recruit new clients, manage client and partner relationships, and coordinate project teams. I started as a project team lead and became Head of Engineering before taking on the presidency. I also supported Glydr's hardware work and led delivery of its web-based gaming hub, which Glydr adopted and more than 1,500 people used.",
+      "I run the UT Dallas chapter, recruit new clients, manage client and partner relationships, and coordinate project teams. I started as a project team lead and became Head of Engineering before taking on the presidency. I also supported Glydr's hardware work and led delivery of its web-based gaming hub, which Glydr adopted and more than 1,800 people used.",
       "I cut page load time from 3.9 seconds to 1.4 by optimizing assets and caching data. I also tuned database queries and removed duplicate requests, bringing API response time down from 610 ms to 220 ms.",
     ],
     skills: ["Web prototyping", "Requirements scoping", "Technical delivery"],
