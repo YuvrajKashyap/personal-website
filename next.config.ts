@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // bundled — smaller client JS, faster parse/hydrate. No runtime/UI change.
   experimental: {
     optimizePackageImports: ["motion"],
+    // The 404 page reads the theme cookie. Kept in its own file, it is not
+    // rendered along with every other page, so Home can be prerendered.
+    globalNotFound: true,
   },
   // The standalone pages were folded into Home (Nov 2026). Old links from
   // search results, the resume, and socials land on the matching chapter.
@@ -17,6 +20,10 @@ const nextConfig: NextConfig = {
       { source: "/services", destination: "/#home-contact", permanent: true },
       { source: "/collaborate", destination: "/#home-contact", permanent: true },
       { source: "/tracker", destination: "/", permanent: true },
+      // The light copy of Home is only ever served through the rewrite below.
+      // Redirects match the URL the visitor asked for, so this never touches
+      // the rewritten request.
+      { source: "/home-light", destination: "/", permanent: false },
     ];
   },
   // Hero footage, posters, portraits and project previews used to be
@@ -37,6 +44,22 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
     ];
+  },
+  // Home is prerendered twice, once per theme, so it can be served from the
+  // CDN instead of rendered per request. The theme cookie picks the copy
+  // before any function runs, and each copy's HTML is already fully themed.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/",
+          has: [{ type: "cookie", key: "yk-theme", value: "light" }],
+          destination: "/home-light",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
 };
 

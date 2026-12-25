@@ -288,7 +288,7 @@ This pass adds scene-level motion without adding any package. Everything is canv
 - `src/components/motion/WordReveal.tsx`: masked word-by-word rise for page and section titles. Words stay whole, so wrapping and balance are unchanged.
 - `useSpotlight` now also writes `--tilt-x` and `--tilt-y`; cards lean toward the cursor through CSS only.
 - `LinkButton` accepts `magnetic` for standalone CTAs.
-- `src/app/not-found.tsx`: the 404 is a full-viewport gravity well.
+- `src/app/global-not-found.tsx`: the 404 is a full-viewport gravity well.
 
 Rules that still hold: every loop pauses off screen and when the tab is hidden, reduced-motion users get a single still frame of the fabric and no warp, dive, tilt, or word motion, and none of the canvases take pointer events or carry content.
 

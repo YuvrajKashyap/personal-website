@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { internalLinkTarget } from "@/lib/navigation/internal-link";
+import { useSitePathname } from "@/lib/navigation/site-pathname";
 import { useEffect, useRef } from "react";
 
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
@@ -21,25 +22,8 @@ type Controller = {
 };
 
 function isWarpLink(event: MouseEvent) {
-  if (
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return false;
-  }
-  const target = event.target;
-  const anchor = target instanceof Element ? target.closest("a[href]") : null;
-  if (!(anchor instanceof HTMLAnchorElement)) return false;
-  if (anchor.target && anchor.target !== "_self") return false;
-  if (anchor.hasAttribute("download")) return false;
-
-  const url = new URL(anchor.href, window.location.href);
-  if (url.origin !== window.location.origin) return false;
-  if (url.pathname === window.location.pathname) return false;
-  return !SKIP_PATTERN.test(url.pathname);
+  const url = internalLinkTarget(event);
+  return url !== null && !SKIP_PATTERN.test(url.pathname);
 }
 
 /**
@@ -49,7 +33,7 @@ function isWarpLink(event: MouseEvent) {
  * decorative, skipped entirely for reduced-motion users.
  */
 export function WarpTransit() {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
   const lastPathRef = useRef(pathname);

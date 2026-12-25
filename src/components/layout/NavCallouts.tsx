@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { usePathname } from "next/navigation";
+import { useSitePathname } from "@/lib/navigation/site-pathname";
 import { useEffect, useState } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
@@ -112,7 +112,7 @@ function CalloutArrow({
 export function NavCallouts({
   variant = "desktop",
 }: Readonly<{ variant?: "desktop" | "compact" }>) {
-  const pathname = usePathname();
+  const pathname = useSitePathname();
   const shouldReduceMotion = usePrefersReducedMotion();
   const trailEnabled = useCursorTrailEnabled();
   const [mounted, setMounted] = useState(false);

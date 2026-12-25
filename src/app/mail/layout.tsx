@@ -1,5 +1,6 @@
 import { preload } from "react-dom";
 
+import { RequestDocument } from "@/components/layout/RootDocument";
 import { SiteCursor } from "@/components/motion/SiteCursor";
 
 import { FONT_PRELOADS } from "./font-preloads.generated";
@@ -21,11 +22,13 @@ export default function MailLayout({
     preload(href, { as: "font", type: "font/woff2", crossOrigin: "" });
   }
   return (
-    <div className="mail-fonts min-h-screen bg-background text-foreground">
-      <div id="main-content" tabIndex={-1}>
-        {children}
+    <RequestDocument>
+      <div className="mail-fonts min-h-screen bg-background text-foreground">
+        <div id="main-content" tabIndex={-1}>
+          {children}
+        </div>
+        <SiteCursor />
       </div>
-      <SiteCursor />
-    </div>
+    </RequestDocument>
   );
 }

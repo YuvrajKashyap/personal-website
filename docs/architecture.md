@@ -86,12 +86,16 @@ Step 6 implementation details:
 - Cookie-backed theme resolution lives in `src/lib/theme/server.ts`.
 - Shared theme constants, default mode, and validation live in `src/lib/theme/theme.ts`.
 - Dark mode is the default when the cookie is missing or invalid.
-- The root layout resolves the saved cookie on the server and supplies the same theme to the document and provider. Home uses the same resolver for its hero. The HTML is request-rendered so saved light mode also works without JavaScript.
+- `RootDocument` (`src/components/layout/RootDocument.tsx`) renders `<html>`, the providers and analytics for a given theme. The root layout only passes children through, so each route group brings its own document.
+- Home is prerendered once per theme, in `(home-dark)` and `(home-light)`, so the CDN can serve it. A rewrite in `next.config.ts` serves `/home-light` at `/` when the cookie says light. Both copies are fully themed HTML, so saved light mode also works without JavaScript. Visiting `/home-light` directly redirects to `/`. Nothing on Home may read cookies or headers, or it goes back to rendering per request.
+- Every other page uses `RequestDocument`, which reads the cookie per request.
+- Because of the rewrite, use `useSitePathname` instead of `usePathname` in shared components, so light Home reads as `/`.
+- The 404 is `src/app/global-not-found.tsx`. A root `not-found.tsx` renders along with every page, and its cookie read would stop Home from being prerendered. Its links do full page loads (`FullPageLinks`).
 - `ThemeProvider` lives in `src/components/theme/ThemeProvider.tsx`.
 - `ThemeToggle` lives in `src/components/theme/ThemeToggle.tsx`.
 - Cookie-backed persistence is the source of truth for refresh behavior.
 - Do not replace this with client-only `localStorage` logic.
-- Do not create separate routes or apps for dark and light mode.
+- Do not create separate public routes or apps for dark and light mode. The two Home copies above share one address and one `HomePage`.
 - Heavy dark assets must remain conditionally loaded later so light mode does not download them.
 - A reduced-motion CSS baseline exists in `src/app/globals.css`.
 

@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
-import { preload } from "react-dom";
-import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
-import { PostHogAnalytics } from "@/components/analytics/PostHogAnalytics";
-import { WarmLazyImages } from "@/components/performance/WarmLazyImages";
-import { MotionSystemProvider } from "@/components/motion/MotionSystemProvider";
-import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
-import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { getRequestTheme } from "@/lib/theme/server";
+import type { ReactNode } from "react";
+
 import { seoConfig } from "@/config/seo";
-import { FONT_PRELOADS } from "./font-preloads.generated";
 import "./fonts.generated.css";
 import "./globals.css";
 
@@ -63,35 +56,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const theme = await getRequestTheme();
-  // Self-hosted fonts, trimmed at build time (scripts/fonts/build-fonts.mjs).
-  // Only the trimmed Latin files are preloaded, exactly as next/font did.
-  for (const href of FONT_PRELOADS) {
-    preload(href, { as: "font", type: "font/woff2", crossOrigin: "" });
-  }
-  return (
-    <html
-      lang="en"
-      data-theme={theme}
-      suppressHydrationWarning
-      className="h-full"
-    >
-      <body className="flex min-h-full flex-col antialiased">
-        <ThemeProvider initialTheme={theme}>
-          <MotionSystemProvider>
-            <ScrollProgressBar />
-            {children}
-          </MotionSystemProvider>
-        </ThemeProvider>
-        <VercelAnalytics />
-        <PostHogAnalytics />
-        <WarmLazyImages />
-      </body>
-    </html>
-  );
+/**
+ * Holds the shared metadata and styles only. The `<html>` element itself comes
+ * from `RootDocument` in the layouts below, because its theme has to be known
+ * when the page is built (Home) or requested (everything else).
+ */
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  return children;
 }
