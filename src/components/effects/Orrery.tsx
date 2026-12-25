@@ -62,6 +62,18 @@ const BELT_OUTER = 0.61;
 const PERSPECTIVE = 0.3;
 
 /**
+ * Every kind of mark in the picture. The GPU builds a separate program for
+ * most of them the first time each is drawn, about 20 ms apiece, so drawing
+ * them all for the first time in one frame froze a fast scroll for 300 ms.
+ * They are drawn once ahead of time instead, one kind per frame.
+ */
+const PIECES = [
+  "haze", "orbits", "belt", "trails", "corona", "rays", "star", "aura", "world",
+  "bands", "night", "glint", "rings", "moon", "comet-tail", "comet-head", "edge",
+] as const;
+type Piece = (typeof PIECES)[number];
+
+/**
  * A working model solar system, seen from a low angle so it reads as a disc
  * receding into space rather than a diagram. A glowing star sits at the
  * centre; five shaded worlds ride inclined orbits and pass behind and in
@@ -159,8 +171,10 @@ export function Orrery() {
         Math.sin(angle) * world.orbit,
       );
 
-    const render = (dt: number) => {
+    /** Draws one frame, or only one kind of mark from it when `only` is set. */
+    const render = (dt: number, only?: Piece) => {
       if (width === 0 || height === 0) return;
+      const draws = (piece: Piece) => only === undefined || only === piece;
       const theme =
         document.documentElement.dataset.theme === "light" ? "light" : "dark";
       const palette = PALETTE[theme];
@@ -198,7 +212,7 @@ export function Orrery() {
       context.fillStyle = haze;
       context.beginPath();
       context.arc(0, 0, reach * 1.08, 0, Math.PI * 2);
-      context.fill();
+      if (draws("haze")) context.fill();
       context.restore();
       context.globalCompositeOperation = "source-over";
 
@@ -223,7 +237,7 @@ export function Orrery() {
               drawing = false;
             }
           }
-          context.stroke();
+          if (draws("orbits")) context.stroke();
         }
       }
 
@@ -235,7 +249,7 @@ export function Orrery() {
         const near = (p.depth / radius + 1) * 0.5;
         const size = beltSize[index] * p.scale * unit;
         context.fillStyle = `rgb(${palette.belt} / ${(0.14 + near * 0.5).toFixed(3)})`;
-        context.fillRect(p.x - size * 0.5, p.y - size * 0.5, size, size);
+        if (draws("belt")) context.fillRect(p.x - size * 0.5, p.y - size * 0.5, size, size);
       }
 
       // Place the worlds, then sort everything by depth so the star, the
@@ -301,7 +315,7 @@ export function Orrery() {
         context.fillStyle = corona;
         context.beginPath();
         context.arc(centerX, centerY, sunRadius * 8.5 * flicker, 0, Math.PI * 2);
-        context.fill();
+        if (draws("corona")) context.fill();
 
         // Tapered rays that breathe at their own rates.
         for (let ray = 0; ray < 18; ray += 1) {
@@ -328,7 +342,7 @@ export function Orrery() {
           context.lineTo(tipXAt, tipYAt);
           context.lineTo(centerX + cos * sunRadius * 0.9 + sin * half, centerY + sin * sunRadius * 0.9 - cos * half);
           context.closePath();
-          context.fill();
+          if (draws("rays")) context.fill();
         }
         context.globalCompositeOperation = "source-over";
 
@@ -346,7 +360,7 @@ export function Orrery() {
         context.fillStyle = body;
         context.beginPath();
         context.arc(centerX, centerY, sunRadius, 0, Math.PI * 2);
-        context.fill();
+        if (draws("star")) context.fill();
       };
 
       const drawRing = (x: number, y: number, radius: number, front: boolean) => {
@@ -358,12 +372,12 @@ export function Orrery() {
         context.lineWidth = Math.max(1.2, radius * 0.26);
         context.beginPath();
         context.ellipse(x, y, radius * 1.92, radius * 1.92 * flatten, -0.16, start, end);
-        context.stroke();
+        if (draws("rings")) context.stroke();
         context.strokeStyle = `rgb(${palette.ring} / ${front ? 0.4 : 0.22})`;
         context.lineWidth = Math.max(0.8, radius * 0.1);
         context.beginPath();
         context.ellipse(x, y, radius * 2.36, radius * 2.36 * flatten, -0.16, start, end);
-        context.stroke();
+        if (draws("rings")) context.stroke();
       };
 
       const drawWorld = (index: number) => {
@@ -388,7 +402,7 @@ export function Orrery() {
           context.fillStyle = aura;
           context.beginPath();
           context.arc(x, y, radius * 2.6, 0, Math.PI * 2);
-          context.fill();
+          if (draws("aura")) context.fill();
           context.globalCompositeOperation = "source-over";
         }
 
@@ -397,9 +411,9 @@ export function Orrery() {
         context.fillStyle = `rgb(${tone})`;
         context.beginPath();
         context.arc(x, y, radius, 0, Math.PI * 2);
-        context.fill();
+        if (draws("world")) context.fill();
 
-        if (world.bands) {
+        if (world.bands && draws("bands")) {
           context.save();
           context.beginPath();
           context.arc(x, y, radius, 0, Math.PI * 2);
@@ -431,7 +445,7 @@ export function Orrery() {
         context.fillStyle = night;
         context.beginPath();
         context.arc(x, y, radius * 1.01, 0, Math.PI * 2);
-        context.fill();
+        if (draws("night")) context.fill();
 
         // A specular glint where the starlight lands.
         const glint = context.createRadialGradient(
@@ -447,7 +461,7 @@ export function Orrery() {
         context.fillStyle = glint;
         context.beginPath();
         context.arc(x, y, radius, 0, Math.PI * 2);
-        context.fill();
+        if (draws("glint")) context.fill();
 
         if (world.ring) drawRing(x, y, radius, true);
 
@@ -458,7 +472,7 @@ export function Orrery() {
           context.fillStyle = `rgb(${palette.belt} / 0.9)`;
           context.beginPath();
           context.arc(moonX, moonY, Math.max(1.1, radius * 0.24), 0, Math.PI * 2);
-          context.fill();
+          if (draws("moon")) context.fill();
         }
       };
 
@@ -477,7 +491,7 @@ export function Orrery() {
           context.beginPath();
           context.moveTo(fromX, fromY);
           context.lineTo(p.x, p.y);
-          context.stroke();
+          if (draws("trails")) context.stroke();
           fromX = p.x;
           fromY = p.y;
         }
@@ -502,7 +516,7 @@ export function Orrery() {
           context.beginPath();
           context.moveTo(cometScreenX, cometScreenY);
           context.lineTo(tailX, tailY);
-          context.stroke();
+          if (draws("comet-tail")) context.stroke();
         }
         const head = context.createRadialGradient(
           cometScreenX,
@@ -518,7 +532,7 @@ export function Orrery() {
         context.fillStyle = head;
         context.beginPath();
         context.arc(cometScreenX, cometScreenY, 7 * cometScale * unit, 0, Math.PI * 2);
-        context.fill();
+        if (draws("comet-head")) context.fill();
         context.globalCompositeOperation = "source-over";
       };
 
@@ -543,7 +557,7 @@ export function Orrery() {
       edge.addColorStop(0, "rgb(0 0 0 / 1)");
       edge.addColorStop(1, "rgb(0 0 0 / 0)");
       context.fillStyle = edge;
-      context.fillRect(-1, -1, 2, 2);
+      if (draws("edge")) context.fillRect(-1, -1, 2, 2);
       context.restore();
     };
 
@@ -557,6 +571,25 @@ export function Orrery() {
         return visible && !document.hidden && !reducedMotion.matches;
       },
     );
+
+    // Warm-up: right after load, draw one kind of mark per frame while the
+    // model is still off screen. The clock and tilt are left untouched, so the
+    // first visible frame is the same one it would have been. Frames also park
+    // the warm-up in a background tab, where nothing reaches the GPU.
+    let warmed = 0;
+    let warmFrame = 0;
+    const stopWarmUp = () => window.cancelAnimationFrame(warmFrame);
+    const warmUp = () => {
+      stopWarmUp();
+      if (visible || warmed >= PIECES.length) return;
+      warmFrame = window.requestAnimationFrame(() => {
+        render(0, PIECES[warmed]);
+        tipX = 0;
+        tipY = 0;
+        warmed += 1;
+        warmUp();
+      });
+    };
 
     const wake = () => {
       if (reducedMotion.matches) {
@@ -582,6 +615,11 @@ export function Orrery() {
     });
     const intersectionObserver = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
+      if (visible) {
+        // The first real frame draws every kind of mark itself.
+        stopWarmUp();
+        warmed = PIECES.length;
+      }
       wake();
     });
     const themeObserver = new MutationObserver(wake);
@@ -595,9 +633,13 @@ export function Orrery() {
     });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", wake);
+    if (document.readyState === "complete") warmUp();
+    else window.addEventListener("load", warmUp, { once: true });
 
     return () => {
       loop.stop();
+      stopWarmUp();
+      window.removeEventListener("load", warmUp);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       themeObserver.disconnect();
