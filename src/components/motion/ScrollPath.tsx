@@ -21,6 +21,8 @@ import {
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 
 const WIDE_QUERY = "(min-width: 900px)";
 const PATH_SEGMENT_HEIGHT = 384;
@@ -71,6 +73,16 @@ type PathLayout = Readonly<{
   points: readonly PathPoint[];
   signature: string;
 }>;
+
+/** How far down the layer the path starts, and how far up it stops. */
+const PATH_TOP = 6;
+const PATH_BOTTOM = 48;
+
+/** The scroll over which the viewport's midline runs along the path. */
+const travelerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
+  top + PATH_TOP - viewport / 2,
+  bottom - PATH_BOTTOM - viewport / 2,
+];
 
 function createPathSegments(geometry: PathGeometry) {
   const segments: PathSegment[] = [];
@@ -152,9 +164,9 @@ function measurePathLayout(parent: HTMLElement): PathLayout | null {
   });
 
   const points: PathPoint[] = [
-    { x: base + 34, y: 6 },
+    { x: base + 34, y: PATH_TOP },
     ...anchorPoints,
-    { x: base + 44, y: height - 48 },
+    { x: base + 44, y: height - PATH_BOTTOM },
   ];
 
   const signature = [width, height, ...points.flatMap(({ x, y }) => [x, y])]
@@ -383,18 +395,24 @@ function ScrollPathSegment({
 }
 
 function ScrollPathTraveler({
+  geometry,
   stretch,
   x,
   y,
 }: Readonly<{
+  geometry: PathGeometry;
   stretch: MotionValue<number>;
   x: MotionValue<number>;
   y: MotionValue<number>;
 }>) {
   const transform = useMotionTemplate`translate3d(${x}px, ${y}px, 0)`;
+  const travel = {
+    "--path-from": `${PATH_TOP}px`,
+    "--path-to": `${geometry.height - PATH_BOTTOM}px`,
+  };
 
   return (
-    <motion.div className="scroll-path-traveler" style={{ transform }}>
+    <motion.div className="scroll-path-traveler" style={{ ...travel, transform }}>
       <svg width="48" height="48" viewBox="-24 -24 48 48">
         <motion.circle
           className="scroll-path-traveler-halo"
@@ -417,6 +435,9 @@ function ScrollPathScene({
   progress: MotionValue<number>;
   stretch: MotionValue<number>;
 }>) {
+  // With scroll timelines, CSS carries the traveler down the page in the same
+  // step as the scroll itself, so scripts only move it sideways.
+  const native = useScrollTimelineSupport();
   const travelerX = useMotionValue(0);
   const travelerY = useMotionValue(0);
   const segments = useMemo(() => createPathSegments(geometry), [geometry]);
@@ -430,13 +451,13 @@ function ScrollPathScene({
   useEffect(() => {
     const point = geometry.pointAt(progress.get());
     travelerX.set(point.x);
-    travelerY.set(point.y);
-  }, [geometry, progress, travelerX, travelerY]);
+    travelerY.set(native ? 0 : point.y);
+  }, [geometry, native, progress, travelerX, travelerY]);
 
   useMotionValueEvent(progress, "change", (value) => {
     const point = geometry.pointAt(value);
     travelerX.set(point.x);
-    travelerY.set(point.y);
+    travelerY.set(native ? 0 : point.y);
 
     const nextSegmentIndex = getActiveSegmentIndex(segments, point.y);
     if (nextSegmentIndex !== activeSegmentIndexRef.current) {
@@ -466,6 +487,7 @@ function ScrollPathScene({
       ))}
       <ScrollPathTraveler
         stretch={stretch}
+        geometry={geometry}
         x={travelerX}
         y={travelerY}
       />
@@ -526,6 +548,9 @@ export function ScrollPath() {
   // eslint-disable-next-line react-hooks/refs
   geometryRef.current = geometry;
 
+  const native = useScrollTimelineSupport();
+  useScrollRange(wrapperRef, travelerScrollRange, native && isWide && geometry !== null);
+
   // Progress 0..1 tracks the viewport midpoint across the wrapper, then maps
   // through the path's y-inverse so the traveler always sits mid-screen.
   const { scrollYProgress } = useScroll({
@@ -542,12 +567,11 @@ export function ScrollPath() {
     const centerY = Math.min(1, Math.max(0, value)) * currentGeometry.height;
     return currentGeometry.fracAtY(centerY);
   });
-  const progress = useSpring(centerProgress, {
-    stiffness: 90,
-    damping: 26,
-    mass: 0.4,
-  });
-  const velocity = useVelocity(progress);
+  // The traveler and its trail follow the scroll exactly; only the halo's
+  // stretch is eased, so it swells and settles instead of flickering.
+  const velocity = useVelocity(
+    useSpring(centerProgress, { stiffness: 90, damping: 26, mass: 0.4 }),
+  );
   const travelerStretch = useSpring(
     useTransform(velocity, [-0.9, 0, 0.9], [1.5, 1, 1.5]),
     { stiffness: 320, damping: 28 },
@@ -613,7 +637,7 @@ export function ScrollPath() {
   if (shouldReduceMotion) {
     return (
       <div ref={wrapperRef} className="scroll-path-layer" aria-hidden="true">
-        <StaticScrollPathScene geometry={geometry} progress={progress} />
+        <StaticScrollPathScene geometry={geometry} progress={centerProgress} />
       </div>
     );
   }
@@ -623,7 +647,7 @@ export function ScrollPath() {
       <ScrollPathScene
         key={`${geometry.width}x${geometry.height}-${Math.round(geometry.total)}`}
         geometry={geometry}
-        progress={progress}
+        progress={centerProgress}
         stretch={travelerStretch}
       />
     </div>

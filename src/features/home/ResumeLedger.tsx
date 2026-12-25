@@ -11,6 +11,8 @@ import {
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import type { ResumeRole } from "@/features/experience/experience-content";
@@ -88,6 +90,12 @@ const nodeVariants = {
     transition: { type: "spring" as const, stiffness: 320, damping: 18 },
   },
 };
+
+/** The same range as the ledger's `useScroll` offsets below. */
+const ledgerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
+  top - viewport * 0.85,
+  bottom - viewport * 0.6,
+];
 
 type LedgerNodeProps = Readonly<{
   current?: boolean;
@@ -200,12 +208,11 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
     target: ref,
     offset: ["start 0.85", "end 0.6"],
   });
-  const railProgress = useSpring(scrollYProgress, {
-    stiffness: 60,
-    damping: 24,
-    mass: 0.9,
-  });
-  const cometTop = useTransform(railProgress, (value) => `${value * 100}%`);
+  // The rail and comet track the scroll exactly. Scroll timelines in
+  // globals.css drive them over this same range; elsewhere these values do.
+  const native = useScrollTimelineSupport();
+  useScrollRange(ref, ledgerScrollRange, native && !shouldReduceMotion);
+  const cometY = useTransform(scrollYProgress, (value) => `${value * 100}%`);
 
   // Reading focus: roles inside the middle band of the viewport stay at full
   // strength while the ones above and below fall back, like depth of field.
@@ -253,10 +260,15 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
       <span ref={railRef} className="resume-rail" aria-hidden="true">
         <motion.span
           className="resume-rail-fill"
-          style={{ scaleY: shouldReduceMotion ? 1 : railProgress }}
+          style={shouldReduceMotion || native ? undefined : { scaleY: scrollYProgress }}
         />
         {shouldReduceMotion ? null : (
-          <motion.span className="resume-rail-comet" style={{ top: cometTop }} />
+          <motion.span
+            className="resume-rail-comet-track"
+            style={native ? undefined : { y: cometY }}
+          >
+            <span className="resume-rail-comet" />
+          </motion.span>
         )}
       </span>
 
@@ -268,7 +280,7 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
         >
           <LedgerNode
             current={entry.current}
-            progress={railProgress}
+            progress={scrollYProgress}
             railRef={railRef}
             reduceMotion={shouldReduceMotion ?? false}
           />

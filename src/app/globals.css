@@ -381,6 +381,22 @@ a {
   pointer-events: none;
 }
 
+/* Runs straight off the page's scroll position, so it moves with the page. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-progress-bar {
+      animation: scroll-progress-fill linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+@keyframes scroll-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 .site-header {
   --nav-glass-bg: rgb(3 4 6 / 0.18);
   --nav-glass-bg-hover: rgb(3 4 6 / 0.3);
@@ -1394,16 +1410,9 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   color: var(--accent-foreground);
 }
 
-@property --hero-name-idle-radiance {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
 /* The pointer-driven inputs are registered so the elements below can ease the
    inputs instead of the properties built from them. The outputs are linear in
-   these, so the eased result is the same, and the idle radiance animation no
-   longer restarts a transition (and fires transition events) on every frame. */
+   these, so the eased result is the same. */
 @property --hero-name-proximity {
   syntax: "<number>";
   inherits: true;
@@ -1437,7 +1446,6 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   --hero-name-sheen-offset: 0%;
   --hero-name-shift-x: 0px;
   --hero-name-shift-y: 0px;
-  --hero-name-idle-radiance: 0;
 
   display: inline-flex;
   max-width: 8ch;
@@ -1470,18 +1478,10 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
     radial-gradient(ellipse at var(--hero-name-glow-x) var(--hero-name-glow-y), var(--hero-name-aura-strong), transparent 58%),
     linear-gradient(100deg, transparent 0%, var(--hero-name-aura) 42%, transparent 82%);
   filter: blur(22px);
-  opacity: calc(
-    0.34 + (var(--hero-name-idle-radiance) * 0.12) +
-      (var(--hero-name-proximity) * 0.48)
-  );
+  opacity: calc(0.34 + (var(--hero-name-proximity) * 0.48));
   transform:
     translate3d(var(--hero-name-shift-x), var(--hero-name-shift-y), 0)
-    scale(
-      calc(
-        0.982 + (var(--hero-name-idle-radiance) * 0.012) +
-          (var(--hero-name-proximity) * 0.044)
-      )
-    );
+    scale(calc(0.982 + (var(--hero-name-proximity) * 0.044)));
   transition:
     background 180ms cubic-bezier(0.22, 0.8, 0.28, 1),
     --hero-name-proximity 180ms cubic-bezier(0.22, 0.8, 0.28, 1),
@@ -1494,10 +1494,7 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   background: linear-gradient(115deg, transparent 16%, var(--hero-name-sheen) 48%, transparent 72%);
   filter: blur(10px);
   mix-blend-mode: screen;
-  opacity: calc(
-    (var(--hero-name-idle-radiance) * 0.08) +
-      (var(--hero-name-proximity) * 0.34)
-  );
+  opacity: calc(var(--hero-name-proximity) * 0.34);
   transform: translateX(var(--hero-name-sheen-offset));
   transition:
     --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1),
@@ -1507,6 +1504,23 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
 .hero-name-line {
   --hero-name-light-x: 50%;
   --hero-name-light-y: 50%;
+
+  display: block;
+  position: relative;
+  isolation: isolate;
+  transform: translate3d(var(--hero-name-shift-x), var(--hero-name-shift-y), 0);
+  transition:
+    --hero-name-shift-x 160ms cubic-bezier(0.22, 0.8, 0.28, 1),
+    --hero-name-shift-y 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+/* The name with its glow. Each line holds two of these on the same spot, at
+   the low and the high point of the idle glow. Fading one into the other looks
+   like the glow growing, but nothing is repainted while nobody touches it.
+   The two fades always sum to one and are added (plus-lighter), so the letters
+   themselves stay solid throughout. */
+.hero-name-face {
+  --hero-name-radiance: 0;
 
   display: block;
   position: relative;
@@ -1530,7 +1544,7 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
     drop-shadow(
       0 0
         calc(
-          8px + (var(--hero-name-idle-radiance) * 4px) +
+          8px + (var(--hero-name-radiance) * 4px) +
             (var(--hero-name-proximity) * 12px)
         )
         var(--hero-name-aura)
@@ -1538,22 +1552,29 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
     drop-shadow(
       0 0
         calc(
-          22px + (var(--hero-name-idle-radiance) * 8px) +
+          22px + (var(--hero-name-radiance) * 8px) +
             (var(--hero-name-proximity) * 28px)
         )
         var(--hero-name-aura)
     );
-  transform: translate3d(var(--hero-name-shift-x), var(--hero-name-shift-y), 0);
   transition:
     background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    --hero-name-shift-x 160ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    --hero-name-shift-y 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+    --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
   -webkit-text-fill-color: transparent;
 }
 
+.hero-name-face-bright {
+  --hero-name-radiance: 1;
+
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  mix-blend-mode: plus-lighter;
+  user-select: none;
+}
+
 /* Cursor-local light layer. Magnetic movement remains proximity-driven. */
-.hero-name-line::after {
+.hero-name-face::after {
   pointer-events: none;
   position: absolute;
   inset: 0;
@@ -1594,10 +1615,13 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
 }
 
 .hero-name-lockup[data-legacy-transitions] .hero-name-line {
+  transition: transform 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.hero-name-lockup[data-legacy-transitions] .hero-name-face {
   transition:
     background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    filter 160ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    transform 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+    filter 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
 html[data-theme="dark"] .hero-name-lockup {
@@ -1618,7 +1642,7 @@ html[data-theme="light"] .hero-name-lockup {
   color: var(--foreground);
 }
 
-html[data-theme="light"] .hero-name-line {
+html[data-theme="light"] .hero-name-face {
   background:
     radial-gradient(
       circle at var(--hero-name-lustre-x) var(--hero-name-lustre-y),
@@ -1638,7 +1662,7 @@ html[data-theme="light"] .hero-name-line {
     drop-shadow(
       0 0
         calc(
-          7px + (var(--hero-name-idle-radiance) * 3px) +
+          7px + (var(--hero-name-radiance) * 3px) +
             (var(--hero-name-proximity) * 9px)
         )
         rgb(127 29 29 / 0.1)
@@ -1646,31 +1670,79 @@ html[data-theme="light"] .hero-name-line {
     drop-shadow(
       0 0
         calc(
-          18px + (var(--hero-name-idle-radiance) * 6px) +
+          18px + (var(--hero-name-radiance) * 6px) +
             (var(--hero-name-proximity) * 22px)
         )
         rgb(185 28 28 / 0.12)
     );
 }
 
+/* One breath every 4.8s. Every part is linear in the old shared 0..1 value, so
+   easing the parts themselves gives the same curve, and the compositor can run
+   them. The pointer's share stays inside the keyframes, so hovering still
+   adds to the breath. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero-name-lockup {
-    animation: hero-name-idle-radiance 4.8s ease-in-out infinite;
+  .hero-name-lockup::before {
+    animation: hero-name-aura-breath 4.8s ease-in-out infinite;
+  }
+
+  .hero-name-lockup::after {
+    animation: hero-name-sheen-breath 4.8s ease-in-out infinite;
+  }
+
+  .hero-name-face {
+    animation: hero-name-face-low 4.8s ease-in-out infinite;
+  }
+
+  .hero-name-face-bright {
+    animation-name: hero-name-face-high;
   }
 }
 
-@keyframes hero-name-idle-radiance {
+@keyframes hero-name-aura-breath {
   0%,
   100% {
-    --hero-name-idle-radiance: 0;
+    opacity: calc(0.34 + (var(--hero-name-proximity) * 0.48));
+    transform:
+      translate3d(var(--hero-name-shift-x), var(--hero-name-shift-y), 0)
+      scale(calc(0.982 + (var(--hero-name-proximity) * 0.044)));
   }
 
   50% {
-    --hero-name-idle-radiance: 1;
+    opacity: calc(0.46 + (var(--hero-name-proximity) * 0.48));
+    transform:
+      translate3d(var(--hero-name-shift-x), var(--hero-name-shift-y), 0)
+      scale(calc(0.994 + (var(--hero-name-proximity) * 0.044)));
   }
 }
 
-[data-hero-activity="paused"] .hero-name-lockup,
+@keyframes hero-name-sheen-breath {
+  0%,
+  100% {
+    opacity: calc(var(--hero-name-proximity) * 0.34);
+  }
+
+  50% {
+    opacity: calc(0.08 + (var(--hero-name-proximity) * 0.34));
+  }
+}
+
+@keyframes hero-name-face-low {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-name-face-high {
+  50% {
+    opacity: 1;
+  }
+}
+
+[data-hero-activity="paused"] .hero-name-lockup::before,
+[data-hero-activity="paused"] .hero-name-lockup::after,
+[data-hero-activity="paused"] .hero-name-face,
+[data-hero-activity="paused"] .home-scroll-cue-pulse,
 [data-hero-activity="paused"] .home-role-cycle__word,
 [data-hero-activity="paused"] .home-role-cycle__word::after,
 [data-hero-activity="paused"] .hero-ai-nudge-arrow,
@@ -2503,8 +2575,45 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   box-shadow: 0 0 14px var(--glow-primary);
 }
 
+/* As tall as the rail, so sliding it by its own height takes the comet from
+   one end to the other without touching layout. */
+.resume-rail-comet-track {
+  position: absolute;
+  inset: 0;
+}
+
+/* From the ledger's top crossing 85% of the viewport to its bottom crossing
+   60%, which ResumeLedger measures (see useScrollRange). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .resume-rail-fill,
+    .resume-rail-comet-track {
+      animation: resume-rail-fill linear both;
+      animation-timeline: scroll(root);
+      animation-range: var(--scroll-from, 0px) var(--scroll-to, 100%);
+    }
+
+    .resume-rail-comet-track {
+      animation-name: resume-rail-comet;
+    }
+  }
+}
+
+@keyframes resume-rail-fill {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes resume-rail-comet {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 .resume-rail-comet {
   position: absolute;
+  top: 0;
   left: 50%;
   width: 7px;
   height: 7px;
@@ -2611,7 +2720,8 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   }
 }
 
-[data-section-reveal-active="false"] .resume-node-pulse {
+[data-section-reveal-active="false"] .resume-node-pulse,
+[data-section-reveal-active="false"] .resume-node-orbit {
   animation-play-state: paused;
 }
 
@@ -5658,6 +5768,28 @@ html[data-theme="light"] .site-cursor-dot {
   height: 2rem;
   overflow: visible;
   transform: translate3d(-50%, -50%, 0);
+}
+
+/* Carried down the path straight off the page's scroll position, over the
+   range ScrollPath measures, so it holds the viewport's midline exactly. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-path-traveler {
+      animation: scroll-path-travel linear both;
+      animation-timeline: scroll(root);
+      animation-range: var(--scroll-from, 0px) var(--scroll-to, 100%);
+    }
+  }
+}
+
+@keyframes scroll-path-travel {
+  from {
+    translate: 0 var(--path-from);
+  }
+
+  to {
+    translate: 0 var(--path-to);
+  }
 }
 
 .scroll-path-traveler {

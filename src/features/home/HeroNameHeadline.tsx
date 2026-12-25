@@ -171,10 +171,16 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
         <span
           aria-hidden="true"
           className={`hero-name-line${index === 0 ? " hero-name-line-yuvraj" : ""}`}
-          data-text={line}
           key={line}
         >
-          {line}
+          {/* The line at the low and the high point of its idle glow, each
+              painted once; globals.css fades one into the other. */}
+          <span className="hero-name-face" data-text={line}>
+            {line}
+          </span>
+          <span className="hero-name-face hero-name-face-bright" data-text={line}>
+            {line}
+          </span>
         </span>
       ))}
     </h1>
