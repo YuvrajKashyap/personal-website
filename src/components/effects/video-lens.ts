@@ -109,6 +109,10 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   let uploadedSource: VideoLensSource | null = null;
   let uploadedStamp: number | string = "";
   let lastRender = 0;
+  // What the canvas is showing now. The page can refresh several times per
+  // video frame, and redrawing the same picture costs a full-screen pass.
+  const shown = [0, 0, 0, 0, 0, 0, 0, 0];
+  let stale = true;
 
   // Counts the frames the video actually presents. `currentTime` moves on
   // every animation frame during playback, so it cannot tell a new frame
@@ -152,6 +156,7 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   return {
     resize(width: number, nextHeight: number, dpr: number) {
       height = nextHeight;
+      stale = true;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -186,7 +191,16 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
         }
         uploadedSource = source;
         uploadedStamp = stamp;
+        stale = true;
       }
+      const next = [fit.left, fit.top, fit.width, fit.height, lensX, lensY, theta, ring];
+      // A fiftieth of a pixel is far below anything the eye or the screen can
+      // show; it only tells a lens that has settled from one that is moving.
+      if (!stale && next.every((value, index) => Math.abs(value - shown[index]) < 0.02)) return true;
+      stale = false;
+      next.forEach((value, index) => {
+        shown[index] = value;
+      });
       gl.uniform4f(uFit, fit.left, fit.top, fit.width, fit.height);
       gl.uniform2f(uLens, lensX, height - lensY);
       gl.uniform1f(uTheta, theta);

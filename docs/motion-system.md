@@ -335,10 +335,18 @@ The standalone interior pages were removed. Home is the public site, so the imme
 ### Lens sky (ported from the books repo's gravity scene)
 
 - `src/components/effects/lens-sky.ts`: the Home starfield as a raw WebGL 1 fragment shader (no three.js) in which the cursor is a point-mass gravitational lens. Light seen at r from the lens is sampled from r - theta^2 / r, which smears stars into arcs, opens a dark patch at the centre, and draws a faint Einstein ring. Until the pointer moves, a mass wanders the sky on its own.
+- Only a box around the lens (`NEAR`) runs the full per-pixel shader. Everywhere else each star, title and constellation is its own small quad, evaluated with the same formulas. Running the full shader over the whole screen kept an integrated GPU pinned on a large 240 Hz display. A change to how a star looks has to be made in both `FRAGMENT` and `STAR_VERTEX`/`STAR_FRAGMENT`, or a seam shows around the cursor. The star hash uses whole-number steps so the vertex and fragment shaders always agree on which star is where.
 - The giant chapter names are part of that sky. `CosmosBackdrop` draws each `.home-chapter-ghost` to a canvas in its own computed font, uploads it as a texture, and passes its live box to the shader each frame; three slightly different bend strengths per colour channel fringe the letters. `html[data-sky-titles="on"]` hides the text copies while this is active.
 - The names are centred and sized (`11.2vw`, capped) so the longest one always fits the viewport, and their drift is a couple of percent. Do not go back to oversized names that run off the edge.
-- Fallback: touch devices, reduced motion, missing WebGL or a lost context keep the 2D starfield and the names as plain text. In lens mode the 2D canvas still draws constellations and meteors, bending constellation points with the lens's outer-image formula.
+- Fallback: touch devices, reduced motion, missing WebGL or a lost context keep the 2D starfield and the names as plain text. In lens mode the 2D canvas is hidden and one pixel big; the scene hands its constellations and meteors to the sky as marks (`SkyPen`), bending constellation points with the lens's outer-image formula.
 - The ring is deliberately faint (`ring` eases to 0.3). Yuvraj has rejected visible rings around the cursor before.
+
+### What keeps scrolling light
+
+- At rest the dark hero is a solid video under a 6% poster (`-settled`), not a 94% video over a solid poster. The pixels are the same; the blend was about half of each hero frame.
+- World glows are painted once by `CelestialBody` (`paintGlow`), sized and coloured by `--glow-size` and `--glow-color` in `globals.css`. The CSS `drop-shadow` is only the fallback, because it was blurred again every time a world turned.
+- Do not switch the `.home-sections` mask off from script once the hero is out of view. It saves about 1 ms a frame, but a fast scroll back up reaches the hero before the script runs and shows a hard line.
+- Measure at a real size (about 1707x840 at 1.5x) on an integrated GPU. A 1440x900 window at 1x hides most of the cost.
 
 ### Hero lens and two seam fixes
 

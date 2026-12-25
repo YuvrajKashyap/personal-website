@@ -188,6 +188,23 @@ const FIGURE_DEPTH = 0.5;
 const LENS_RADIUS = 170;
 const LENS_PUSH = 26;
 
+/**
+ * Takes the constellations and meteors in lens mode, so they are drawn in the
+ * sky's own canvas and the page carries one full-screen layer instead of two.
+ */
+export type SkyPen = {
+  addMark(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    halfWidth: number,
+    round: boolean,
+    from: readonly [number, number, number, number],
+    to: readonly [number, number, number, number],
+  ): void;
+};
+
 type Meteor = { x: number; y: number; vx: number; vy: number; life: number; span: number };
 
 export function createStarfield(count: number) {
@@ -251,7 +268,7 @@ export function createStarfield(count: number) {
   let lensX = 0;
   let lensY = 0;
   let lensActive = false;
-  // Lens mode: a shader draws the stars, so this canvas keeps only the
+  // Lens mode: a shader draws the stars, so this scene keeps only the
   // constellations and meteors and bends them with the same lens.
   let lensMode = false;
   let skyLensX = 0;
@@ -307,6 +324,7 @@ export function createStarfield(count: number) {
       dtSeconds: number,
       scroll: number,
       frozen = false,
+      pen: SkyPen | null = null,
     ) {
       if (width === 0 || height === 0) return;
 
@@ -328,9 +346,11 @@ export function createStarfield(count: number) {
       const gain = theme === "dark" ? 1 : 0.42;
       const field = height * 3;
 
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      context.clearRect(0, 0, width, height);
-      context.lineCap = "round";
+      if (!pen) {
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.clearRect(0, 0, width, height);
+        context.lineCap = "round";
+      }
 
       for (let index = 0; !lensMode && index < count; index += 1) {
         const d = depth[index];
@@ -428,7 +448,8 @@ export function createStarfield(count: number) {
         return bent;
       };
 
-      const figureInk = theme === "dark" ? "186 190 255" : "127 29 29";
+      const figureInk: Rgb = theme === "dark" ? [186, 190, 255] : [127, 29, 29];
+      const figureRgb = figureInk.join(" ");
       const figureGain = theme === "dark" ? 1 : 0.7;
       for (const figure of figures) {
         let fy = (figure.y * field - scroll * FIGURE_DEPTH * 0.34 - leanY * 11) % field;
@@ -438,23 +459,43 @@ export function createStarfield(count: number) {
         const fx = figure.x * width - leanX * 15;
         const points = figure.points;
 
-        context.strokeStyle = ink(figureInk, 0.17 * figureGain);
-        context.lineWidth = 0.8;
-        context.beginPath();
-        for (let offset = 0; offset < points.length; offset += 2) {
-          const at = bend(fx + points[offset], fy + points[offset + 1]);
-          if (offset === 0) context.moveTo(at.x, at.y);
-          else context.lineTo(at.x, at.y);
+        const lineAlpha = 0.17 * figureGain;
+        if (pen) {
+          const lineInk = [...figureInk, lineAlpha] as const;
+          let from = bend(fx + points[0], fy + points[1]);
+          let fromX = from.x;
+          let fromY = from.y;
+          for (let offset = 2; offset < points.length; offset += 2) {
+            from = bend(fx + points[offset], fy + points[offset + 1]);
+            pen.addMark(fromX, fromY, from.x, from.y, 0.4, false, lineInk, lineInk);
+            fromX = from.x;
+            fromY = from.y;
+          }
+        } else {
+          context.strokeStyle = ink(figureRgb, lineAlpha);
+          context.lineWidth = 0.8;
+          context.beginPath();
+          for (let offset = 0; offset < points.length; offset += 2) {
+            const at = bend(fx + points[offset], fy + points[offset + 1]);
+            if (offset === 0) context.moveTo(at.x, at.y);
+            else context.lineTo(at.x, at.y);
+          }
+          context.stroke();
         }
-        context.stroke();
 
         for (let offset = 0; offset < points.length; offset += 2) {
           const pulse = frozen ? 0.8 : 0.72 + 0.28 * Math.sin(time * 1.3 + offset);
-          context.fillStyle = ink(figureInk, 0.82 * pulse * figureGain);
-          context.beginPath();
+          const dotAlpha = 0.82 * pulse * figureGain;
           const at = bend(fx + points[offset], fy + points[offset + 1]);
-          context.arc(at.x, at.y, 1.5, 0, Math.PI * 2);
-          context.fill();
+          if (pen) {
+            const dotInk = [...figureInk, dotAlpha] as const;
+            pen.addMark(at.x, at.y, at.x, at.y, 1.5, true, dotInk, dotInk);
+          } else {
+            context.fillStyle = ink(figureRgb, dotAlpha);
+            context.beginPath();
+            context.arc(at.x, at.y, 1.5, 0, Math.PI * 2);
+            context.fill();
+          }
         }
       }
 
@@ -481,18 +522,27 @@ export function createStarfield(count: number) {
         const glow = Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
         const tailX = meteor.x - meteor.vx * 0.16;
         const tailY = meteor.y - meteor.vy * 0.16;
-        const trail = context.createLinearGradient(meteor.x, meteor.y, tailX, tailY);
-        const head = theme === "dark" ? "236 232 255" : "127 29 29";
-        const tail = theme === "dark" ? "170 160 255" : "170 70 60";
-        trail.addColorStop(0, `rgb(${head} / ${(0.9 * glow).toFixed(3)})`);
-        trail.addColorStop(0.3, `rgb(${tail} / ${(0.4 * glow).toFixed(3)})`);
-        trail.addColorStop(1, `rgb(${tail} / 0)`);
-        context.strokeStyle = trail;
-        context.lineWidth = 1.5;
-        context.beginPath();
-        context.moveTo(meteor.x, meteor.y);
-        context.lineTo(tailX, tailY);
-        context.stroke();
+        const head: Rgb = theme === "dark" ? [236, 232, 255] : [127, 29, 29];
+        const tail: Rgb = theme === "dark" ? [170, 160, 255] : [170, 70, 60];
+        if (pen) {
+          // The same three colour stops, as two marks that meet at the middle.
+          const midX = meteor.x + (tailX - meteor.x) * 0.3;
+          const midY = meteor.y + (tailY - meteor.y) * 0.3;
+          const middle = [...tail, 0.4 * glow] as const;
+          pen.addMark(meteor.x, meteor.y, midX, midY, 0.75, false, [...head, 0.9 * glow], middle);
+          pen.addMark(midX, midY, tailX, tailY, 0.75, false, middle, [...tail, 0]);
+        } else {
+          const trail = context.createLinearGradient(meteor.x, meteor.y, tailX, tailY);
+          trail.addColorStop(0, `rgb(${head.join(" ")} / ${(0.9 * glow).toFixed(3)})`);
+          trail.addColorStop(0.3, `rgb(${tail.join(" ")} / ${(0.4 * glow).toFixed(3)})`);
+          trail.addColorStop(1, `rgb(${tail.join(" ")} / 0)`);
+          context.strokeStyle = trail;
+          context.lineWidth = 1.5;
+          context.beginPath();
+          context.moveTo(meteor.x, meteor.y);
+          context.lineTo(tailX, tailY);
+          context.stroke();
+        }
       }
     },
   };

@@ -133,6 +133,7 @@ export function CosmosBackdrop() {
     let ghostsMoved = true;
     let slotA = -1;
     let slotB = -1;
+    let measuredDpr = 0;
     let hostTop = 0;
     let hostHeight = 1;
     let viewport = 1;
@@ -147,10 +148,16 @@ export function CosmosBackdrop() {
     let theta = 0;
     let ring = 0;
 
+    const sizeStarCanvas = () => {
+      canvas.width = skyLive ? 1 : Math.round(width * measuredDpr);
+      canvas.height = skyLive ? 1 : Math.round(viewport * measuredDpr);
+    };
+
     const setSkyLive = (next: boolean) => {
       skyLive = next;
       starfield.setLensMode(next);
       lensCanvas.style.display = next ? "" : "none";
+      canvas.style.display = next ? "none" : "";
       if (next) document.documentElement.dataset.skyTitles = "on";
       else delete document.documentElement.dataset.skyTitles;
     };
@@ -198,7 +205,6 @@ export function CosmosBackdrop() {
       drawNebulae(theme);
     };
 
-    let measuredDpr = 0;
     const measure = () => {
       const rect = host.getBoundingClientRect();
       scrollY = window.scrollY;
@@ -211,8 +217,8 @@ export function CosmosBackdrop() {
       measuredDpr = dpr;
       viewport = height;
       width = window.innerWidth;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(viewport * dpr);
+      // The 2D canvas is only used without the lens sky; keep it tiny till then.
+      sizeStarCanvas();
       starfield.resize(width, viewport, dpr);
       sky?.resize(width, viewport, dpr);
     };
@@ -222,7 +228,10 @@ export function CosmosBackdrop() {
       const progress = Math.min(1, scroll / Math.max(1, hostHeight));
       elapsed += dt;
 
-      if (sky && skyLive && sky.isLost()) setSkyLive(false);
+      if (sky && skyLive && sky.isLost()) {
+        setSkyLive(false);
+        sizeStarCanvas();
+      }
 
       if (sky && skyLive) {
         // Read the titles' places before anything is written this frame, but
@@ -268,6 +277,7 @@ export function CosmosBackdrop() {
         ring += (0.16 - ring) * ease;
 
         starfield.setLens(lensX, lensY, theta);
+        starfield.render(context, dt, scroll, frozen, sky);
         sky.render(
           {
             time: elapsed,
@@ -285,9 +295,9 @@ export function CosmosBackdrop() {
         );
       } else {
         starfield.setBurst(1 - (scroll - viewport * 0.2) / (viewport * 0.8));
+        starfield.render(context, dt, scroll, frozen);
       }
       lastScroll = scroll;
-      starfield.render(context, dt, scroll, frozen);
 
       const lean = starfield.lean();
       NEBULA_LAYERS.forEach((layer, index) => {

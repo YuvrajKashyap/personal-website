@@ -41,6 +41,56 @@ const FRAME_MS = 1000 / 30;
 /** Phones redraw the worlds a little less often to keep scrolling light. */
 const FRAME_MS_TOUCH = 1000 / 20;
 
+/** The glow is a wide blur, so a quarter of the layout size is plenty. */
+const GLOW_SCALE = 0.25;
+
+/**
+ * Paints the blurred outline of `layers` into `target`, matching the
+ * `drop-shadow()` set in globals.css. Returns false when it cannot, and the
+ * CSS filter stays in charge.
+ */
+function paintGlow(
+  host: HTMLElement,
+  target: HTMLCanvasElement,
+  layers: readonly (HTMLCanvasElement | null)[],
+): boolean {
+  const style = getComputedStyle(host);
+  const blur = Number.parseFloat(style.getPropertyValue("--glow-size"));
+  const color = style.getPropertyValue("--glow-color");
+  const size = host.offsetWidth;
+  const context = target.getContext("2d");
+  if (!blur || !color || !size || !context || !("filter" in context)) return false;
+
+  const margin = blur * 3;
+  const pixels = Math.ceil((size + margin * 2) * GLOW_SCALE);
+  const outline = document.createElement("canvas");
+  outline.width = outline.height = pixels;
+  const pen = outline.getContext("2d");
+  if (!pen) return false;
+  pen.scale(GLOW_SCALE, GLOW_SCALE);
+  for (const layer of layers) {
+    if (!layer) continue;
+    pen.drawImage(
+      layer,
+      margin + layer.offsetLeft,
+      margin + layer.offsetTop,
+      layer.offsetWidth,
+      layer.offsetHeight,
+    );
+  }
+
+  target.width = target.height = pixels;
+  target.style.inset = `${-margin}px`;
+  target.style.width = target.style.height = `${pixels / GLOW_SCALE}px`;
+  context.filter = `blur(${blur * GLOW_SCALE}px)`;
+  context.drawImage(outline, 0, 0);
+  context.filter = "none";
+  context.globalCompositeOperation = "source-in";
+  context.fillStyle = color;
+  context.fillRect(0, 0, pixels, pixels);
+  return true;
+}
+
 type CelestialScene = typeof import("@/components/effects/celestial-scene");
 
 /**
@@ -73,6 +123,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
   const bodyRef = useRef<HTMLCanvasElement>(null);
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
+  const glowRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -166,6 +217,18 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
 
     let builtTheme: CosmosTheme | undefined;
+    // Only the dark theme's worlds glow, and phones skip it (globals.css).
+    let glowWidth = 0;
+    const drawGlow = () => {
+      const glow = glowRef.current;
+      if (!glow || mobile || builtTheme !== "dark") return;
+      glowWidth = host.offsetWidth;
+      if (paintGlow(host, glow, [backRef.current, body, frontRef.current])) {
+        host.dataset.glow = "painted";
+      } else {
+        delete host.dataset.glow;
+      }
+    };
     const build = () => {
       const theme = readTheme();
       if (builtTheme === theme) return;
@@ -190,6 +253,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
         }
       }
       builtTheme = theme;
+      drawGlow();
       host.dataset.ready = "true";
     };
 
@@ -300,7 +364,12 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       buildWhenReady();
     });
 
+    const resizeObserver = new ResizeObserver(() => {
+      if (host.offsetWidth !== glowWidth) drawGlow();
+    });
+
     intersectionObserver.observe(host);
+    resizeObserver.observe(host);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
@@ -313,6 +382,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       window.clearTimeout(startTimer);
       if (frame !== 0) window.cancelAnimationFrame(frame);
       intersectionObserver.disconnect();
+      resizeObserver.disconnect();
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", wake);
     };
@@ -330,6 +400,9 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       aria-hidden="true"
     >
       <div className="celestial-drift">
+        {kind === "galaxy" || kind === "comet" ? null : (
+          <canvas ref={glowRef} className="celestial-glow" width={1} height={1} />
+        )}
         {kind === "planet" ? (
           <canvas
             ref={backRef}

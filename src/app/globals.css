@@ -1810,6 +1810,23 @@ html[data-theme="light"] .hero-name-face {
   opacity: 0.94;
 }
 
+/* At rest the dark hero shows 94% video over 6% poster. Blending the video
+   that way cost about half of every hero frame on an integrated GPU, so once
+   the fade is done the order flips: a solid video under a 6% poster. The sum,
+   and so every pixel, is the same. */
+@media (min-width: 768px) {
+  .home-hero-media-dark .home-hero-video-settled {
+    z-index: 0;
+    opacity: 1;
+    transition: none;
+  }
+
+  .home-hero-media-dark:has(.home-hero-video-settled) .home-hero-poster {
+    z-index: 1;
+    opacity: 0.06;
+  }
+}
+
 .home-hero-image,
 .home-hero-video {
   object-fit: cover;
@@ -6483,6 +6500,24 @@ html[data-theme="light"] .page-backdrop-gradient {
   height: 100%;
 }
 
+/* A world's glow, painted once by CelestialBody. As a live drop-shadow it was
+   blurred again on every frame the world turned. The filter stays as the
+   fallback until (or unless) the painted one is ready. */
+.celestial-glow {
+  position: absolute;
+  display: none;
+}
+
+@media (min-width: 900px) {
+  html[data-theme="dark"] .celestial[data-glow="painted"] {
+    filter: none;
+  }
+
+  html[data-theme="dark"] .celestial[data-glow="painted"] .celestial-glow {
+    display: block;
+  }
+}
+
 /* The ringed giant stacks three canvases: far rings, the turning world,
    near rings. The world canvas only covers the middle of the square. */
 .celestial-planet .celestial-world {
@@ -6496,7 +6531,9 @@ html[data-theme="light"] .page-backdrop-gradient {
   right: clamp(-24rem, -17vw, -9rem);
   width: clamp(24rem, 50vw, 54rem);
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 60px rgb(124 108 255 / 0.18));
+  --glow-size: 60px;
+  --glow-color: rgb(124 108 255 / 0.18);
+  filter: drop-shadow(0 0 var(--glow-size) var(--glow-color));
 }
 
 .celestial-galaxy {
@@ -6512,7 +6549,9 @@ html[data-theme="light"] .page-backdrop-gradient {
   left: clamp(-3rem, 4vw, 7rem);
   width: clamp(7rem, 13vw, 12.5rem);
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 34px rgb(150 150 255 / 0.2));
+  --glow-size: 34px;
+  --glow-color: rgb(150 150 255 / 0.2);
+  filter: drop-shadow(0 0 var(--glow-size) var(--glow-color));
 }
 
 html[data-theme="light"] .celestial-moon {
@@ -6605,7 +6644,9 @@ html[data-theme="light"] .celestial-galaxy {
   left: clamp(-4rem, 6vw, 10rem);
   width: clamp(9rem, 17vw, 16rem);
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 44px rgb(110 200 255 / 0.22));
+  --glow-size: 44px;
+  --glow-color: rgb(110 200 255 / 0.22);
+  filter: drop-shadow(0 0 var(--glow-size) var(--glow-color));
 }
 
 html[data-theme="light"] .celestial-ice {
@@ -6676,7 +6717,9 @@ html[data-cursor-mode="blackhole"] .site-cursor {
   right: clamp(1rem, 9vw, 11rem);
   width: clamp(7rem, 12vw, 11.5rem);
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 40px rgb(255 120 60 / 0.26));
+  --glow-size: 40px;
+  --glow-color: rgb(255 120 60 / 0.26);
+  filter: drop-shadow(0 0 var(--glow-size) var(--glow-color));
 }
 
 .celestial-jade {
@@ -6684,7 +6727,9 @@ html[data-cursor-mode="blackhole"] .site-cursor {
   left: clamp(-13rem, -9vw, -5rem);
   width: clamp(15rem, 24vw, 24rem);
   aspect-ratio: 1;
-  filter: drop-shadow(0 0 54px rgb(90 220 210 / 0.2));
+  --glow-size: 54px;
+  --glow-color: rgb(90 220 210 / 0.2);
+  filter: drop-shadow(0 0 var(--glow-size) var(--glow-color));
 }
 
 .celestial-comet {

@@ -45,6 +45,9 @@ function HeroVideoLayer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isInViewRef = useRef(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  // True once the fade over the poster has finished (see `-settled` in
+  // globals.css, which then stacks the two in a cheaper order).
+  const [hasFadedIn, setHasFadedIn] = useState(false);
 
   const requestPlayback = useCallback(() => {
     const video = videoRef.current;
@@ -147,7 +150,10 @@ function HeroVideoLayer({
       ref={videoRef}
       className={`home-hero-video home-hero-video-${viewport}${
         isVideoPlaying ? " home-hero-video-ready" : ""
-      }`}
+      }${isVideoPlaying && hasFadedIn ? " home-hero-video-settled" : ""}`}
+      onTransitionEnd={(event) => {
+        if (event.propertyName === "opacity") setHasFadedIn(isVideoPlaying);
+      }}
       poster={media.poster}
       autoPlay
       muted
