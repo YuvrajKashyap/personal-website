@@ -5741,7 +5741,12 @@ html[data-theme="light"] .site-cursor-dot {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  /* The path starts mid-air; fade it in so it never reads as a hard cut. */
+}
+
+/* The path starts mid-air; fade it in so it never reads as a hard cut. Masking
+   the whole layer instead costs a full-screen GPU pass on every scrolled frame.
+   The traveler fades over the same stretch in its keyframes. */
+.scroll-path-segment[data-first] {
   mask-image: linear-gradient(180deg, transparent 0, black 170px);
 }
 
@@ -5770,26 +5775,37 @@ html[data-theme="light"] .site-cursor-dot {
   transform: translate3d(-50%, -50%, 0);
 }
 
-/* Carried down the path straight off the page's scroll position, over the
-   range ScrollPath measures, so it holds the viewport's midline exactly. */
+/* The lit trail, whole, behind a moving edge. ScrollPath writes the keyframes
+   for its own geometry (see pathKeyframes). */
+.scroll-path-lit,
+.scroll-path-lit-content {
+  position: absolute;
+  inset: 0 0 auto;
+  will-change: transform;
+}
+
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .scroll-path-traveler {
+    .scroll-path-traveler,
+    .scroll-path-lit,
+    .scroll-path-lit-content {
       animation: scroll-path-travel linear both;
       animation-timeline: scroll(root);
       animation-range: var(--scroll-from, 0px) var(--scroll-to, 100%);
     }
+
+    .scroll-path-lit {
+      animation-name: scroll-path-reveal;
+    }
+
+    .scroll-path-lit-content {
+      animation-name: scroll-path-counter;
+    }
   }
 }
 
-@keyframes scroll-path-travel {
-  from {
-    translate: 0 var(--path-from);
-  }
-
-  to {
-    translate: 0 var(--path-to);
-  }
+.scroll-path-lit {
+  overflow: hidden;
 }
 
 .scroll-path-traveler {
