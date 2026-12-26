@@ -49,6 +49,17 @@ try {
       });
       await cards.first().scrollIntoViewIfNeeded();
       await cardsVisible();
+      // The bottom row must already be readable on a reversal from Contact.
+      // Waiting for the entire stagger here would conceal the regression.
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+      await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="false"]');
+      const returningOpacity = await cards.last().evaluate(async card => {
+        card.scrollIntoView({ block: "center", behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        return Number(getComputedStyle(card.parentElement).opacity);
+      });
+      assert.ok(returningOpacity > .95, "last project is visible on return from Contact");
+      await cards.first().scrollIntoViewIfNeeded();
       const search = page.getByRole("textbox", { name: "Search projects" });
       await search.fill("HackUTA");
       await page.waitForFunction(() => document.querySelectorAll(".project-card").length === 1);

@@ -256,7 +256,9 @@ export function ContactSignal() {
         return;
       }
 
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (width === bounds.width && height === bounds.height && dpr === nextDpr) return;
+      dpr = nextDpr;
       width = bounds.width;
       height = bounds.height;
       canvas.width = Math.round(width * dpr);
@@ -1037,9 +1039,7 @@ export function ContactSignal() {
     resize();
     window.addEventListener(CONTACT_COPY_EVENT, onEmailCopied);
 
-    if (reduceMotion) {
-      render(0, true);
-    } else {
+    if (!reduceMotion) {
       document.addEventListener("visibilitychange", onVisibilityChange);
       canvas.addEventListener("pointermove", onPointerMove, { passive: true });
       canvas.addEventListener("pointerleave", onPointerLeave, {

@@ -3225,6 +3225,43 @@ html[data-theme="light"] .resume-download:focus-visible {
   min-width: 0;
 }
 
+/* Keep the original deal and its 50ms stagger. Only the entrance owns a
+   perspective transform. Settled rows are plain, and filtering still moves
+   the outer boxes independently. */
+@keyframes project-deal {
+  from { transform: perspective(1100px) translateY(88px) scale(0.9) rotateX(-38deg); }
+  to { transform: perspective(1100px) translateY(0) scale(1) rotateX(0deg); }
+}
+
+@keyframes project-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion-ready] [data-section-reveal-active="false"] .project-grid:not([data-dealt]) .project-entrance {
+    opacity: 0;
+  }
+
+  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-dealt]) .project-entrance {
+    transform-origin: 50% 100%;
+    animation:
+      project-deal 850ms var(--deal-ease) var(--deal-delay, var(--card-delay)) backwards,
+      project-appear 500ms var(--deal-ease) var(--deal-delay, var(--card-delay)) backwards;
+  }
+
+  .project-grid[data-filtered] {
+    --deal-delay: 0ms;
+  }
+
+  /* A keyboard jump must never land on an invisible link. Keep the clock
+     running underneath so moving focus away doesn't restart the entrance. */
+  .project-entrance:focus-within {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 .project-card {
   position: relative;
 }

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type PointerEvent,
   type Ref,
 } from "react";
@@ -16,7 +17,6 @@ import {
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { createPreviewMotion } from "@/features/home/project-preview-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
-import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import { gravitationalEase } from "@/lib/motion/presets";
 
 type ProjectGridProps = Readonly<{
@@ -53,34 +53,56 @@ function useFinePointer() {
   );
 }
 
-const gridVariants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.05, delayChildren: 0.04 },
-  },
-};
+// The section starts the deal as its heading enters. If a jump gets ahead
+// of the cascade, show the cards immediately. Keep them dealt on the way
+// back from Contact, rearming only once the entire chapter is below view.
+function useProjectEntrance(reduced: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = ref.current;
+    const chapter = grid?.closest("[data-section-reveal-active]");
+    if (reduced || !grid || !chapter) return;
 
-// Let the layout wrapper pass the grid stagger through to its own child.
-// Newly restored search results also need a variant parent on first mount.
-const layoutVariants = { hidden: {}, visible: {} };
-
-// Deal-in: each card is stacked flat and tipped away, then unfolds upright from
-// its bottom edge as it settles — a physical "dealt from the deck" cascade.
-const cardVariants = {
-  hidden: {
-    opacity: 0,
-    transform: "perspective(1100px) translateY(88px) scale(0.9) rotateX(-38deg)",
-  },
-  visible: {
-    opacity: 1,
-    transform: "perspective(1100px) translateY(0px) scale(1) rotateX(0deg)",
-    transition: {
-      duration: 0.85,
-      ease: gravitationalEase,
-      opacity: { duration: 0.5, ease: gravitationalEase },
-    },
-  },
-};
+    let resetAt = -Infinity;
+    let settleAt = Infinity;
+    let position: "above" | "heading" | "rows" = "above";
+    const update = () => {
+      const y = window.scrollY;
+      if (y <= resetAt) {
+        if (position === "above") return;
+        position = "above";
+        grid.removeAttribute("data-dealt");
+        grid.removeAttribute("data-filtered");
+      } else if (y >= settleAt && position !== "rows") {
+        position = "rows";
+        grid.setAttribute("data-dealt", "");
+      } else if (position === "above") {
+        position = "heading";
+      }
+    };
+    const measure = () => {
+      const y = window.scrollY;
+      const viewport = document.documentElement.clientHeight;
+      resetAt = chapter.getBoundingClientRect().top + y - viewport;
+      settleAt = grid.getBoundingClientRect().top + y - viewport / 2;
+      update();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    observer.observe(chapter);
+    observer.observe(grid);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", update);
+      grid.removeAttribute("data-dealt");
+      grid.removeAttribute("data-filtered");
+    };
+  }, [reduced]);
+  return ref;
+}
 
 /**
  * Keep disclosures and hover springs inside the card. Typing in the search
@@ -277,12 +299,14 @@ const ProjectTileBody = memo(function ProjectTileBody({
 
 function ProjectTile({
   project,
+  index,
   order,
   finePointer,
   shouldReduceMotion,
   ref,
 }: Readonly<{
   project: ProjectTileData;
+  index: number;
   order: readonly ProjectTileData[];
   finePointer: boolean;
   shouldReduceMotion: boolean;
@@ -291,7 +315,6 @@ function ProjectTile({
   return (
     <motion.div
       ref={ref}
-      variants={shouldReduceMotion ? undefined : layoutVariants}
       layout={shouldReduceMotion ? false : "position"}
       layoutDependency={order}
       exit={
@@ -306,14 +329,13 @@ function ProjectTile({
       }
       style={{ transformOrigin: "50% 100%" }}
     >
-      {/* Filtering owns the outer transform. One native transform animation
-          deals in the card without per-frame updates for each axis. */}
-      <motion.div
-        variants={shouldReduceMotion ? undefined : cardVariants}
-        style={{ transformOrigin: "50% 100%" }}
+      {/* Filtering owns the outer transform. The entrance never moves that box. */}
+      <div
+        className="project-entrance"
+        style={{ "--card-delay": `${40 + index * 50}ms` } as CSSProperties}
       >
         <ProjectTileBody project={project} finePointer={finePointer} shouldReduceMotion={shouldReduceMotion} />
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
@@ -334,8 +356,7 @@ function buildHaystack(project: ProjectTileData) {
 export function ProjectGrid({ projects }: ProjectGridProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
-  const section = useSectionReveal();
-  const sectionDriven = section !== null;
+  const grid = useProjectEntrance(shouldReduceMotion);
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -380,7 +401,11 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
           type="text"
           className="project-search-input"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            // Restored cards enter together, even after the query is cleared.
+            grid.current?.setAttribute("data-filtered", "");
+            setQuery(event.target.value);
+          }}
           placeholder="search projects…"
           aria-label="Search projects"
           spellCheck={false}
@@ -406,29 +431,24 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
         ) : null}
       </div>
 
-      <motion.div
-        // The server cannot know the motion preference, so it renders the entrance
-        // pose. Reduced-motion visitors get a remount straight to rest.
-        key={shouldReduceMotion ? "still" : "animated"}
+      <div
+        ref={grid}
         className="project-grid"
-        initial={shouldReduceMotion ? false : "hidden"}
-        animate={sectionDriven ? (section ? "visible" : "hidden") : undefined}
-        whileInView={sectionDriven ? undefined : "visible"}
-        viewport={sectionDriven ? undefined : { amount: 0.12, once: false }}
-        variants={shouldReduceMotion ? undefined : gridVariants}
+        style={{ "--deal-ease": `cubic-bezier(${gravitationalEase.join(",")})` } as CSSProperties}
       >
         <AnimatePresence mode="popLayout" initial={false}>
-          {filtered.map((project) => (
+          {filtered.map((project, index) => (
             <ProjectTile
               key={project.id}
               project={project}
+              index={index}
               order={filtered}
               finePointer={finePointer}
               shouldReduceMotion={shouldReduceMotion}
             />
           ))}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       <AnimatePresence>
         {filtered.length === 0 ? (
