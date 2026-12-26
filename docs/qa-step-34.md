@@ -700,3 +700,49 @@ Another fixture started the pointer lens and swept the first 3.9 screens twice i
 - The shader and video changes cover `src/components/effects/{CosmosBackdrop.tsx,lens-sky.ts,video-lens.ts,webgl-programs.ts,webgl-programs.test.mts}`, `src/features/home/HeroLens.tsx` and `src/features/mail/MailSky.tsx`. The headings use `src/components/motion/{SectionReveal.tsx,SectionRevealContext.ts,SplitTextReveal.tsx}` and `src/app/globals.css`. World reuse and the globe involve `src/components/effects/{CelestialBody.tsx,pixel-worker-client.ts,pixel-worker-client.test.mts}` and `src/features/home/ContactSignal.tsx`. Updated `docs/motion-system.md` and this record.
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff --check` passed. All 38 Node tests passed. Interactive QA used the in-app browser, including temporary production-build comparison fixtures and `node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4182`. I stopped all three temporary local servers. The standalone external browser script was syntax-checked only.
 - The [protected Vercel preview for 7b6b413](https://personal-website-1c3eauzet-yuvraj-kashyaps-projects.vercel.app) was built from tracked inputs via `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=7b6b413`. Vercel marked it ready. Authenticated `vercel.cmd curl` requests confirmed HTTP 200 for both Home themes with one heading name, eight roles and 24 project cards, the updated heading, glow and gallery CSS, HTTP 200 for Mail, 308 for the former Projects index and 206 on all three WebM range requests. Live tests covered HTTP responses. All timing measurements were made locally. No Git push, merge or production deployment. The original branch is `main` at `b10b2f9`.
+
+### Planet texture preparation and fast passes at `6c61748`
+
+I compared the revised planet renderer with the previous preview (`7b6b413`). Each planet has a 512 by 256 texture with two samples per layer to make the seam wrap. The three terrain maps add a second detail layer. The row sampler keeps the same lattice, interpolation order and double precision. All five maps together use 40,960 horizontal interpolation weights per theme instead of 10,485,760, and 10,240 vertical weights instead of 10,485,760. These are reductions of 256× and 1,024× for two specific calculations.
+
+- A temporary Node comparator loaded both versions with `git show` and ran the five real sizes in both themes. All 1,310,720 surface texels and the sphere tables matched. Seven draws per planet per theme, including repeated and noninitial turns, produced identical RGBA values for all 5,756,800 pixels. The existing seven buffers still total 9,474,080 bytes per theme. The bake now includes the first turn so the page no longer calculates its 293,160 face pixels when the worker is available.
+- After two warmups per build, eight more sets alternating which build went first averaged 225.1 ms down to 89.9 ms per five-planet set in Node. This isolates preparation time. Browsers normally do that work in a worker.
+- In the in-app browser, I jumped to each planet for two animation callbacks, returning to the top for 310 ms between jumps. Desktop registrations and bytes sent to the pixel worker fell from five and 9,474,080 to zero and zero in each theme. On stopping for 350 ms at each location, all five registered and rotated. The transfer happens on the first actual change in rotation.
+- I checked palette changes and fallback drawing at 390, 768, 1,440 and 1,920 CSS px, including a simulated coarse pointer, unavailable workers, a failed pixel worker registration and reduced motion. The 390 by 844 reduced-motion moon checksums matched the previous build through dark, light and dark. The first phone probe stopped above the moon's observation area and was corrected to target its measured position. In the light desktop jump to Projects I started typing when search first became visible. Clearing an empty result restored 24 cards, focus and the original 9,609 px height.
+
+#### Startup on local production builds
+
+Four immediate scrolls per build, alternating order by pair, two per theme, started on iframe load at 1,440 by 900 and 1.5x. The pointer was active from 6% to 32% of the 2.6 second trip through the first 2.35 screens. Each trial used a fresh document with a potentially warm browser cache. Against `7b6b413`, the last planet was ready at an average of 1,098 ms down to 928 ms from navigation. Gaps over 34 ms fell from 53 to 48 and gaps over 50 ms from 32 to 28. The largest individual gap was 316.5 ms before and 312.4 ms after. Early interaction during graphics initialization can still stall.
+
+I did not ship a separate sky worker. It delayed the WebGL chapter titles and failed to consistently improve the scroll tests. In a light-mode run without worker timing probes, it raised the number of gaps over 34 ms from 22 to 32 across three sweeps. Hiding the layers behind the video lens also hurt light-mode performance. Reducing the lens resolution changed the image for little timing gain. The shader, graphics preferences, resolution, React hydration boundaries and visual layers remain as in the previous preview.
+
+#### Slow reading and native scrolling against `main`
+
+Both comparisons used local production builds of `b10b2f9` and `6c61748`, dark main, dark branch, light branch, light main. The viewport was 1,440 by 900 and 1.5x. In the reading pass I moved 280 CSS px over 3.5 seconds at each location with the pointer at 56% across and 22% down the viewport.
+
+| Section | Dark callbacks/s | Ivory callbacks/s | Both over 34 ms | Both over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hero | 46.7 to 50.5 | 45.0 to 46.7 | 10 to 7 | 0 to 1 |
+| About | 48.8 to 59.6 | 47.8 to 59.7 | 10 to 0 | 1 to 0 |
+| Projects | 56.6 to 57.7 | 56.0 to 58.6 | 3 to 1 | 1 to 0 |
+| Globe | 31.4 to 49.7 | 33.7 to 50.5 | 84 to 10 | 43 to 0 |
+| Total | | | 107 to 18 | 45 to 1 |
+
+The second comparison repeated the 20 browser-driven smooth movements per build after fonts loaded and 2.4 seconds of warmup. Both builds recorded 20 scroll ends, four deliberate direction changes, no extra reversals and no page errors.
+
+| Motion | Callback intervals | Over 34 ms | Over 50 ms | Maximum ms |
+| --- | ---: | ---: | ---: | ---: |
+| Short | 90 to 96 | 5 to 1 | 2 to 0 | 66.8 to 37.6 |
+| Down to footer | 265 to 307 | 39 to 15 | 10 to 5 | 70.8 to 66.6 |
+| Up 420 px | 61 to 101 | 19 to 2 | 13 to 0 | 66.7 to 41.4 |
+| Return to top | 243 to 305 | 30 to 8 | 9 to 1 | 112.5 to 54.3 |
+| Interrupt and reverse | 215 to 291 | 20 to 11 | 5 to 3 | 199.8 to 95.7 |
+| Total | 874 to 1,100 | 113 to 37 | 39 to 9 | 199.8 to 95.7 |
+
+The counts vary between runs. These are animation callback intervals measured locally. They cannot establish physical frame delivery, real trackpad behavior or a site-wide 100× speedup. The light hero still had one gap above 50 ms in the slow pass. Reversals and initial page startup remain the longest pauses.
+
+#### Files and verification
+
+- Changed `src/components/effects/CelestialBody.tsx`, `celestial-scene.ts`, `cosmos-scene.ts`, added `celestial-scene.test.mts` in the same directory and updated `docs/motion-system.md` and this record.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff main...HEAD --check` passed. All 41 Node tests passed, including 21,504 row samples compared with the scalar implementation. The two temporary local fixture servers were stopped and the viewport override reset.
+- Deployed only the tracked build inputs from `git archive` with `vercel deploy . --target preview --force --non-interactive --meta perfCommit=6c61748`. Vercel confirmed the [protected preview](https://personal-website-3rzxs4gmq-yuvraj-kashyaps-projects.vercel.app) was ready and separate from production. Authenticated `vercel.cmd curl` checks returned 200 for both Home themes, Mail and the CSS, 308 for the old Projects index and 206 for all three WebM requests. Both Home responses had one name in the heading, eight roles and 24 cards. There was no Git push, merge or production release.
