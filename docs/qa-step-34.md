@@ -788,3 +788,33 @@ With the site tabs closed, a Windows GPU engine counter still showed 90% utiliza
 - Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff main...HEAD --check`. All passed, including 43 tests. The browser viewport was reset and the test server stopped.
 - Published tracked build inputs from `git archive` with `vercel deploy . --target preview --force --non-interactive --meta perfCommit=0244e0d`. Vercel reported the [preview](https://personal-website-gsbvw8xt7-yuvraj-kashyaps-projects.vercel.app) ready and separate from production. Anonymous `curl.exe` received 302. Authenticated `vercel.cmd curl` requests returned 200 for both Home themes, Mail and stylesheets, 308 for the old Projects index and 206 for all three WebM ranges.
 - Each deployed Home response had the requested cookie theme, one H1 reading YUVRAJ KASHYAP, 24 project cards, eight experience entries, the responsive picture and the phone CSS fallback without an early video poster attribute. I did not push Git changes, merge the branch or deploy to production. `main` remains at `b10b2f9`.
+
+### Experience reversals and project panels at `4b589ca`
+
+I repeated the browser-driven test with the earlier preview `0244e0d` once the Windows 3D counter had dropped. The plain control recorded one gap over 50 ms in ten movements. The preview still had seven in dark and 47 in light at 1.5x. Its longest gap, 447.4 ms, came during an interrupted light scroll. In a separate immediate-start series it had 362.5 to 729.2 ms gaps and 9.8 to 13.8 callbacks/s. The responsive control and slower site on the same machine motivated another pass at main-thread animation work. The specific cause of the 447.4 ms delay was not isolated.
+
+#### Matched tests against `main`
+
+The two comparisons below use local production builds of `b10b2f9` and `4b589ca` in the Codex in-app browser. Each used 1,440 by 900 at 1x. The change in device pixel ratio makes these runs unsuitable for comparison with the earlier 1.5x results. The slow test moved 280 CSS px over 3.5 s at each of four stops with the pointer over the page. The fast test used two loops of short scroll, down, up from the footer, back to top and a deliberate interruption. There were 20 scroll ends and four deliberate reversals per build with no extra reversals or page errors.
+
+| Test | Gaps >34 ms, main to preview | Gaps >50 ms, main to preview | Longest gap in ms, main to preview |
+| --- | ---: | ---: | ---: |
+| Browser-driven, light | 145 to 68 | 68 to 25 | 283.1 to 158.3 |
+| Browser-driven, dark | 146 to 32 | 46 to 9 | 170.8 to 87.5 |
+| Slow reading, light | 51 to 25 | 14 to 3 | 141.6 to 100.1 |
+| Slow reading, dark | 79 to 23 | 16 to 2 | 154.1 to 67.6 |
+
+Browser-driven order was main light, preview light, preview dark, main dark. Recorded intervals increased from 522 to 900 over the same set of interactions. Reading order was preview light, main light, main dark, preview dark. At Projects both themes had zero gaps above 50 ms in the new run. The dark globe regressed slightly, from 38.2 to 37.9 callbacks/s and a 54.1 to 67.6 ms maximum. The new light hero had two gaps over 50 ms. These callback counts fluctuate with load. They cannot establish physical frame delivery or the behavior of hardware wheel and trackpad momentum.
+
+#### Interaction comparisons with `0244e0d`
+
+- I compared the sampled animations for nodes, dates, body wipes and the first and last skills across eight roles. All 84 property, duration, delay and easing records matched in the 1,440 px dark check with full easing curves. At 900 px in light mode the same test compared easing prefixes, durations and delays. Rail fills at four desktop positions matched. At 390 by 844 with the reduced preference simulated all nodes were filled and all eight roles readable.
+- In the isolated Experience test I ran three 2.1 s reversals and three direct jumps per theme. JavaScript calls to `Element.animate` within the ledger fell from 324 to zero in each theme. CSS runs the entrance sequence. Peak batched style and phase mutations fell from 126 to 18, initial rail and node rectangle reads from 34 to 11. Each direct jump had all eight bodies visible after two animation frames. The longest dark callback gap fell from 95.8 to 66.6 ms, the light one from 62.6 to 54.1 ms. Total gaps above 50 ms across both themes fell from six to five. These isolated runs preceded the navigation timer change.
+- At desktop width a project panel reached the same 336.1 px extent on keyboard focus. Hit tests 6 px and 98 px into the description missed when closed, hit when open and missed after blur. Six rapid focus reversals gave 36 size notifications before and zero after. Total page height stayed at 9,657 px. A simulated 390 px coarse-pointer light layout still expanded in flow from 15,880 to 16,216 px and returned to the original height and collapsed button state.
+- Early scrolling avoided mounting both navigation hint wrappers. Staying at the top drew the trail hint on desktop, with the first recorded stroke 294 ms after mount in that run. The compact layout hid the trail hint and both layouts retired the prompts after scrolling. Neither build displayed the separate theme hint in this fixture. Reduced motion mounted neither hint.
+
+#### Files and release checks
+
+- Changed `src/app/globals.css`, `src/features/home/ResumeLedger.tsx`, `src/components/layout/NavCallouts.tsx`, `docs/motion-system.md` and this record.
+- Passed `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` (43 tests), `node --check scripts/qa/verify-home-scroll.mjs` and `git diff main...HEAD --check`. Browser tests used the in-app browser with temporary fixtures. I reset its viewport and stopped the local comparison server. No physical phone or trackpad capture was available.
+- Staged the same 470 tracked archive entries using `git archive`, then ran `vercel deploy . --target preview --force --non-interactive --meta perfCommit=4b589ca`. Vercel marked the [protected preview](https://personal-website-1canc48fs-yuvraj-kashyaps-projects.vercel.app) ready outside production. Anonymous `curl.exe` returned 302. Authenticated `vercel.cmd curl` returned 200 for each theme, Mail and the updated styles, 308 for Projects and 206 for the three video ranges. Each theme included one H1 reading YUVRAJ KASHYAP, 24 projects, eight experience entries and their eight stagger delays. No Git push, merge or production deploy.
