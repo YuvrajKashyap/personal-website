@@ -630,3 +630,73 @@ In `src/features/home/ProjectGrid.tsx` the clear button now follows the same pat
 At 1,707 by 840 I checked the dark hero and followed the header links to Contact, Projects, Experience, About and Home. The active link changed with the destination. A separate 1,024 by 844 light check showed the name once, no horizontal overflow and return of focus to the menu button on Escape. The local server was stopped and the viewport override reset.
 
 The [latest protected Vercel preview](https://personal-website-8drtbl9pm-yuvraj-kashyaps-projects.vercel.app) uses tracked inputs from `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=03179d1`. Vercel reported it ready as a preview. Authenticated `vercel.cmd curl` checks returned 200 on both Home themes with one name in the heading, eight roles and 24 projects. The style checks found the glow, contact and gallery rules. Mail returned 200, the legacy projects route 308 and byte ranges on all three WebM files 206. Only the HTTP checks ran against Vercel. No Git push, merge or production deployment was made. `main` remains at `b10b2f9`.
+
+### Shader startup, hero copies and heading motion at `50bf01d`
+
+I used the in-app browser with local production builds. These tests at 1,440 by 900 and 1.5x start scrolling at iframe load, through 2.35 screens in 2.6 s. In the pointer cases the fixture also sent mouse moves over the hero from 6% to 32% of the run. New and previous refer to `50bf01d` and `03179d1`. Pairs alternate which build runs first. The test instruments the WebGL calls. This measures a fresh document with a potentially warm browser cache.
+
+| Theme and input | Longest interval in ms, previous to new | Over 34 ms | Over 50 ms | Link status time in ms | Uniform lookup time in ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dark, moving | 275 to 220.8 | 14 to 15 | 6 to 8 | 35.2 to 0 | 0 to 6.3 |
+| Ivory, moving | 325 to 279.4 | 12 to 12 | 8 to 7 | 44.2 to 0 | 0 to 23.3 |
+| Dark, still | 283.3 to 179 | 12 to 13 | 7 to 9 | 15.6 to 0 | 0.1 to 2.2 |
+| Ivory, still | 349.9 to 241.7 | 15 to 13 | 6 to 8 | 35.1 to 0.1 | 0 to 1.2 |
+
+Times round to tenths. Each pair had eight title uploads on the previous build and four on the new one. The largest gap declined in all four pairs. Total gaps over 50 ms increased from 27 to 32. Uniform lookups still take time and creating two WebGL contexts can block. An experiment with first-hover initialization added a larger delay at interaction time. In four tests with or without concurrent scrolling, the lens appeared after 227.5–234.3 ms instead of 55.6–63.3 ms. I discarded that version.
+
+I exercised the nonparallel path and forced context loss during linking. The latter left the ordinary video and a 2,160 by 1,350 fallback canvas with no shader title override or reported errors. The new unit test for loss during startup initially reproduced an outstanding frame request. The fix ends polling and releases the programs. Earlier checks covered loss after setup, no WebGL, reduced motion with a simulated coarse pointer and Mail theme changes.
+
+On an intermediate build at 620 by 844, ivory with a fine pointer, I held the cursor still for 2.6 s after the lens settled. The mirror went from 228 copies for 59 fresh video uploads to 62 copies for 62 uploads. That is 262,506,432 to 71,383,328 copied pixels. During two reversals across the hero there were no intervals over 50 ms in either version. A coarse pointer normally skips this effect.
+
+The new split-text headings still use Motion's sampled spring curves. At 67, 95, 136, 210, 300 and 430 ms the first letters of Experience, the university line and Projects matched the previous build in opacity, translation, the vertical rotation matrix coefficient and blur at the precision sampled. An earlier timed run across Experience and Projects eliminated 788 per-letter JavaScript animation starts on three round trips and 328 on one slower trip. Callback rates varied by about one per second in those runs. The browser still animates each letter. Reversals inside the trigger margin kept the same animation on dark desktop and ivory at 390 by 844. Both rearmed only after leaving below the viewport.
+
+### Mobile world textures at `44eabc9`
+
+At 390 by 844 with a simulated coarse pointer, the fixture made three round trips in 8.6 s and waited at the top for 3.7 s. Compared to `50bf01d`, dark went from 25 world registrations and 47,651,440 bytes to five and 9,474,080 bytes. Light went from 26 and 48,929,616 bytes to five and 9,474,080 bytes. Registrations still cost a private copy of the tables. Reversals can reuse all five for up to three seconds after exit, temporarily retaining about 9.5 MB of tables plus spare pixels. All five handles had been released at the end of each test. These are message and ownership counts, not a heap profile.
+
+Dark callbacks/s went from 120.7 to 119.1 and light from 123 to 126.2. Each run had one interval over 34 ms. Only the previous dark build had an interval over 50 ms. At a controlled 0.125 rotation, weighted pixel sums matched for all five canvases in each theme at both sample times. A forced postMessage failure left all five canvases drawn locally without page errors.
+
+The [protected preview at this point](https://personal-website-aztw71wfn-yuvraj-kashyaps-projects.vercel.app) passed authenticated HTTP checks for Home in both themes, a single name in the heading, eight entries, 24 cards, the updated CSS, Mail, the old Projects redirect and all three WebM ranges. The 20 browser-driven motions described above, on local builds of `b10b2f9` and `44eabc9`, recorded 832 and 1,087 intervals respectively. Those over 34 ms fell from 130 to 30 and over 50 ms fell from 51 to eight. The maximum declined from 204.1 to 162.4 ms. Reversals alone went from two to four intervals over 50 ms, which led to the globe tests below.
+
+### Contact globe and final comparison at `7b6b413`
+
+Six interrupted scrolls in a row per theme produced just one gap over 50 ms on `44eabc9`. An interruption after going to the footer and back was different. In one paired local run the largest gaps were 129 and 138 ms. Disabling the globe in the fixture reduced the largest gaps on those trips to 71 ms in each theme. Disabling the footer animation or video did not consistently eliminate the long pauses. Requesting a CPU-backed surface for the whole globe slowed pointer tracking from 52–54 to 46–49 callbacks per second. I left it on the default surface and put only the moving wireframe on a separate canvas on high-density, fine-pointer displays.
+
+The mesh still projects 660 edges per frame. Connecting consecutive edges in the same depth bucket with round joins took 120–128 subpaths in the 12 sampled frames. At 672 by 672, the temporary local comparator replayed the same coordinates as individual strokes and on the new layer, composited against the dark or ivory background. 444 of 5,419,008 pixels differed by more than 10 in any RGB channel. The mean largest channel difference was 0.038 out of 255. The single largest difference was 49. This covered the mesh in isolation, six samples per theme. Ordinary density, coarse pointers and reduced motion retain the separate strokes on the main surface.
+
+In the in-app browser I confirmed the globe in both themes. A cropped screenshot sometimes caught it blank. A temporary resize and visibility log showed the crop first shrinking the viewport to 1 by 1, moving the canvas out of view and rearming its entrance. At a stable 1,280 by 720 on `next start` it displayed normally. A drag from (534, 424) to (743, 255) tilted it, activated the targeting ring and switched the readout to manual override while scrollY stayed at 7,958. No special canvas synchronization setting shipped. The simulated reduced-motion test drew one static frame. I also confirmed Mail's 2D-to-WebGL transition, both themes and no horizontal overflow at widths of 1,280 and 390. I restored the initial light cookie and cleared the viewport override.
+
+#### 20 native smooth scrolls on local production builds
+
+Same protocol as the earlier browser-driven test, 1,440 by 900 at 1.5x. The order was main dark, branch dark, branch light, main light. The fixture waited for fonts and 2.4 seconds before testing. Each pair of counts is `b10b2f9` to `7b6b413`.
+
+| Motion | Callback intervals | Over 34 ms | Over 50 ms | Maximum ms |
+| --- | ---: | ---: | ---: | ---: |
+| Short | 91 to 102 | 2 to 0 | 0 to 0 | 37.6 to 29 |
+| Down to footer | 258 to 309 | 36 to 14 | 12 to 1 | 75 to 87.5 |
+| Up 420 px | 60 to 96 | 22 to 4 | 13 to 0 | 66.7 to 49.9 |
+| Return to top | 265 to 307 | 25 to 9 | 6 to 1 | 62.5 to 62.5 |
+| Interrupt and reverse | 196 to 286 | 17 to 9 | 2 to 2 | 178.9 to 78.9 |
+| Total | 870 to 1,100 | 102 to 36 | 33 to 4 | 178.9 to 87.5 |
+
+This sample saw 88% fewer intervals over 50 ms. There were 20 scroll end events, four deliberate direction changes, no extra direction changes and no page errors on each build. The count over 50 ms on reversals stayed level. The single longest downward gap increased.
+
+#### Slow and fast movement with the pointer active
+
+At each location the test moved 280 CSS pixels in 3.5 s, or 80 px/s, with the pointer at 56% of the frame width and 22% of the height. The motion was driven by elapsed time at animation callbacks. Same viewport, build order and themes as above.
+
+| Section | Dark callbacks/s | Ivory callbacks/s | Both over 34 ms | Both over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hero | 44.8 to 51.8 | 44.0 to 46.2 | 14 to 7 | 0 to 1 |
+| About | 47.7 to 59.9 | 48.9 to 60.5 | 15 to 1 | 0 to 1 |
+| Projects | 56.3 to 58.2 | 56.8 to 57.2 | 4 to 1 | 0 to 0 |
+| Globe | 33.2 to 52.0 | 33.8 to 50.1 | 72 to 7 | 21 to 2 |
+| Total | | | 105 to 16 | 21 to 4 |
+
+Another fixture started the pointer lens and swept the first 3.9 screens twice in 3.65 s, the full page twice in 4.4 s and the first 1.15 screens once in 3.6 s. Pooled over both themes, gaps over 34 ms went from 43 to 22, 50 to 17, and 19 to 12 respectively. Gaps over 50 ms went from two to four, 12 to two, and five to five. At the end of all four runs the lens was active, the video was playing and all seven landmarks were ready. Neither these callback measurements nor the browser-driven ones measure physical presentation or real trackpad momentum. No uniform FPS multiplier or zero-skip guarantee is established.
+
+### Files, checks and live preview
+
+- The shader and video changes cover `src/components/effects/{CosmosBackdrop.tsx,lens-sky.ts,video-lens.ts,webgl-programs.ts,webgl-programs.test.mts}`, `src/features/home/HeroLens.tsx` and `src/features/mail/MailSky.tsx`. The headings use `src/components/motion/{SectionReveal.tsx,SectionRevealContext.ts,SplitTextReveal.tsx}` and `src/app/globals.css`. World reuse and the globe involve `src/components/effects/{CelestialBody.tsx,pixel-worker-client.ts,pixel-worker-client.test.mts}` and `src/features/home/ContactSignal.tsx`. Updated `docs/motion-system.md` and this record.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff --check` passed. All 38 Node tests passed. Interactive QA used the in-app browser, including temporary production-build comparison fixtures and `node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4182`. I stopped all three temporary local servers. The standalone external browser script was syntax-checked only.
+- The [protected Vercel preview for 7b6b413](https://personal-website-1c3eauzet-yuvraj-kashyaps-projects.vercel.app) was built from tracked inputs via `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=7b6b413`. Vercel marked it ready. Authenticated `vercel.cmd curl` requests confirmed HTTP 200 for both Home themes with one heading name, eight roles and 24 project cards, the updated heading, glow and gallery CSS, HTTP 200 for Mail, 308 for the former Projects index and 206 on all three WebM range requests. Live tests covered HTTP responses. All timing measurements were made locally. No Git push, merge or production deployment. The original branch is `main` at `b10b2f9`.

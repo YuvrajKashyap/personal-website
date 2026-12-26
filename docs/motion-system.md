@@ -346,11 +346,16 @@ The standalone interior pages were removed. Home is the public site, so the imme
 
 - At rest the dark hero is a solid video under a 6% poster (`-settled`), not a 94% video over a solid poster. The pixels are the same; the blend was about half of each hero frame.
 - World glows are painted once by `CelestialBody` (`paintGlow`), sized and coloured by `--glow-size` and `--glow-color` in `globals.css`. The CSS `drop-shadow` is only the fallback, because it was blurred again every time a world turned.
+- When a world leaves the observation area, stop requesting frames immediately. On small or touch screens keep its worker data for three seconds to cover a quick change of direction, releasing it sooner on tab hide, theme replacement or unmount. The worker receives private copies of the typed arrays as transferable buffers. The page keeps the original arrays for remounts and fallback drawing.
+- On high-density displays with a fine pointer, the animated Contact globe draws its 660 mesh edges onto a cropped canvas at full resolution, then copies the layer once. Consecutive edges at the same brightness share a round join. The reticle, labels, drag, pulses, outer bezel and static fallback still draw directly.
 - Never put a mask, filter or opacity on `.home-sections` itself: the whole page then goes through an extra full-screen pass on every frame. The hero-to-page fade lives on the three things that reach into the overlap (see `--home-enter` in `globals.css`). Do not switch such a fade on and off from script either; a fast scroll back up reaches the hero before the script runs and shows a hard line.
 - No `backdrop-filter` on anything at rest and invisible. At `opacity: 0` it is still a full pass per element, per frame.
 - Measure at a real size (about 1707x840 at 1.5x) on an integrated GPU. A 1440x900 window at 1x hides most of the cost.
 
 ### Hero lens and two seam fixes
+
+- The sky and video batch their shaders. Where parallel shader compilation is available, check for completion once per animation frame before requesting status and uniforms. Cancel on unmount or context loss. Keep the ordinary video and 2D sky available during startup. Upload chapter titles after both layout and shader setup are ready.
+- Prepare the video shader at startup, but only size the full lens surfaces when drawing. In the narrow ivory layout copy only fresh video draws into the second canvas. Cancel video frame callbacks when the effect goes to sleep.
 
 - `src/features/home/HeroLens.tsx` with `src/components/effects/video-lens.ts`: over the dark hero, a WebGL canvas copies the black-hole footage (the live video, or the poster before it has data) through the same point-mass lens as the sky, so the cursor bends the singularity itself. Away from the cursor the copy is identical to the footage, which is why it can fade in and out over the real video. It sleeps until the pointer moves over the hero; fine pointers and full motion only. (A cursor-dust layer that spiralled into the black hole was removed in Nov 2026 as clutter.)
 - Star cells in `lens-sky.ts` fade to nothing before their edge and keep their halo round. Stretching the halo on fast scrolls drew tall glowing boxes clipped at cell edges.
@@ -360,6 +365,7 @@ The standalone interior pages were removed. Home is the public site, so the imme
 
 - Both themes get every effect. The hero lens canvas is rendered by `HeroVideoBackground` inside the media stack (above the video, under the theme washes); in the ivory hero it takes the footage's own filter, multiply blend and opacity and swaps with the video instantly, so nothing changes away from the cursor. Dust is gold light on dark and oxblood ink on ivory. Meteors run in both themes. Yuvraj's rule (2026-11-25): light mode is the same site in a light palette, never a reduced one.
 - `HoverWaveText` and `SplitTextReveal` group letters by word (`.hover-wave-word`, `.split-text-word`) so narrow screens never break a line mid-word.
+- `SplitTextReveal` samples the two Motion spring curves once, then uses CSS keyframes to stagger letters from 60 ms in 38 ms steps. The separate hover wave remains interactive. Start on the section reveal margin, rearm only below the viewport and keep a heading readable when returning from a later chapter. Reduced motion and pages without JavaScript keep the text visible.
 - Below 1280px the header gains a soft veil once the page has scrolled, so page text no longer tangles with the floating controls.
 - Phones: worlds drop their glow filter and redraw at 20 fps, the footer star's plasma repaints every third frame, contact icons sit in two rows of three, and touch tiles get a deeper scrim.
 
