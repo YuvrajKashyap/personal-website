@@ -2,13 +2,15 @@
 
 import {
   motion,
-  useAnimationControls,
+  createGeneratorEasing,
+  generateLinearEasing,
+  spring,
   useMotionValue,
   useSpring,
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
@@ -22,72 +24,17 @@ type ResumeLedgerProps = Readonly<{
   roles: readonly ResumeRole[];
 }>;
 
-// The ledger orchestrates the whole section. No role toggles on its own.
-const ledgerVariants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.28, delayChildren: 0.08 },
-  },
-};
-
-const entryVariants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.16, delayChildren: 0.06 },
-  },
-};
-
-// Classy "dossier unseal": the whole role body wipes in left-to-right,
-// emerging slightly from the timeline rail — no per-letter reveal. Its skill
-// chips settle in afterwards as a quiet finishing flourish. Kept to
-// GPU-friendly transform + opacity (plus the clip wipe) — no animated blur,
-// which was the source of the scroll jank.
-const bodyVariants = {
-  hidden: {
-    opacity: 0,
-    transform: "translateX(-18px)",
-    clipPath: "inset(0 100% 0 0 round 1rem)",
-  },
-  visible: {
-    opacity: 1,
-    transform: "translateX(0px)",
-    clipPath: "inset(0 0% 0 0 round 1rem)",
-    transition: {
-      duration: 1.15,
-      ease: gravitationalEase,
-      opacity: { duration: 0.75, ease: gravitationalEase },
-      delayChildren: 0.7,
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const whenVariants = {
-  hidden: { opacity: 0, transform: "translateX(16px)" },
-  visible: {
-    opacity: 1,
-    transform: "translateX(0px)",
-    transition: { duration: 0.85, ease: gravitationalEase },
-  },
-};
-
-const chipVariants = {
-  hidden: { opacity: 0, transform: "translateY(10px) scale(0.92)" },
-  visible: {
-    opacity: 1,
-    transform: "translateY(0px) scale(1)",
-    transition: { type: "spring" as const, stiffness: 340, damping: 20 },
-  },
-};
-
-const nodeVariants = {
-  hidden: { transform: "scale(0)", opacity: 0 },
-  visible: {
-    transform: "scale(1)",
-    opacity: 1,
-    transition: { type: "spring" as const, stiffness: 320, damping: 18 },
-  },
-};
+// Sample the two original springs once, just as SplitTextReveal does.
+// Roles share the curves and stagger their start times in CSS.
+function pop(stiffness: number, damping: number) {
+  const { duration, ease } = createGeneratorEasing({ stiffness, damping }, 100, spring);
+  return `${duration}s ${generateLinearEasing(ease, duration * 1000)}`;
+}
+const timing = {
+  "--node-pop": pop(320, 18),
+  "--skill-pop": pop(340, 20),
+  "--unseal-ease": `cubic-bezier(${gravitationalEase.join(",")})`,
+} as CSSProperties;
 
 /** Both the rail and its nodes follow these same viewport offsets. */
 const ledgerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
@@ -98,7 +45,8 @@ const ledgerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
 type LedgerNodeProps = Readonly<{
   current?: boolean;
   progress: MotionValue<number>;
-  railRef: RefObject<HTMLSpanElement | null>;
+  positions: MotionValue<number[]>;
+  index: number;
   reduceMotion: boolean;
 }>;
 
@@ -106,58 +54,18 @@ type LedgerNodeProps = Readonly<{
  * Timeline node that fills solid accent the moment the rail's comet reaches
  * it, popping in with a spring; scrolling back up drains it again in step
  * with the rail. Every node carries the pulse ring; ongoing roles are marked
- * separately by a small satellite dot orbiting the node. Each node measures
- * its own fraction along the rail so the fill always matches the comet.
+ * separately by a small satellite dot orbiting the node.
  */
-function LedgerNode({ current, progress, railRef, reduceMotion }: LedgerNodeProps) {
-  const nodeRef = useRef<HTMLSpanElement>(null);
-  // Start beyond the rail's end so nothing fills before measurement.
-  const frac = useMotionValue(2);
-
-  useEffect(() => {
-    const node = nodeRef.current;
-    const rail = railRef.current;
-
-    if (!node || !rail) {
-      return undefined;
-    }
-
-    function measure() {
-      if (!node || !rail) {
-        return;
-      }
-
-      const railRect = rail.getBoundingClientRect();
-      const nodeRect = node.getBoundingClientRect();
-
-      if (railRect.height > 0) {
-        frac.set(
-          (nodeRect.top + nodeRect.height / 2 - railRect.top) /
-            railRect.height,
-        );
-      }
-    }
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(rail);
-
-    return () => observer.disconnect();
-  }, [frac, railRef]);
-
+function LedgerNode({ current, progress, positions, index, reduceMotion }: LedgerNodeProps) {
   const reached = useTransform(() => {
-    const gap = progress.get() - frac.get();
+    // Until the first measurement the node sits beyond the rail's end.
+    const gap = progress.get() - (positions.get()[index] ?? 2);
     return Math.min(1, Math.max(0, (gap + 0.008) / 0.016));
   });
   const fill = useSpring(reached, { stiffness: 420, damping: 21, mass: 0.6 });
 
   return (
-    <motion.span
-      ref={nodeRef}
-      className="resume-node"
-      variants={nodeVariants}
-      aria-hidden="true"
-    >
+    <span className="resume-node" aria-hidden="true">
       <motion.span
         className="resume-node-fill"
         style={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: fill, scale: fill }}
@@ -173,7 +81,7 @@ function LedgerNode({ current, progress, railRef, reduceMotion }: LedgerNodeProp
           <span className="resume-node-orbit-dot" />
         </span>
       ) : null}
-    </motion.span>
+    </span>
   );
 }
 
@@ -201,34 +109,57 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const railRef = useRef<HTMLSpanElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
-  const sectionDriven = section !== null;
   const scrollYProgress = useRangeProgress(ref, ledgerScrollRange, !shouldReduceMotion);
-  const entrance = useAnimationControls();
-  const phase = useRef<"hidden" | "entering" | "shown">("hidden");
+  const positions = useMotionValue<number[]>([]);
   useEffect(() => {
-    if (shouldReduceMotion || section === null) {
-      phase.current = "hidden";
+    const ledger = ref.current;
+    const rail = railRef.current;
+    if (!ledger || !rail || shouldReduceMotion) return;
+    const nodes = Array.from(ledger.querySelectorAll<HTMLElement>(".resume-node"));
+    // ResizeObserver includes the initial layout. Read the rail just once
+    // and publish all eight centers together before the browser paints.
+    const observer = new ResizeObserver(() => {
+      const box = rail.getBoundingClientRect();
+      if (box.height === 0) return;
+      positions.set(nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return (rect.top + rect.height / 2 - box.top) / box.height;
+      }));
+    });
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [positions, roles, shouldReduceMotion]);
+
+  useEffect(() => {
+    const ledger = ref.current;
+    if (!ledger) return;
+    if (shouldReduceMotion) {
+      delete ledger.dataset.unseal;
       return;
     }
+    if (section === null) {
+      const observer = new IntersectionObserver(([entry]) => {
+        ledger.dataset.unseal = entry.intersectionRatio >= 0.15 ? "enter" : "hidden";
+      }, { threshold: 0.15 });
+      observer.observe(ledger);
+      return () => observer.disconnect();
+    }
 
-    // Use the rail's existing measurement. A jump past its first quarter
-    // can already put several roles on screen ahead of their delays. Finish
-    // the wipe and chips together, including any springs still in flight.
+    // A jump past the first quarter finishes every stagger at once. Keep
+    // roles readable on the way back, and only rearm above the chapter.
+    let phase = ledger.dataset.unseal;
     const update = (progress: number) => {
-      if (progress >= 0.25 && phase.current !== "shown") {
-        phase.current = "shown";
-        void entrance.start("visible", { type: false });
-      } else if (progress === 0 && !section && phase.current !== "hidden") {
-        phase.current = "hidden";
-        void entrance.start("hidden", { type: false });
-      } else if (section && phase.current === "hidden") {
-        phase.current = "entering";
-        void entrance.start("visible");
+      if (progress >= 0.25 && phase !== "shown") {
+        phase = ledger.dataset.unseal = "shown";
+      } else if (progress === 0 && !section && phase !== "hidden") {
+        phase = ledger.dataset.unseal = "hidden";
+      } else if (section && (!phase || phase === "hidden")) {
+        phase = ledger.dataset.unseal = "enter";
       }
     };
     update(scrollYProgress.get());
     return scrollYProgress.on("change", update);
-  }, [entrance, scrollYProgress, section, shouldReduceMotion]);
+  }, [scrollYProgress, section, shouldReduceMotion]);
 
   // The rail and comet track the scroll exactly. Scroll timelines in
   // globals.css drive them over this same range; elsewhere these values do.
@@ -263,20 +194,7 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   }, [shouldReduceMotion, roles]);
 
   return (
-    <motion.div
-      // The server cannot know the motion preference, so it renders the entrance
-      // pose. Reduced-motion visitors get a remount straight to rest.
-      key={shouldReduceMotion ? "still" : "animated"}
-      ref={ref}
-      className="resume-ledger"
-      initial={shouldReduceMotion ? false : "hidden"}
-      // With reduced motion nothing is driven, so the roles' clip wipe, which
-      // MotionConfig does not skip, never runs and every role stays at rest.
-      animate={shouldReduceMotion || !sectionDriven ? undefined : entrance}
-      whileInView={shouldReduceMotion || sectionDriven ? undefined : "visible"}
-      viewport={sectionDriven ? undefined : { amount: 0.15, once: false }}
-      variants={shouldReduceMotion ? undefined : ledgerVariants}
-    >
+    <div ref={ref} className="resume-ledger" style={timing}>
       <span ref={railRef} className="resume-rail" aria-hidden="true">
         <motion.span
           className="resume-rail-fill"
@@ -292,31 +210,28 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
         )}
       </span>
 
-      {roles.map((entry) => (
-        <motion.article
+      {roles.map((entry, index) => (
+        <article
           key={entry.id}
           className="resume-entry"
-          variants={entryVariants}
+          style={{ "--role-delay": `${140 + index * 280}ms` } as CSSProperties}
         >
           <LedgerNode
             current={entry.current}
             progress={scrollYProgress}
-            railRef={railRef}
+            positions={positions}
+            index={index}
             reduceMotion={shouldReduceMotion ?? false}
           />
 
-          <motion.div className="resume-entry-when" variants={whenVariants}>
+          <div className="resume-entry-when">
             <p className="resume-entry-period">{entry.period}</p>
             {entry.current ? (
               <p className="resume-entry-live">Active</p>
             ) : null}
-          </motion.div>
+          </div>
 
-          <motion.div
-            className="resume-entry-body"
-            variants={bodyVariants}
-            onPointerMove={trackSpotlight}
-          >
+          <div className="resume-entry-body" onPointerMove={trackSpotlight}>
             <h3>
               <HoverWaveText text={entry.role} />
             </h3>
@@ -330,16 +245,16 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
             )}
             {entry.skills.length > 0 && (
               <ul className="resume-entry-skills" aria-label="Skills used">
-                {entry.skills.map((skill) => (
-                  <motion.li key={skill} variants={chipVariants}>
+                {entry.skills.map((skill, skillIndex) => (
+                  <li key={skill} style={{ "--skill-delay": `${skillIndex * 80}ms` } as CSSProperties}>
                     {skill}
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
             )}
-          </motion.div>
-        </motion.article>
+          </div>
+        </article>
       ))}
-    </motion.div>
+    </div>
   );
 }

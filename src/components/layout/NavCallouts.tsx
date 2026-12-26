@@ -2,13 +2,16 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useSitePathname } from "@/lib/navigation/site-pathname";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useCursorTrailEnabled } from "@/components/theme/CursorTrailToggle";
 
-const TRAIL_DELAY = 1.7;
-const THEME_DELAY = 2.6;
+// Leave the first scroll free of invisible SVG animations. Mount 200ms
+// before the first stroke, preserving the original drawing and bob delays.
+const DEFER_SECONDS = 1.5;
+const TRAIL_DELAY = 1.7 - DEFER_SECONDS;
+const THEME_DELAY = 2.6 - DEFER_SECONDS;
 const AUTO_HIDE_MS = 12000;
 
 type Spark = Readonly<{ x: number; y: number; r: number; p: number }>;
@@ -120,19 +123,20 @@ export function NavCallouts({
   const [retired, setRetired] = useState(false);
 
   useEffect(() => {
+    if (retired || themeTouched) return;
     const observer = new MutationObserver(() => setThemeTouched(true));
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
     return () => observer.disconnect();
-  }, []);
+  }, [retired, themeTouched]);
 
-  // Arm after a beat (avoids hydration mismatch with the localStorage-backed
-  // trail state), then retire on scroll or after the auto-hide window — the
-  // callouts are a first-load prompt, not a passenger.
+  // Retire both timers and the scroll listener as soon as the reader moves
+  // past the prompt, even if the arrows haven't mounted yet.
   useEffect(() => {
-    const armTimer = window.setTimeout(() => setMounted(true), 40);
+    if (retired) return;
+    const armTimer = window.setTimeout(() => setMounted(true), 40 + DEFER_SECONDS * 1000);
     const hideTimer = window.setTimeout(() => setRetired(true), AUTO_HIDE_MS);
 
     function onScroll() {
@@ -142,13 +146,14 @@ export function NavCallouts({
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
 
     return () => {
       window.clearTimeout(armTimer);
       window.clearTimeout(hideTimer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [retired]);
 
   if (!mounted || pathname !== "/" || shouldReduceMotion) {
     return null;
@@ -162,6 +167,7 @@ export function NavCallouts({
   return (
     <span
       className={`nav-callouts nav-callouts-${variant}`}
+      style={{ "--callout-offset": `${DEFER_SECONDS}s` } as CSSProperties}
       aria-hidden="true"
     >
       <AnimatePresence>

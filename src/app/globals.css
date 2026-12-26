@@ -556,11 +556,11 @@ html[data-theme="light"] .site-header {
 }
 
 .nav-callout-inner-trail {
-  animation-delay: 3.4s;
+  animation-delay: calc(3.4s - var(--callout-offset, 0s));
 }
 
 .nav-callout-inner-theme {
-  animation-delay: 4.2s;
+  animation-delay: calc(4.2s - var(--callout-offset, 0s));
 }
 
 .nav-callout-arrow {
@@ -2776,7 +2776,64 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
     0 0 26px var(--glow-primary);
 }
 
-/* Typewriter titles */
+/* Each role starts with its node. The date follows 160ms later, then the
+   body after another 160ms. Its chips start 700ms into the wipe. */
+@keyframes role-node {
+  from { opacity: 0; transform: scale(0); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes role-date {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes role-wipe {
+  from { transform: translateX(-18px); clip-path: inset(0 100% 0 0 round 1rem); }
+  to { transform: translateX(0); clip-path: inset(0 0% 0 0 round 1rem); }
+}
+
+@keyframes role-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes role-skill {
+  from { opacity: 0; transform: translateY(10px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .resume-ledger[data-unseal="hidden"] :is(.resume-node, .resume-entry-when, .resume-entry-body) {
+    opacity: 0;
+  }
+
+  .resume-ledger[data-unseal="enter"] .resume-node {
+    animation: role-node var(--role-pop, 600ms ease) var(--role-delay) backwards;
+  }
+
+  .resume-ledger[data-unseal="enter"] .resume-entry-when {
+    animation: role-date 850ms var(--unseal-ease) calc(var(--role-delay) + 160ms) backwards;
+  }
+
+  .resume-ledger[data-unseal="enter"] .resume-entry-body {
+    --wipe-delay: calc(var(--role-delay) + 320ms);
+    animation:
+      role-wipe 1150ms var(--unseal-ease) var(--wipe-delay) backwards,
+      role-appear 750ms var(--unseal-ease) var(--wipe-delay) backwards;
+  }
+
+  .resume-ledger[data-unseal="enter"] .resume-entry-skills li {
+    animation: role-skill var(--chip-pop, 600ms ease) calc(var(--wipe-delay) + 700ms + var(--skill-delay)) backwards;
+  }
+
+  @supports (animation-timing-function: linear(0, 1)) {
+    .resume-ledger {
+      --role-pop: var(--node-pop);
+      --chip-pop: var(--skill-pop);
+    }
+  }
+}
 
 .resume-entry {
   position: relative;
@@ -3438,6 +3495,16 @@ html[data-theme="light"] .resume-download:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  /* The desktop description floats over the next row. Clip its reveal
+     without changing layout on each frame. Touch still expands in flow. */
+  @supports (clip-path: inset(0)) {
+    .project-tile-extension {
+      display: block;
+      clip-path: inset(0 0 calc((1 - var(--description-in, 0)) * 100%));
+      transition-property: clip-path;
+    }
+  }
+
   .project-grid > :is(:hover, :focus-within) {
     z-index: 2;
   }
