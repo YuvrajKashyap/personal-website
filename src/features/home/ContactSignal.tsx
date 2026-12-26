@@ -228,7 +228,7 @@ export function ContactSignal() {
     let frame = 0;
     let lastTime = 0;
     let running = false;
-    let inView = true;
+    let inView = false;
 
     const pointer = { x: 0, y: 0, active: false };
     let userAdjusted = false;
@@ -389,19 +389,21 @@ export function ContactSignal() {
       // --- Ambient particles orbiting the core ---
       ctx.fillStyle = palette.wire;
 
-      for (const particle of particles) {
-        const angle = particle.phase + now * particle.speed;
-        const wobble = 1 + 0.04 * Math.sin(now * 0.0007 + particle.phase);
-        const px = centerX + Math.cos(angle) * particle.radius * bezelR * wobble;
-        const py = centerY + Math.sin(angle) * particle.radius * bezelR * wobble;
+      if (detailBoot > 0) {
+        for (const particle of particles) {
+          const angle = particle.phase + now * particle.speed;
+          const wobble = 1 + 0.04 * Math.sin(now * 0.0007 + particle.phase);
+          const px = centerX + Math.cos(angle) * particle.radius * bezelR * wobble;
+          const py = centerY + Math.sin(angle) * particle.radius * bezelR * wobble;
 
-        alpha(
-          (0.1 + 0.12 * Math.sin(now * 0.002 + particle.phase * 3)) *
-            detailBoot,
-        );
-        ctx.beginPath();
-        ctx.arc(px, py, particle.size, 0, TAU);
-        ctx.fill();
+          alpha(
+            (0.1 + 0.12 * Math.sin(now * 0.002 + particle.phase * 3)) *
+              detailBoot,
+          );
+          ctx.beginPath();
+          ctx.arc(px, py, particle.size, 0, TAU);
+          ctx.fill();
+        }
       }
 
       // --- HUD bezel: outer circle and tick ring ---
@@ -464,88 +466,92 @@ export function ContactSignal() {
       );
       glowStroke(arcPathB, 1.2, 0.5 * bezelBoot);
 
-      // --- Blip telemetry on the bezel ---
-      ctx.fillStyle = palette.bright;
+      if (detailBoot > 0) {
+        // --- Blip telemetry on the bezel ---
+        ctx.fillStyle = palette.bright;
 
-      for (let i = 0; i < 7; i += 1) {
-        const blink = Math.sin(now * 0.0012 * (0.7 + (i % 3) / 2) + i * 1.9);
+        for (let i = 0; i < 7; i += 1) {
+          const blink = Math.sin(now * 0.0012 * (0.7 + (i % 3) / 2) + i * 1.9);
 
-        if (blink <= 0.35) {
-          continue;
+          if (blink <= 0.35) {
+            continue;
+          }
+
+          const angle = i * 0.897 + Math.floor(now / 2600) * 0.53;
+          const blipR = bezelR * 0.845;
+          alpha((blink - 0.35) * 1.1 * detailBoot);
+          ctx.beginPath();
+          ctx.arc(
+            centerX + Math.cos(angle) * blipR,
+            centerY + Math.sin(angle) * blipR,
+            2.4,
+            0,
+            TAU,
+          );
+          ctx.fill();
         }
 
-        const angle = i * 0.897 + Math.floor(now / 2600) * 0.53;
-        const blipR = bezelR * 0.845;
-        alpha((blink - 0.35) * 1.1 * detailBoot);
-        ctx.beginPath();
-        ctx.arc(
-          centerX + Math.cos(angle) * blipR,
-          centerY + Math.sin(angle) * blipR,
-          2.4,
-          0,
-          TAU,
-        );
-        ctx.fill();
-      }
+        // --- Email address orbiting the bezel as curved text ---
+        const textRadius = bezelR * 0.775;
+        const fontSize = Math.max(8, Math.round(bezelR * 0.052));
+        ctx.font = `600 ${fontSize}px ${monoFont}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = palette.text;
 
-      // --- Email address orbiting the bezel as curved text ---
-      const textRadius = bezelR * 0.775;
-      const fontSize = Math.max(8, Math.round(bezelR * 0.052));
-      ctx.font = `600 ${fontSize}px ${monoFont}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = palette.text;
+        const orbitText = `${EMAIL} • ${EMAIL} • `;
+        const charStep = TAU / orbitText.length;
 
-      const orbitText = `${EMAIL} • ${EMAIL} • `;
-      const charStep = TAU / orbitText.length;
-
-      for (let i = 0; i < orbitText.length; i += 1) {
-        const angle = -bezelAngle * 2.4 + i * charStep;
-        ctx.save();
-        ctx.translate(
-          centerX + Math.cos(angle) * textRadius,
-          centerY + Math.sin(angle) * textRadius,
-        );
-        ctx.rotate(angle + Math.PI / 2);
-        alpha((0.44 + flare * 0.4) * detailBoot);
-        ctx.fillText(orbitText[i], 0, 0);
-        ctx.restore();
+        for (let i = 0; i < orbitText.length; i += 1) {
+          const angle = -bezelAngle * 2.4 + i * charStep;
+          ctx.save();
+          ctx.translate(
+            centerX + Math.cos(angle) * textRadius,
+            centerY + Math.sin(angle) * textRadius,
+          );
+          ctx.rotate(angle + Math.PI / 2);
+          alpha((0.44 + flare * 0.4) * detailBoot);
+          ctx.fillText(orbitText[i], 0, 0);
+          ctx.restore();
+        }
       }
 
       // --- Wireframe sphere, alpha-bucketed by depth ---
-      const buckets: Path2D[] = [];
+      if (sphereBoot > 0) {
+        const buckets: Path2D[] = [];
 
-      for (let b = 0; b < ALPHA_BUCKETS; b += 1) {
-        buckets.push(new Path2D());
-      }
-
-      for (const circle of wireframe) {
-        let prev = project(circle[0]);
-
-        for (let i = 1; i < circle.length; i += 1) {
-          const next = project(circle[i]);
-          const depth = (prev.depth + next.depth) / 2;
-          const bucket = Math.min(
-            ALPHA_BUCKETS - 1,
-            Math.floor(depth * ALPHA_BUCKETS),
-          );
-          buckets[bucket].moveTo(prev.sx, prev.sy);
-          buckets[bucket].lineTo(next.sx, next.sy);
-          prev = next;
+        for (let b = 0; b < ALPHA_BUCKETS; b += 1) {
+          buckets.push(new Path2D());
         }
-      }
 
-      ctx.strokeStyle = palette.wire;
-      ctx.lineWidth = 1;
+        for (const circle of wireframe) {
+          let prev = project(circle[0]);
 
-      for (let b = 0; b < ALPHA_BUCKETS; b += 1) {
-        const depth = (b + 0.5) / ALPHA_BUCKETS;
-        alpha(
-          (0.05 + depth * 0.36) *
-            (1 + flare * 0.9 + spinEnergy * 0.5) *
-            sphereBoot,
-        );
-        ctx.stroke(buckets[b]);
+          for (let i = 1; i < circle.length; i += 1) {
+            const next = project(circle[i]);
+            const depth = (prev.depth + next.depth) / 2;
+            const bucket = Math.min(
+              ALPHA_BUCKETS - 1,
+              Math.floor(depth * ALPHA_BUCKETS),
+            );
+            buckets[bucket].moveTo(prev.sx, prev.sy);
+            buckets[bucket].lineTo(next.sx, next.sy);
+            prev = next;
+          }
+        }
+
+        ctx.strokeStyle = palette.wire;
+        ctx.lineWidth = 1;
+
+        for (let b = 0; b < buckets.length; b += 1) {
+          const depth = (b + 0.5) / ALPHA_BUCKETS;
+          alpha(
+            (0.05 + depth * 0.36) *
+              (1 + flare * 0.9 + spinEnergy * 0.5) *
+              sphereBoot,
+          );
+          ctx.stroke(buckets[b]);
+        }
       }
 
       // --- Scanning latitude ring sweeping the sphere ---
@@ -629,7 +635,7 @@ export function ContactSignal() {
       // data packets travelling along links
       ctx.fillStyle = palette.core;
 
-      for (let li = 0; li < links.length; li += 1) {
+      for (let li = 0; detailBoot > 0 && li < links.length; li += 1) {
         const nodeA = projectedNodes[links[li][0]];
         const nodeB = projectedNodes[links[li][1]];
         const depth = (nodeA.depth + nodeB.depth) / 2;

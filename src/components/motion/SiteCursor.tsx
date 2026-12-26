@@ -195,6 +195,11 @@ export function SiteCursor() {
           if (!disposed) setTrailWorkerFailed(true);
         };
         worker.onmessage = (event: MessageEvent<CursorTrailWorkerResponse>) => {
+          if (disposed) return;
+          if (event.data.type === "unavailable") {
+            setTrailWorkerFailed(true);
+            return;
+          }
           workerReady = true;
           if (event.data.type === "ready") {
             workerAutonomous = event.data.autonomous;

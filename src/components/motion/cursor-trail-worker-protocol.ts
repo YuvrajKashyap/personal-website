@@ -12,5 +12,6 @@ export type CursorTrailWorkerMessage =
   | { type: "frame"; time: number };
 
 export type CursorTrailWorkerResponse =
+  | { type: "unavailable" }
   | { type: "ready"; autonomous: boolean }
   | { type: "rendered"; active: boolean };

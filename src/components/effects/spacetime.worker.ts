@@ -17,6 +17,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 let canvas: OffscreenCanvas | null = null;
 let context: CanvasRenderingContext2D | null = null;
 let scene: SpacetimeScene | null = null;
+let keepEdges = false;
 
 function reply(message: SpacetimeWorkerResponse, transfer: Transferable[] = []) {
   scope.postMessage(message, transfer);
@@ -41,6 +42,8 @@ scope.onmessage = (event: MessageEvent<SpacetimeWorkerRequest>) => {
     case "resize":
       canvas.width = Math.round(message.width * message.dpr);
       canvas.height = Math.round(message.height * message.dpr);
+      keepEdges = canvas.width > message.width * message.dpr ||
+        canvas.height > message.height * message.dpr;
       scene.resize(message.width, message.height, message.dpr);
       break;
     case "palette":
@@ -60,21 +63,23 @@ scope.onmessage = (event: MessageEvent<SpacetimeWorkerRequest>) => {
         reply({ type: "drawn", frame: null });
         break;
       }
-      // Handing the frame over blanks this canvas, but the page's canvas keeps
-      // its pixels between frames. That matters at fractional sizes, where the
-      // scene's per-frame clear only half-covers the last column and row,
-      // which keep a trace of earlier frames. So the frame is put straight
-      // back, pixel for pixel, before it is sent: a draw on the GPU, where
-      // copying it out with createImageBitmap would stall on a read-back.
+      // The transfer clears the canvas. Only a rounded-up size can leave
+      // partial edge pixels after the next clearRect. Restore those strips
+      // instead of copying the entire image back on every frame.
       const frame = canvas.transferToImageBitmap();
-      context.save();
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.globalAlpha = 1;
-      context.globalCompositeOperation = "copy";
-      context.filter = "none";
-      context.shadowColor = "transparent";
-      context.drawImage(frame, 0, 0);
-      context.restore();
+      if (keepEdges) {
+        const x = canvas.width - 1;
+        const y = canvas.height - 1;
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.globalAlpha = 1;
+        context.globalCompositeOperation = "source-over";
+        context.filter = "none";
+        context.shadowColor = "transparent";
+        context.drawImage(frame, x, 0, 1, canvas.height, x, 0, 1, canvas.height);
+        if (x > 0) context.drawImage(frame, 0, y, x, 1, 0, y, x, 1);
+        context.restore();
+      }
       reply({ type: "drawn", frame }, [frame]);
       break;
     }

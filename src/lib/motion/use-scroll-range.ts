@@ -47,7 +47,7 @@ function observeRange(
   };
 }
 
-/** For spring-driven effects on Home. Only the page offset changes during a
+/** For script-driven effects. Only the page offset changes during a
  * scroll. Avoid walking every target's offset parents on every frame. */
 export function useRangeProgress(
   ref: RefObject<HTMLElement | null>,
@@ -60,10 +60,11 @@ export function useRangeProgress(
     if (!element || !enabled) return;
 
     let start = 0;
-    let span = 0;
+    let span: number | undefined;
     const update = () => {
-      if (span <= 0) return;
-      const value = Math.min(1, Math.max(0, (window.scrollY - start) / span));
+      if (span === undefined) return;
+      // Motion treats a page with nothing left to scroll as complete.
+      const value = span > 0 ? Math.min(1, Math.max(0, (window.scrollY - start) / span)) : 1;
       if (value !== progress.get()) progress.set(value);
     };
     const stop = observeRange(element, range, layoutBox, (from, to) => {

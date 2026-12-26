@@ -138,6 +138,9 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     let turn = 0.08;
     let lastTime = 0;
     const mobile = window.matchMedia("(pointer: coarse), (max-width: 899px)").matches;
+    // Match the CSS glow breakpoint even on wide touchscreens. A page
+    // loaded on a phone can also become wide without remounting the sky.
+    const wide = window.matchMedia("(min-width: 900px)");
     const frameMs = window.matchMedia("(pointer: coarse)").matches
       ? FRAME_MS_TOUCH
       : FRAME_MS;
@@ -217,11 +220,11 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
 
     let builtTheme: CosmosTheme | undefined;
-    // Only the dark theme's worlds glow, and phones skip it (globals.css).
+    // Only the dark theme's worlds glow at desktop widths (globals.css).
     let glowWidth = 0;
     const drawGlow = () => {
       const glow = glowRef.current;
-      if (!glow || mobile || builtTheme !== "dark") return;
+      if (!glow || !wide.matches || builtTheme !== "dark") return;
       glowWidth = host.offsetWidth;
       if (paintGlow(host, glow, [backRef.current, body, frontRef.current])) {
         host.dataset.glow = "painted";
@@ -364,12 +367,14 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       buildWhenReady();
     });
 
-    const resizeObserver = new ResizeObserver(() => {
-      if (host.offsetWidth !== glowWidth) drawGlow();
-    });
+    const updateGlow = () => {
+      if (wide.matches && host.offsetWidth !== glowWidth) drawGlow();
+    };
+    const resizeObserver = new ResizeObserver(updateGlow);
 
     intersectionObserver.observe(host);
     resizeObserver.observe(host);
+    wide.addEventListener("change", updateGlow);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
@@ -383,6 +388,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       if (frame !== 0) window.cancelAnimationFrame(frame);
       intersectionObserver.disconnect();
       resizeObserver.disconnect();
+      wide.removeEventListener("change", updateGlow);
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", wake);
     };

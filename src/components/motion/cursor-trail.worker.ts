@@ -23,7 +23,10 @@ self.onmessage = (event: MessageEvent<CursorTrailWorkerMessage>) => {
   const message = event.data;
   if (message.type === "init") {
     const context = message.canvas.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      self.postMessage({ type: "unavailable" } satisfies CursorTrailWorkerResponse);
+      return;
+    }
     scene = createCursorTrailScene(context);
     scene.resize(message.width, message.height, message.dpr);
     pageTimeOrigin = message.timeOrigin;

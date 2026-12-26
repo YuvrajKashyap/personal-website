@@ -3706,8 +3706,8 @@ html[data-theme="light"] .resume-download:focus-visible {
 /* On touch screens the hologram owns its gestures entirely — with pan-y the
    browser cancels any drag that drifts vertically, making it nearly
    impossible to spin the globe by finger. */
-@media (hover: none) and (pointer: coarse) {
-  .contact-signal {
+@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .contact-signal-canvas {
     touch-action: none;
   }
 }

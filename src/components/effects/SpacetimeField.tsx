@@ -249,8 +249,13 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
-  let rect = host.getBoundingClientRect();
-  let rectDirty = true;
+  let rect: DOMRect;
+  let originY = 0;
+  let originX = 0;
+  let scrollY = 0;
+  let scrollX = 0;
+  let viewport = 1;
+  let rectDirty = false;
   let visible = false;
   let lastTime = 0;
   let pointerX = 0;
@@ -274,8 +279,17 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
     else delete document.documentElement.dataset.cursorMode;
   };
 
+  const readScroll = () => {
+    scrollY = window.scrollY;
+    scrollX = window.scrollX;
+  };
+
   const measure = () => {
     rect = host.getBoundingClientRect();
+    readScroll();
+    originX = rect.left + scrollX;
+    originY = rect.top + scrollY;
+    viewport = window.innerHeight || 1;
     rectDirty = false;
   };
 
@@ -291,15 +305,15 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   const syncInputs = () => {
     if (rectDirty) measure();
 
-    const viewport = window.innerHeight || 1;
+    const top = originY - scrollY;
     const progress =
       variant === "hero"
-        ? -rect.top / Math.max(1, rect.height)
-        : (rect.bottom - viewport) / Math.max(1, rect.height);
+        ? -top / Math.max(1, rect.height)
+        : (top + rect.height - viewport) / Math.max(1, rect.height);
     scene.setScroll(progress);
 
-    const x = pointerX - rect.left;
-    const y = pointerY - rect.top;
+    const x = pointerX + scrollX - originX;
+    const y = pointerY - top;
     const inside =
       pointerSeen && x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
     scene.setPointer(x, y, inside);
@@ -337,7 +351,9 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
       drawStill();
       return;
     }
-    if (visible && !document.hidden) {
+    if (!visible || document.hidden) {
+      loop.stop();
+    } else if (!loop.isRunning()) {
       lastTime = 0;
       loop.start();
     }
@@ -351,19 +367,26 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    if (reducedMotion.matches || !visible) return;
-    if (rectDirty) measure();
+    if (!ready || reducedMotion.matches || !visible) return;
+    measure();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
     if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
     scene.pulse(x, y);
   };
 
-  const markDirty = () => {
-    rectDirty = true;
+  const onScroll = () => {
+    // The footer moves with the page. Keep its document position between
+    // layout changes, even when scroll events arrive faster than frames.
+    if (variant === "well") readScroll();
+    else rectDirty = true;
   };
 
-  const resizeObserver = new ResizeObserver(() => {
+  const resizeObserver = new ResizeObserver((entries) => {
+    if (ready && !entries.some((entry) => entry.target === host)) {
+      measure();
+      return;
+    }
     if (!ready) {
       ready = true;
       applyPalette();
@@ -387,6 +410,7 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   });
 
   resizeObserver.observe(host);
+  if (variant === "well") resizeObserver.observe(document.body);
   intersectionObserver.observe(host);
   themeObserver.observe(document.documentElement, {
     attributes: true,
@@ -394,7 +418,8 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   });
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerdown", onPointerDown, { passive: true });
-  window.addEventListener("scroll", markDirty, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", measure);
   document.addEventListener("visibilitychange", wake);
   reducedMotion.addEventListener("change", wake);
 
@@ -406,7 +431,8 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
     themeObserver.disconnect();
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerdown", onPointerDown);
-    window.removeEventListener("scroll", markDirty);
+    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", measure);
     document.removeEventListener("visibilitychange", wake);
     reducedMotion.removeEventListener("change", wake);
     scene.dispose();

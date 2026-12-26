@@ -2,6 +2,7 @@
 
 import {
   motion,
+  useMotionValue,
   useSpring,
   useTransform,
   useVelocity,
@@ -387,22 +388,24 @@ function pathKeyframes(geometry: PathGeometry) {
 }
 
 type PathParts = Readonly<{
-  layer: HTMLElement;
   lit: HTMLElement;
   litContent: HTMLElement;
   traveler: HTMLElement;
 }>;
 
 /** Browsers without scroll timelines: one script moves every part, in one go. */
-function drivePath(parts: PathParts, geometry: PathGeometry) {
-  const { layer, lit, litContent, traveler } = parts;
+function drivePath(parts: PathParts, geometry: PathGeometry, start: MotionValue<number>) {
+  const { lit, litContent, traveler } = parts;
   let frame = 0;
+  let scrollY = window.scrollY;
+  let lastY: number | undefined;
 
   const place = () => {
     frame = 0;
-    const middle =
-      document.documentElement.clientHeight / 2 - layer.getBoundingClientRect().top;
+    const middle = PATH_TOP + scrollY - start.get();
     const y = Math.min(geometry.height - PATH_BOTTOM, Math.max(PATH_TOP, middle));
+    if (y === lastY) return;
+    lastY = y;
     const { x } = geometry.pointAt(geometry.fracAtY(y));
     traveler.style.transform = travelerTransform(x, y);
     traveler.style.opacity = String(travelerOpacity(y));
@@ -410,25 +413,28 @@ function drivePath(parts: PathParts, geometry: PathGeometry) {
     litContent.style.transform = liftTransform(geometry.height - y);
   };
   const request = () => {
+    scrollY = window.scrollY;
     frame ||= window.requestAnimationFrame(place);
   };
 
   place();
+  const stop = start.on("change", request);
   window.addEventListener("scroll", request, { passive: true });
-  window.addEventListener("resize", request);
   return () => {
+    stop();
     window.cancelAnimationFrame(frame);
     window.removeEventListener("scroll", request);
-    window.removeEventListener("resize", request);
   };
 }
 
 function ScrollPathScene({
   geometry,
   layer,
+  start,
 }: Readonly<{
   geometry: PathGeometry;
   layer: RefObject<HTMLDivElement | null>;
+  start: MotionValue<number>;
 }>) {
   // Mount the scroll subscription and springs only when the animated path
   // is actually rendered. Narrow screens and still paths need neither.
@@ -454,19 +460,19 @@ function ScrollPathScene({
   );
   useEffect(() => {
     if (native) return undefined;
-    if (!layer.current || !lit.current || !litContent.current || !traveler.current) {
+    if (!lit.current || !litContent.current || !traveler.current) {
       return undefined;
     }
     return drivePath(
       {
-        layer: layer.current,
         lit: lit.current,
         litContent: litContent.current,
         traveler: traveler.current,
       },
       geometry,
+      start,
     );
-  }, [geometry, layer, native]);
+  }, [geometry, native, start]);
 
   const height = { height: geometry.height };
   // Recreate CSS timeline animations with the new keyframes on reflow.
@@ -543,6 +549,7 @@ function StaticScrollPathScene({ geometry }: Readonly<{ geometry: PathGeometry }
 
 export function ScrollPath() {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const start = useMotionValue(0);
   const layoutSignatureRef = useRef("");
   const shouldReduceMotion = usePrefersReducedMotion();
   const isWide = useSyncExternalStore(
@@ -585,6 +592,9 @@ export function ScrollPath() {
         { top: rect.top + window.scrollY, bottom: rect.bottom + window.scrollY },
         document.documentElement.clientHeight,
       );
+      // The script fallback needs the fractional offset even when a resize
+      // moves the path without changing its shape.
+      start.set(from);
       layer.style.setProperty("--scroll-from", `${from.toFixed(2)}px`);
       layer.style.setProperty("--scroll-to", `${to.toFixed(2)}px`);
 
@@ -613,7 +623,7 @@ export function ScrollPath() {
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [isWide]);
+  }, [isWide, start]);
 
   if (!isWide || !geometry) {
     return (
@@ -631,7 +641,7 @@ export function ScrollPath() {
 
   return (
     <div ref={wrapperRef} className="scroll-path-layer" aria-hidden="true">
-      <ScrollPathScene geometry={geometry} layer={wrapperRef} />
+      <ScrollPathScene geometry={geometry} layer={wrapperRef} start={start} />
     </div>
   );
 }

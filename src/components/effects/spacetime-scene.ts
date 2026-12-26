@@ -651,56 +651,78 @@ export function createSpacetimeScene(
     }
   }
 
-  function drawGrid(context: CanvasRenderingContext2D) {
-    const minX = -60;
-    const maxX = width + 60;
-    const maxY = height + 60;
+  // A single large path of disjoint, round-ended lines can monopolize the
+  // GPU even from a worker on high-density displays. Request a CPU-backed
+  // grid surface there and keep the rest of the scene on the original canvas.
+  // At 1x the original strokes are already cheap and have sharper antialiasing.
+  let grid: OffscreenCanvasRenderingContext2D | null | undefined;
 
-    for (let level = 1; level < BUCKETS; level += 1) {
-      let open = false;
-      context.beginPath();
+  function drawGrid(target: CanvasRenderingContext2D) {
+    // A browser can report e.g. 1.00000003 at 100% zoom. Compare the
+    // actual backing dimensions instead of relying on exact DPR values.
+    if (
+      variant !== "well" ||
+      target.canvas.width <= width ||
+      typeof document !== "undefined" ||
+      typeof OffscreenCanvas === "undefined"
+    ) {
+      grid = undefined;
+      strokeGrid(target);
+      return;
+    }
+    const { width: pixelsX, height: pixelsY } = target.canvas;
+    if (grid === undefined) {
+      grid = new OffscreenCanvas(pixelsX, pixelsY).getContext("2d", {
+        willReadFrequently: true,
+      });
+    }
+    if (grid && !grid.isContextLost?.()) {
+      if (grid.canvas.width !== pixelsX) grid.canvas.width = pixelsX;
+      if (grid.canvas.height !== pixelsY) grid.canvas.height = pixelsY;
+      grid.setTransform(dpr, 0, 0, dpr, 0, 0);
+      grid.lineCap = "round";
+      grid.clearRect(0, 0, pixelsX / dpr, pixelsY / dpr);
+      strokeGrid(grid);
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.drawImage(grid.canvas, 0, 0);
+      target.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else {
+      strokeGrid(target);
+    }
+  }
 
-      for (let row = 0; row < rows; row += 1) {
-        const rowStart = row * cols;
-        for (let col = 0; col < cols; col += 1) {
-          const index = rowStart + col;
-          const x = screenX[index];
-          const y = screenY[index];
-
-          if (col + 1 < cols) {
-            const next = index + 1;
-            if (
-              Math.max(bucket[index], bucket[next]) === level &&
-              !(x < minX && screenX[next] < minX) &&
-              !(x > maxX && screenX[next] > maxX) &&
-              !(y > maxY && screenY[next] > maxY)
-            ) {
-              context.moveTo(x, y);
-              context.lineTo(screenX[next], screenY[next]);
-              open = true;
-            }
-          }
-
-          if (row + 1 < rows) {
-            const below = index + cols;
-            if (
-              Math.max(bucket[index], bucket[below]) === level &&
-              !(x < minX && screenX[below] < minX) &&
-              !(x > maxX && screenX[below] > maxX) &&
-              !(y > maxY && screenY[below] > maxY)
-            ) {
-              context.moveTo(x, y);
-              context.lineTo(screenX[below], screenY[below]);
-              open = true;
-            }
-          }
-        }
+  function strokeGrid(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+    // Classify each edge once. Keep the same order within each shade, and
+    // leave a two-pixel margin for antialiasing and round caps at the edge.
+    const paths: Path2D[] = [];
+    const edge = (a: number, b: number) => {
+      const level = Math.max(bucket[a], bucket[b]);
+      if (level === 0) return;
+      const x = screenX[a];
+      const y = screenY[a];
+      const endX = screenX[b];
+      const endY = screenY[b];
+      if (
+        (x < -2 && endX < -2) ||
+        (x > width + 2 && endX > width + 2) ||
+        (y < -2 && endY < -2) ||
+        (y > height + 2 && endY > height + 2)
+      ) return;
+      const path = (paths[level] ??= new Path2D());
+      path.moveTo(x, y);
+      path.lineTo(endX, endY);
+    };
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const index = row * cols + col;
+        if (col + 1 < cols) edge(index, index + 1);
+        if (row + 1 < rows) edge(index, index + cols);
       }
-
-      if (open) {
-        context.strokeStyle = strokeStyles[level];
-        context.stroke();
-      }
+    }
+    for (let level = 1; level < paths.length; level += 1) {
+      if (!paths[level]) continue;
+      context.strokeStyle = strokeStyles[level];
+      context.stroke(paths[level]);
     }
   }
 
