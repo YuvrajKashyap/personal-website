@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useRef,
@@ -16,31 +17,40 @@ type HeroVideoVariant = "dark" | "light";
 type HeroVideoViewport = "mobile" | "desktop";
 
 const DESKTOP_VIEWPORT_QUERY = "(min-width: 768px)";
+const TABLET_POSTER_QUERY = "(min-width: 641px) and (max-width: 1024px)";
 const MOBILE_VIDEO_MEDIA =
   "(prefers-reduced-motion: no-preference) and (max-width: 767px)";
 const DESKTOP_VIDEO_MEDIA =
   "(prefers-reduced-motion: no-preference) and (min-width: 768px)";
 
-function subscribeToDesktopViewport(callback: () => void) {
-  const mediaQuery = window.matchMedia(DESKTOP_VIEWPORT_QUERY);
-  mediaQuery.addEventListener("change", callback);
-  return () => mediaQuery.removeEventListener("change", callback);
+function subscribeToViewport(callback: () => void) {
+  const queries = [
+    window.matchMedia(DESKTOP_VIEWPORT_QUERY),
+    window.matchMedia(TABLET_POSTER_QUERY),
+  ];
+  for (const query of queries) query.addEventListener("change", callback);
+  return () => {
+    for (const query of queries) query.removeEventListener("change", callback);
+  };
 }
 
-function getDesktopViewportSnapshot() {
-  return window.matchMedia(DESKTOP_VIEWPORT_QUERY).matches;
+function getViewportSnapshot(): HeroVideoViewport | "tablet" {
+  if (!window.matchMedia(DESKTOP_VIEWPORT_QUERY).matches) return "mobile";
+  return window.matchMedia(TABLET_POSTER_QUERY).matches ? "tablet" : "desktop";
 }
 
-function getDesktopViewportServerSnapshot() {
-  return false;
+function getViewportServerSnapshot() {
+  return null;
 }
 
 function HeroVideoLayer({
   media,
+  poster,
   variant,
   viewport,
 }: {
   media: HeroVideoMedia;
+  poster?: string;
   variant: HeroVideoVariant;
   viewport: HeroVideoViewport;
 }) {
@@ -164,7 +174,12 @@ function HeroVideoLayer({
       onTransitionEnd={(event) => {
         if (event.propertyName === "opacity") setHasFadedIn(isVideoPlaying);
       }}
-      poster={baked ? media.posterLight : media.poster}
+      poster={poster}
+      style={
+        poster
+          ? undefined
+          : { "--hero-video-poster": `url("${media.poster}")` } as CSSProperties
+      }
       autoPlay
       muted
       loop
@@ -238,12 +253,19 @@ export function HeroVideoBackground({
 }: HeroVideoBackgroundProps) {
   const media = heroMedia.singularity;
   const reducedMotion = usePrefersReducedMotion();
-  const isDesktopViewport = useSyncExternalStore(
-    subscribeToDesktopViewport,
-    getDesktopViewportSnapshot,
-    getDesktopViewportServerSnapshot,
+  const viewport = useSyncExternalStore(
+    subscribeToViewport,
+    getViewportSnapshot,
+    getViewportServerSnapshot,
   );
-  const videoViewport = isDesktopViewport ? "desktop" : "mobile";
+  // Keep the phone sources in the initial HTML. The native poster ignores
+  // source media queries, so wait until we can match the visible picture.
+  const videoViewport = viewport === "tablet" ? "desktop" : viewport ?? "mobile";
+  let poster: string | undefined;
+  if (viewport === "mobile") poster = media.poster;
+  else if (viewport && variant === "light") poster = media.posterLight;
+  else if (viewport === "tablet") poster = media.posterTablet;
+  else if (viewport === "desktop") poster = media.poster;
 
   return (
     <div className={`home-hero-media home-hero-media-${variant}`} aria-hidden="true">
@@ -251,7 +273,7 @@ export function HeroVideoBackground({
         {variant === "light" && (
           <source media={DESKTOP_VIEWPORT_QUERY} srcSet={media.posterLight} />
         )}
-        <source media="(min-width: 641px) and (max-width: 1024px)" srcSet={media.posterTablet} />
+        <source media={TABLET_POSTER_QUERY} srcSet={media.posterTablet} />
         <source
           media="(max-width: 640px) and (prefers-reduced-motion: reduce)"
           srcSet={media.posterMobile}
@@ -269,6 +291,7 @@ export function HeroVideoBackground({
         <HeroVideoLayer
           key={videoViewport}
           media={media}
+          poster={poster}
           variant={variant}
           viewport={videoViewport}
         />

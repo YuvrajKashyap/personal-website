@@ -172,14 +172,22 @@ export function Orrery() {
     let haze: CanvasGradient | undefined;
     let body: CanvasGradient | undefined;
     let edge: CanvasGradient | undefined;
+    let stillTheme: keyof typeof PALETTE | undefined;
+    const readTheme = () =>
+      document.documentElement.dataset.theme === "light" ? "light" : "dark";
 
     const resize = () => {
-      haze = body = edge = undefined;
       const rect = host.getBoundingClientRect();
-      width = Math.round(rect.width);
-      height = Math.round(rect.height);
+      const nextWidth = Math.round(rect.width);
+      const nextHeight = Math.round(rect.height);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (width === nextWidth && height === nextHeight && dpr === nextDpr) return;
+      width = nextWidth;
+      height = nextHeight;
+      dpr = nextDpr;
       if (width === 0 || height === 0) return;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      stillTheme = undefined;
+      haze = body = edge = undefined;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
     };
@@ -224,8 +232,7 @@ export function Orrery() {
     const render = (dt: number, only?: Piece) => {
       if (width === 0 || height === 0) return;
       const draws = (piece: Piece) => only === undefined || only === piece;
-      const theme =
-        document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      const theme = readTheme();
       const palette = PALETTE[theme];
       if (inks?.theme !== theme) {
         inks = makeInks(theme);
@@ -666,7 +673,7 @@ export function Orrery() {
     const stopWarmUp = () => window.cancelAnimationFrame(warmFrame);
     const warmUp = () => {
       stopWarmUp();
-      if (visible || warmed >= PIECES.length) return;
+      if (reducedMotion.matches || visible || warmed >= PIECES.length) return;
       warmFrame = window.requestAnimationFrame(() => {
         render(0, PIECES[warmed]);
         tipX = 0;
@@ -679,9 +686,18 @@ export function Orrery() {
     const wake = () => {
       if (reducedMotion.matches) {
         loop.stop();
-        render(0);
+        stopWarmUp();
+        // A warm-up pass clears the canvas and paints only one piece.
+        // Keep a complete still frame even while the orrery is off screen.
+        const theme = readTheme();
+        if (width && height && stillTheme !== theme) {
+          render(0);
+          stillTheme = theme;
+          warmed = PIECES.length;
+        }
         return;
       }
+      stillTheme = undefined;
       if (visible && !document.hidden) {
         lastTime = 0;
         loop.start();
@@ -710,6 +726,7 @@ export function Orrery() {
     const themeObserver = new MutationObserver(wake);
 
     resize();
+    wake();
     resizeObserver.observe(host);
     intersectionObserver.observe(host);
     themeObserver.observe(document.documentElement, {
@@ -718,6 +735,7 @@ export function Orrery() {
     });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", wake);
+    reducedMotion.addEventListener("change", wake);
     if (document.readyState === "complete") warmUp();
     else window.addEventListener("load", warmUp, { once: true });
 
@@ -730,6 +748,7 @@ export function Orrery() {
       themeObserver.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("visibilitychange", wake);
+      reducedMotion.removeEventListener("change", wake);
     };
   }, []);
 

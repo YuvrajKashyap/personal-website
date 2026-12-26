@@ -1844,6 +1844,18 @@ html[data-theme="light"] .hero-name-glow::after {
   opacity: 0.94;
 }
 
+/* Until hydration the picture chooses the desktop poster. Only the phone
+   layout also shows a masked 16:9 video layer before playback starts. */
+.home-hero-video-mobile:not([poster]) {
+  background: transparent;
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .home-hero-video-mobile:not([poster]) {
+    background: var(--hero-video-poster) center / cover no-repeat;
+  }
+}
+
 /* At rest the dark hero shows 94% video over 6% poster. Blending the video
    that way cost about half of every hero frame on an integrated GPU, so once
    the fade is done the order flips: a solid video under a 6% poster. The sum,

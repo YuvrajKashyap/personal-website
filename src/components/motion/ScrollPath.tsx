@@ -22,6 +22,7 @@ import {
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { useRangeProgress, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
+import { buildScrollCurve, type PathPoint } from "./scroll-curve";
 
 const WIDE_QUERY = "(min-width: 900px)";
 const PATH_SEGMENT_HEIGHT = 384;
@@ -42,8 +43,6 @@ function getWideServerSnapshot() {
   return false;
 }
 
-type PathPoint = Readonly<{ x: number; y: number }>;
-
 type PathAnchor = Readonly<{ x: number; y: number; frac: number }>;
 
 type PathGeometry = Readonly<{
@@ -52,9 +51,8 @@ type PathGeometry = Readonly<{
   laneStart: number;
   laneWidth: number;
   d: string;
-  total: number;
   anchors: readonly PathAnchor[];
-  pointAt: (progress: number) => PathPoint;
+  xAtY: (y: number) => number;
   fracAtY: (y: number) => number;
 }>;
 
@@ -100,28 +98,6 @@ function createPathSegments(geometry: PathGeometry) {
   return segments;
 }
 
-function catmullRomPath(points: readonly PathPoint[]) {
-  if (points.length < 2) {
-    return "";
-  }
-
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const p0 = points[index - 1] ?? points[index];
-    const p1 = points[index];
-    const p2 = points[index + 1];
-    const p3 = points[index + 2] ?? p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-
-  return d;
-}
-
 function measurePathLayout(parent: HTMLElement): PathLayout | null {
   const chapters = parent.querySelectorAll<HTMLElement>(".home-chapter");
 
@@ -163,99 +139,24 @@ function measurePathLayout(parent: HTMLElement): PathLayout | null {
   return { width, height, anchorPoints, points, signature };
 }
 
-function createPathGeometry(layout: PathLayout): PathGeometry | null {
+function createPathGeometry(layout: PathLayout): PathGeometry {
   const { anchorPoints, height, points, width } = layout;
-
-  const d = catmullRomPath(points);
-  const probe = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  probe.setAttribute("d", d);
-  const total = probe.getTotalLength();
-
-  if (!total || Number.isNaN(total)) {
-    return null;
-  }
-
-  const sampleCount = 480;
-  const samples: PathPoint[] = [];
-  for (let index = 0; index <= sampleCount; index += 1) {
-    const point = probe.getPointAtLength((index / sampleCount) * total);
-    samples.push({ x: point.x, y: point.y });
-  }
-
-  const anchors: PathAnchor[] = anchorPoints.map((anchor) => {
-    let bestIndex = 0;
-    let bestDistance = Number.POSITIVE_INFINITY;
-
-    for (let index = 0; index <= sampleCount; index += 1) {
-      const sample = samples[index];
-      const distance = Math.hypot(sample.x - anchor.x, sample.y - anchor.y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
-    }
-
-    return { x: anchor.x, y: anchor.y, frac: bestIndex / sampleCount };
-  });
-
-  const sampledX = samples.map((sample) => sample.x);
-  const laneStart = Math.max(
-    0,
-    Math.floor(Math.min(...sampledX) - PATH_LANE_PADDING),
-  );
-  const laneEnd = Math.min(
-    width,
-    Math.ceil(Math.max(...sampledX) + PATH_LANE_PADDING),
-  );
-
-  function pointAt(progress: number) {
-    const clamped = Math.min(1, Math.max(0, progress));
-    const point = probe.getPointAtLength(clamped * total);
-    return { x: point.x, y: point.y };
-  }
-
-  // Inverse lookup: the path fraction whose point sits at a given page y.
-  // Path y is monotonically increasing, so a binary search over the samples
-  // is enough. This lets the traveler track the viewport midpoint exactly.
-  const sampleYs = samples.map((sample) => sample.y);
-
-  function fracAtY(y: number) {
-    if (y <= sampleYs[0]) {
-      return 0;
-    }
-
-    if (y >= sampleYs[sampleCount]) {
-      return 1;
-    }
-
-    let low = 0;
-    let high = sampleCount;
-
-    while (low < high) {
-      const mid = (low + high) >> 1;
-
-      if (sampleYs[mid] < y) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-
-    const upper = sampleYs[low];
-    const lower = sampleYs[low - 1];
-    const t = upper === lower ? 0 : (y - lower) / (upper - lower);
-    return (low - 1 + t) / sampleCount;
-  }
-
+  const { d, minX, maxX, xAtY, fracAtY } = buildScrollCurve(points);
+  const laneStart = Math.max(0, Math.floor(minX - PATH_LANE_PADDING));
+  const laneEnd = Math.min(width, Math.ceil(maxX + PATH_LANE_PADDING));
   return {
     width,
     height,
     laneStart,
     laneWidth: Math.max(1, laneEnd - laneStart),
     d,
-    total,
-    anchors,
-    pointAt,
+    // Keep the original 480-step timing of the chapter markers.
+    anchors: anchorPoints.map(({ x, y }) => ({
+      x,
+      y,
+      frac: Math.round(fracAtY(y) * 480) / 480,
+    })),
+    xAtY,
     fracAtY,
   };
 }
@@ -374,7 +275,7 @@ function pathKeyframes(geometry: PathGeometry) {
   const steps = Math.max(1, Math.ceil((last - first) / PATH_KEYFRAME_STEP));
   const travel = Array.from({ length: steps + 1 }, (_, index) => {
     const y = first + ((last - first) * index) / steps;
-    const { x } = geometry.pointAt(geometry.fracAtY(y));
+    const x = geometry.xAtY(y);
     return `${((index / steps) * 100).toFixed(4)}%{opacity:${travelerOpacity(y).toFixed(3)};transform:${travelerTransform(x, y)}}`;
   });
   const slide = (name: string, from: number, to: number) =>
@@ -406,7 +307,7 @@ function drivePath(parts: PathParts, geometry: PathGeometry, start: MotionValue<
     const y = Math.min(geometry.height - PATH_BOTTOM, Math.max(PATH_TOP, middle));
     if (y === lastY) return;
     lastY = y;
-    const { x } = geometry.pointAt(geometry.fracAtY(y));
+    const x = geometry.xAtY(y);
     traveler.style.transform = travelerTransform(x, y);
     traveler.style.opacity = String(travelerOpacity(y));
     lit.style.transform = liftTransform(y - geometry.height);
@@ -602,9 +503,8 @@ export function ScrollPath() {
         return;
       }
 
-      const nextGeometry = createPathGeometry(layout);
-      layoutSignatureRef.current = nextGeometry ? layout.signature : "";
-      setGeometry(nextGeometry);
+      layoutSignatureRef.current = layout.signature;
+      setGeometry(createPathGeometry(layout));
     }
 
     const schedule = () => {
