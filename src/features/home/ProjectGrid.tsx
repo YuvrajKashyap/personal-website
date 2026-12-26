@@ -27,6 +27,10 @@ type ProjectGridProps = Readonly<{
   projects: readonly ProjectTileData[];
 }>;
 
+// Browsers keep these files for a day. Change this when a preview is replaced
+// under the same name, or returning visitors keep seeing the old one.
+const PREVIEW_VERSION = "2026-12-25";
+
 const TILT_SPRING = { stiffness: 240, damping: 20, mass: 0.55 };
 
 const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
@@ -93,6 +97,8 @@ const cardVariants = {
 function ProjectTileBody({
   project,
 }: Readonly<{ project: ProjectTileData }>) {
+  const coverSrc =
+    project.archiveCover ?? `/media/project-previews/${project.slug}.webp?v=${PREVIEW_VERSION}`;
   const shouldReduceMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
   const [expanded, setExpanded] = useState(false);
@@ -201,7 +207,7 @@ function ProjectTileBody({
     hoverQualifiedRef.current = false;
   }
 
-  const { archiveLink, archiveCover } = project;
+  const { archiveLink } = project;
 
   const tileContent = (
     <>
@@ -213,7 +219,7 @@ function ProjectTileBody({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="project-tile-cover"
-            src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
+            src={coverSrc}
             alt=""
             loading="lazy"
             decoding="async"
@@ -231,7 +237,7 @@ function ProjectTileBody({
               aria-hidden="true"
             >
               <motion.img
-                src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
+                src={coverSrc}
                 alt=""
                 loading="lazy"
                 decoding="async"

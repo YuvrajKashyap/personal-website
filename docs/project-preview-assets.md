@@ -2,7 +2,7 @@
 
 These images are the covers on the Home project cards, at rest and on hover. New ones are 16:10 WebP. The rendered set is 1280 by 800.
 
-The card shows the whole cover across its top and fades the lowest third into the copy panel, so keep the subject in the upper two thirds. Every card reads `/media/project-previews/<slug>.webp` unless its data marks another media item with `showOnArchiveCard`.
+The card shows the whole cover across its top and fades the lowest third into the copy panel, so keep the subject in the upper two thirds. Every card reads `/media/project-previews/<slug>.webp` unless its data marks another media item with `showOnArchiveCard`. Browsers cache these files for a day, so bump `PREVIEW_VERSION` in `ProjectGrid.tsx` when you replace one.
 
 | Project | Asset | Source treatment |
 | --- | --- | --- |
