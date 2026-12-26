@@ -3,7 +3,6 @@
 import {
   AnimatePresence,
   motion,
-  useInView,
   useMotionTemplate,
   useMotionValue,
   useSpring,
@@ -17,7 +16,6 @@ import {
   useState,
   useSyncExternalStore,
   type PointerEvent,
-  type RefObject,
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
@@ -60,7 +58,7 @@ function useFinePointer() {
 const gridVariants = {
   hidden: {},
   visible: {
-    transition: { staggerChildren: 0.11, delayChildren: 0.06 },
+    transition: { staggerChildren: 0.05, delayChildren: 0.04 },
   },
 };
 
@@ -72,33 +70,29 @@ const cardVariants = {
     y: 88,
     rotateX: -38,
     scale: 0.9,
-    filter: "blur(6px)",
   },
   visible: {
     opacity: 1,
     y: 0,
     rotateX: 0,
     scale: 1,
-    filter: "blur(0px)",
     transition: {
       duration: 0.85,
       ease: gravitationalEase,
       opacity: { duration: 0.5, ease: gravitationalEase },
-      filter: { duration: 0.5, ease: gravitationalEase },
     },
   },
 };
 
 /**
  * The tile's interactive body. It owns every piece of state that changes after
- * mount (pointer kind, in-view, hover springs) so that re-renders stay here and
+ * mount (pointer kind, hover springs) so that re-renders stay here and
  * never reach the `layout` wrapper in `ProjectTile`. Each wrapper re-render
  * makes motion snapshot layout, which forces a full page layout.
  */
 function ProjectTileBody({
   project,
-  tileRef,
-}: Readonly<{ project: ProjectTileData; tileRef: RefObject<HTMLDivElement | null> }>) {
+}: Readonly<{ project: ProjectTileData }>) {
   const shouldReduceMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
   const [expanded, setExpanded] = useState(false);
@@ -107,10 +101,6 @@ function ProjectTileBody({
   const hoverQualifiedRef = useRef(false);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasTrackedEngagedHoverRef = useRef(false);
-  // Touch devices have no hover, so the preview activates while the tile is
-  // on screen instead: fade in as it enters, fade out as it leaves.
-  const tileInView = useInView(tileRef, { amount: 0.55 });
-  const previewActive = !finePointer && tileInView;
   const pointerX = useMotionValue(0.5);
   const pointerY = useMotionValue(0.5);
   const rotateX = useSpring(
@@ -143,12 +133,6 @@ function ProjectTileBody({
     TILT_SPRING,
   );
   const previewScale = useTransform(hover, [0, 1], [1.18, 1.06]);
-
-  useEffect(() => {
-    if (!finePointer) {
-      hover.set(tileInView ? 1 : 0);
-    }
-  }, [finePointer, tileInView, hover]);
 
   useEffect(() => {
     return () => {
@@ -223,53 +207,50 @@ function ProjectTileBody({
     <>
       <div className="project-tile-inner" onPointerMove={shouldReduceMotion ? undefined : onPointerMove}>
         <div className="project-tile-thumb" data-category={project.category}>
-          {/* At rest the card carries a faint wash of its own cover, so the
-              grid reads as a wall of work rather than a wall of boxes. The
-              full preview below takes over on hover. It is the same file the
-              preview loads, so it costs no extra request. */}
+          {/* At rest the card shows its own cover. The full-card preview below
+              takes over on hover. It is the same file, so it costs no extra
+              request. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            className="project-tile-ghost"
+            className="project-tile-cover"
             src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
             alt=""
             loading="lazy"
             decoding="async"
             aria-hidden="true"
           />
-          <motion.span
-            className="project-tile-preview"
-            style={
-              shouldReduceMotion
-                ? { clipPath: "none" }
-                : finePointer
-                  ? { clipPath: previewClip }
-                  : // clipPath must be explicitly cleared: the server render
-                    // assumes a fine pointer and its stale inline circle(0%)
-                    // would otherwise keep the faded-in preview invisible
-                    { opacity: hover, clipPath: "none" }
-            }
-            aria-hidden="true"
-          >
-            <motion.img
-              src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
-              alt=""
-              loading="lazy"
-              decoding="async"
+          {/* Touch has no hover: the cover above is the whole picture. */}
+          {finePointer ? (
+            <motion.span
+              className="project-tile-preview"
               style={
                 shouldReduceMotion
-                  ? undefined
-                  : {
-                      x: previewShiftX,
-                      y: previewShiftY,
-                      scale: previewScale,
-                      rotateX,
-                      rotateY,
-                      transformPerspective: 900,
-                    }
+                  ? { clipPath: "none" }
+                  : { clipPath: previewClip }
               }
-            />
-            <span className="project-tile-preview-scrim" />
-          </motion.span>
+              aria-hidden="true"
+            >
+              <motion.img
+                src={archiveCover ?? `/media/project-previews/${project.slug}.webp`}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                style={
+                  shouldReduceMotion
+                    ? undefined
+                    : {
+                        x: previewShiftX,
+                        y: previewShiftY,
+                        scale: previewScale,
+                        rotateX,
+                        rotateY,
+                        transformPerspective: 900,
+                      }
+                }
+              />
+              <span className="project-tile-preview-scrim" />
+            </motion.span>
+          ) : null}
           <span className="project-tile-corner is-tl" aria-hidden="true" />
           <span className="project-tile-corner is-tr" aria-hidden="true" />
           <span className="project-tile-corner is-bl" aria-hidden="true" />
@@ -312,10 +293,6 @@ function ProjectTileBody({
     </>
   );
 
-  // The in-view styles only target elements inside the link, so the flag
-  // lives here rather than on the layout wrapper.
-  const previewFlag = previewActive || undefined;
-
   const card = archiveLink ? (
     <a
       href={archiveLink.href}
@@ -323,13 +300,12 @@ function ProjectTileBody({
       target="_blank"
       rel="noreferrer"
       aria-label={`Open ${project.title} on ${archiveLink.type === "repo" ? "GitHub" : "the live site"}`}
-      data-preview-active={previewFlag}
       aria-describedby={descriptionId}
     >
       {tileContent}
     </a>
   ) : (
-    <article className="project-tile" data-preview-active={previewFlag}>
+    <article className="project-tile">
       {tileContent}
     </article>
   );
@@ -358,14 +334,12 @@ function ProjectTileBody({
 
 function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
   const shouldReduceMotion = usePrefersReducedMotion();
-  const tileRef = useRef<HTMLDivElement>(null);
 
   return (
     <motion.div
-      ref={tileRef}
       layout={shouldReduceMotion ? false : "position"}
       animate={shouldReduceMotion ? {
-        opacity: 1, y: 0, rotateX: 0, scale: 1, filter: "none", transition: { duration: 0 },
+        opacity: 1, y: 0, rotateX: 0, scale: 1, transition: { duration: 0 },
       } : undefined}
       variants={shouldReduceMotion ? undefined : cardVariants}
       exit={
@@ -384,7 +358,7 @@ function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
           : { transformOrigin: "50% 100%", transformPerspective: 1100 }
       }
     >
-      <ProjectTileBody project={project} tileRef={tileRef} />
+      <ProjectTileBody project={project} />
     </motion.div>
   );
 }
