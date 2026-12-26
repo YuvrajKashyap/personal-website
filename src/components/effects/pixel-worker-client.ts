@@ -62,9 +62,30 @@ function send(message: PixelWorkerRequest, done: Done | null, world = 0) {
   const target = getWorker();
   if (!target) return false;
   if (done && "id" in message) pending.set(message.id, { done, world });
-  const buffer = "buffer" in message ? message.buffer : undefined;
-  target.postMessage(message, buffer ? [buffer.buffer as ArrayBuffer] : []);
-  return true;
+  try {
+    if (message.type === "world-add") {
+      // Copy each table once. Transferring the private buffers avoids
+      // serializing megabytes while keeping the page's fallback intact.
+      const b = message.bake;
+      const bake = {
+        map: b.map.slice(),
+        data: b.data.slice(),
+        pixel: b.pixel.slice(),
+        row: b.row.slice(),
+        longitude: b.longitude.slice(),
+        light: b.light.slice(),
+        rim: b.rim.slice(),
+      } satisfies WorldBake;
+      target.postMessage({ ...message, bake }, Object.values(bake).map(table => table.buffer));
+    } else {
+      const buffer = "buffer" in message ? message.buffer : undefined;
+      target.postMessage(message, buffer ? [buffer.buffer as ArrayBuffer] : []);
+    }
+    return true;
+  } catch {
+    fail();
+    return false;
+  }
 }
 
 export const pixelWorker = {
@@ -89,8 +110,6 @@ export const pixelWorker = {
   addWorld(kind: WorldKind, theme: CosmosTheme, bake: WorldBake) {
     const world = nextId;
     nextId += 1;
-    // The bake is cached on the page for later mounts, so it is copied over
-    // rather than transferred.
     if (!send({ type: "world-add", world, kind, theme, bake }, null)) return 0;
     liveWorlds.add(world);
     return world;

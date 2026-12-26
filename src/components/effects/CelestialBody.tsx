@@ -40,6 +40,9 @@ const GALAXY_SIZE = 640;
 const FRAME_MS = 1000 / 30;
 /** Phones redraw the worlds a little less often to keep scrolling light. */
 const FRAME_MS_TOUCH = 1000 / 20;
+// Keep only the recently used painter during a fling back across a chapter.
+// The page stops requesting frames immediately, even during this grace time.
+const WORLD_RELEASE_MS = 3000;
 
 /** The glow is a wide blur, so a quarter of the layout size is plenty. */
 const GLOW_SCALE = 0.25;
@@ -192,7 +195,13 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     let worldInFlight = false;
     let queuedTurn = -1;
     let registerWorld: (() => number) | undefined;
+    let releaseTimer: number | undefined;
+    const cancelRelease = () => {
+      window.clearTimeout(releaseTimer);
+      releaseTimer = undefined;
+    };
     const releaseWorkerWorld = () => {
+      cancelRelease();
       pixelWorker.removeWorld(remoteWorld);
       remoteWorld = 0;
       worldInFlight = false;
@@ -300,6 +309,11 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       const sent = pixelWorker.paintWorld(handle, next, (pixels) => {
         if (disposed || handle !== remoteWorld) return;
         worldInFlight = false;
+        if (!visible || document.hidden || reducedMotion.matches) {
+          queuedTurn = -1;
+          pixelWorker.recycleWorld(handle, pixels);
+          return;
+        }
         body
           .getContext("2d")
           ?.putImageData(new ImageData(pixels, body.width, body.height), 0, 0);
@@ -352,18 +366,27 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       (entries) => {
         visible = entries.some((entry) => entry.isIntersecting);
         if (mobile) {
-          if (!visible) releaseWorkerWorld();
-          else if (!started) start();
+          cancelRelease();
+          if (!visible) {
+            queuedTurn = -1;
+            if (document.hidden) releaseWorkerWorld();
+            else if (remoteWorld) releaseTimer = window.setTimeout(releaseWorkerWorld, WORLD_RELEASE_MS);
+          } else if (!started) start();
           else if (builtTheme !== readTheme()) buildWhenReady();
         }
         wake();
       },
       { rootMargin: "120px" },
     );
+    const onVisibilityChange = () => {
+      if (mobile && document.hidden) releaseWorkerWorld();
+      wake();
+    };
     const themeObserver = new MutationObserver(() => {
       // Before the first build, the pending one picks up the new theme.
       if (!started || host.dataset.ready !== "true") return;
       // A phone that has scrolled away picks up the new palette on return.
+      if (mobile && !visible) releaseWorkerWorld();
       buildWhenReady();
     });
 
@@ -379,7 +402,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
-    document.addEventListener("visibilitychange", wake);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       disposed = true;
@@ -390,7 +413,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       resizeObserver.disconnect();
       wide.removeEventListener("change", updateGlow);
       themeObserver.disconnect();
-      document.removeEventListener("visibilitychange", wake);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [kind]);
 
