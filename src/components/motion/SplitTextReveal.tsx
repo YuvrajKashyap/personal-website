@@ -1,10 +1,10 @@
 "use client";
 
-import { motion, type Variants } from "motion/react";
-import type { CSSProperties } from "react";
+import { createGeneratorEasing, generateLinearEasing, spring } from "motion/react";
+import { useEffect, useRef, type CSSProperties } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-import { useSectionReveal } from "@/components/motion/SectionRevealContext";
+import { SECTION_REVEAL_MARGIN } from "@/components/motion/SectionRevealContext";
 
 type SplitTextRevealProps = Readonly<{
   text: string;
@@ -15,41 +15,19 @@ type SplitTextRevealProps = Readonly<{
   className?: string;
 }>;
 
-const containerVariants: Variants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.038, delayChildren: 0.06 },
-  },
-};
+// Motion samples each transform and opacity spring into the same CSS linear()
+// curve. Sample once for the whole heading and let CSS stagger the letters.
+function letterSpring(stiffness: number, damping: number, mass: number) {
+  const { duration, ease } = createGeneratorEasing({ stiffness, damping, mass }, 100, spring);
+  return {
+    "--letter-duration": `${duration}s`,
+    "--letter-spring": generateLinearEasing(ease, duration * 1000),
+  } as CSSProperties;
+}
 
-// A complete transform lets Motion hand the spring to the browser instead
-// of assembling and writing one transform per glyph on every scroll frame.
-const charVariants: Record<"rise" | "flip", Variants> = {
-  rise: {
-    hidden: { transform: "translateY(0.85em)", opacity: 0, filter: "blur(8px)" },
-    visible: {
-      transform: "translateY(0em)",
-      opacity: 1,
-      filter: "blur(0px)",
-      transition: {
-        type: "spring",
-        stiffness: 340,
-        damping: 26,
-        mass: 0.8,
-        // Springs overshoot; a negative blur is an invalid keyframe. Tween
-        // the filter while the transform keeps its spring.
-        filter: { type: "tween", duration: 0.4, ease: "easeOut" },
-      },
-    },
-  },
-  flip: {
-    hidden: { transform: "translateY(0.3em) rotateX(-95deg)", opacity: 0 },
-    visible: {
-      transform: "translateY(0em) rotateX(0deg)",
-      opacity: 1,
-      transition: { type: "spring", stiffness: 290, damping: 19, mass: 0.7 },
-    },
-  },
+const springs = {
+  rise: letterSpring(340, 26, 0.8),
+  flip: letterSpring(290, 19, 0.7),
 };
 
 /** Words with the index of their first letter, so the stagger keeps its order. */
@@ -76,21 +54,49 @@ export function SplitTextReveal({
   className,
 }: SplitTextRevealProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
-  const section = useSectionReveal();
-  const sectionDriven = section !== null;
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const title = ref.current;
+    if (!title || shouldReduceMotion) return;
+
+    // Enter with the chapter, but don't replay a heading several screens
+    // above the reader when they scroll back from the next chapter.
+    const chapter = title.closest("[data-section-reveal-active]");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        const past = chapter && entry.boundingClientRect.top < 0;
+        const visible = chapter ? entry.isIntersecting : entry.intersectionRatio >= 0.7;
+        if (past) title.dataset.reveal = "shown";
+        else if (visible && !title.dataset.reveal) title.dataset.reveal = "enter";
+      },
+      chapter ? { rootMargin: SECTION_REVEAL_MARGIN } : { threshold: 0.7 },
+    );
+    // Reversing inside the trigger margin must not cancel an entrance while
+    // its letters are still in view. Only rearm below the actual viewport.
+    const reset = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry.isIntersecting && entry.boundingClientRect.top >= 0) {
+        delete title.dataset.reveal;
+      }
+    });
+    observer.observe(chapter ?? title);
+    reset.observe(chapter ?? title);
+    return () => {
+      observer.disconnect();
+      reset.disconnect();
+    };
+  }, [shouldReduceMotion]);
 
   if (shouldReduceMotion) {
     return <span className={className}>{text}</span>;
   }
 
   return (
-    <motion.span
+    <span
+      ref={ref}
       className={`split-text split-text-${variant}${hoverWave ? " hover-wave" : ""}${className ? ` ${className}` : ""}`}
-      initial="hidden"
-      animate={sectionDriven ? (section ? "visible" : "hidden") : undefined}
-      whileInView={sectionDriven ? undefined : "visible"}
-      viewport={sectionDriven ? undefined : { once: false, amount: 0.7 }}
-      variants={containerVariants}
+      style={springs[variant]}
       aria-label={text}
     >
       {/* Letters are inline-blocks; grouping them by word keeps a narrow
@@ -105,14 +111,14 @@ export function SplitTextReveal({
               {Array.from(part).map((char, offset) => {
                 const index = start + offset;
                 const glyph = (
-                  <motion.span
+                  <span
                     key={hoverWave ? undefined : `${char}-${index}`}
                     aria-hidden={hoverWave ? undefined : "true"}
                     className="split-text-char"
-                    variants={charVariants[variant]}
+                    style={{ "--letter-delay": `${60 + (index - partIndex) * 38}ms` } as CSSProperties}
                   >
                     {char}
-                  </motion.span>
+                  </span>
                 );
 
                 return hoverWave ? (
@@ -132,6 +138,6 @@ export function SplitTextReveal({
           </span>
         );
       })}
-    </motion.span>
+    </span>
   );
 }

@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 
+export const SECTION_REVEAL_MARGIN = "0px 0px -12% 0px" as const;
+
 /**
  * Section-level reveal signal. `null` means "no section is driving reveals"
  * (components fall back to their own per-element `whileInView` trigger). A

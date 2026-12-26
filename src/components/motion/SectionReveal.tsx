@@ -3,7 +3,7 @@
 import { useInView } from "motion/react";
 import { useRef, type ReactNode } from "react";
 
-import { SectionRevealContext } from "@/components/motion/SectionRevealContext";
+import { SECTION_REVEAL_MARGIN, SectionRevealContext } from "@/components/motion/SectionRevealContext";
 
 type SectionRevealProps = Readonly<{
   children: ReactNode;
@@ -22,7 +22,7 @@ export function SectionReveal({ children, className }: SectionRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
   const active = useInView(ref, {
     amount: "some",
-    margin: "0px 0px -12% 0px",
+    margin: SECTION_REVEAL_MARGIN,
   });
 
   return (

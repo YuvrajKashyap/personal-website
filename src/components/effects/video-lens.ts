@@ -74,7 +74,7 @@ void main() {
 
 export type VideoLensSource = HTMLVideoElement | HTMLImageElement;
 
-export function createVideoLens(canvas: HTMLCanvasElement) {
+export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const gl = canvas.getContext("webgl", {
     alpha: false,
     antialias: false,
@@ -84,12 +84,12 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   });
   if (!gl) return null;
 
-  const programs = linkPrograms(gl, [{
+  const programs = await linkPrograms(gl, [{
     vertex: VERTEX,
     fragment: FRAGMENT,
     attributes: ["aPosition"],
     uniforms: ["uRes", "uDpr", "uFit", "uLens", "uTheta", "uRing", "uIvory", "uFrame"],
-  }]);
+  }], signal);
   if (!programs) return null;
   const [{ program, uniforms }] = programs;
   const buffer = gl.createBuffer();
@@ -119,7 +119,6 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   let lost = false;
   let uploadedSource: VideoLensSource | null = null;
   let uploadedStamp: number | string = "";
-  let lastRender = 0;
   // What the canvas is showing now. The page can refresh several times per
   // video frame, and redrawing the same picture costs a full-screen pass.
   const shown = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -131,10 +130,14 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   let watched: HTMLVideoElement | null = null;
   let watchHandle = 0;
   let presented = 0;
+  let generation = 0;
 
   const unwatch = () => {
-    if (watched) watched.cancelVideoFrameCallback(watchHandle);
+    if (!watched) return;
+    watched.cancelVideoFrameCallback(watchHandle);
+    generation++;
     watched = null;
+    uploadedSource = null;
   };
 
   const videoStamp = (video: HTMLVideoElement): number => {
@@ -144,14 +147,11 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
       watched = video;
       // Nothing is known about frames presented while unwatched.
       uploadedSource = null;
+      presented = 0;
+      const token = generation;
       const onFrame: VideoFrameRequestCallback = (_now, metadata) => {
+        if (generation !== token) return;
         presented = metadata.presentedFrames;
-        // Stop counting once the lens has gone to sleep; the next render
-        // starts again with a fresh upload.
-        if (performance.now() - lastRender > 500) {
-          watched = null;
-          return;
-        }
         watchHandle = video.requestVideoFrameCallback(onFrame);
       };
       watchHandle = video.requestVideoFrameCallback(onFrame);
@@ -161,10 +161,14 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   const onLost = (event: Event) => {
     event.preventDefault();
     lost = true;
+    unwatch();
   };
   canvas.addEventListener("webglcontextlost", onLost);
 
   return {
+    // A paused video may never deliver another callback to cancel itself.
+    sleep: unwatch,
+
     /** Whether the source is the ivory hero's baked footage. */
     setIvory(ivory: boolean) {
       stale = true;
@@ -183,8 +187,8 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
 
     /**
      * Draws one frame. `fit` is where the picture lands inside the canvas
-     * (CSS px, from the top left). Returns false if the frame could not be
-     * read, so the caller can step aside and show the original element.
+     * (CSS px, from the top left). Mirror only a fresh draw. On a cache hit
+     * the browser may have already cleared the WebGL drawing buffer.
      */
     render(
       source: VideoLensSource,
@@ -197,12 +201,13 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
       if (lost) return false;
       // Uploading a frame is the expensive part, so only upload when the
       // picture changed: another source, a new video frame or a new image.
-      lastRender = performance.now();
+      if (source !== watched) unwatch();
       const stamp = "currentTime" in source ? videoStamp(source) : source.currentSrc;
       if (source !== uploadedSource || stamp !== uploadedStamp) {
         try {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
         } catch {
+          unwatch();
           uploadedSource = null;
           return false;
         }
@@ -213,7 +218,7 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
       const next = [fit.left, fit.top, fit.width, fit.height, lensX, lensY, theta, ring];
       // A fiftieth of a pixel is far below anything the eye or the screen can
       // show; it only tells a lens that has settled from one that is moving.
-      if (!stale && next.every((value, index) => Math.abs(value - shown[index]) < 0.02)) return true;
+      if (!stale && next.every((value, index) => Math.abs(value - shown[index]) < 0.02)) return "cached";
       stale = false;
       next.forEach((value, index) => {
         shown[index] = value;
@@ -223,7 +228,7 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
       gl.uniform1f(uTheta, theta);
       gl.uniform1f(uRing, ring);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return true;
+      return "drawn";
     },
 
     dispose() {

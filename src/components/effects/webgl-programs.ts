@@ -8,7 +8,14 @@ type ProgramSource = Readonly<{
 /** Submit the whole batch before asking the GPU for results. Checking each
  * shader as it compiles serializes the work and blocks the first scroll.
  * A failed shader also fails its program's link, so one check covers both. */
-export function linkPrograms(gl: WebGLRenderingContext, sources: readonly ProgramSource[]) {
+export async function linkPrograms(
+  gl: WebGLRenderingContext,
+  sources: readonly ProgramSource[],
+  signal?: AbortSignal,
+  frames: Pick<Window, "requestAnimationFrame" | "cancelAnimationFrame"> = globalThis,
+) {
+  if (signal?.aborted) return null;
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const programs: WebGLProgram[] = [];
   const fail = () => {
     for (const program of programs) gl.deleteProgram(program);
@@ -35,6 +42,34 @@ export function linkPrograms(gl: WebGLRenderingContext, sources: readonly Progra
     }
     source.attributes.forEach((name, index) => gl.bindAttribLocation(program, index, name));
     gl.linkProgram(program);
+  }
+
+  if (parallel) {
+    // Neither effect has its own render loop running at startup. Flush the
+    // batch now, then check availability at most once per animation frame.
+    // LINK_STATUS and uniform lookups can block until the driver is done.
+    gl.flush();
+    await new Promise<void>((resolve) => {
+      let frame: number;
+      const cancel = () => {
+        frames.cancelAnimationFrame(frame);
+        resolve();
+      };
+      const poll = () => {
+        if (
+          gl.isContextLost() ||
+          programs.every(program => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))
+        ) {
+          signal?.removeEventListener("abort", cancel);
+          resolve();
+        } else {
+          frame = frames.requestAnimationFrame(poll);
+        }
+      };
+      signal?.addEventListener("abort", cancel, { once: true });
+      frame = frames.requestAnimationFrame(poll);
+    });
+    if (signal?.aborted || gl.isContextLost()) return fail();
   }
 
   for (const program of programs) {

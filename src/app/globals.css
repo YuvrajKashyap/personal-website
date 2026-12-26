@@ -3003,7 +3003,7 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   text-shadow: 0 0 12px var(--glow-primary);
   transition:
     color 200ms ease,
-    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    translate 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .resume-entry-skills li + li::before {
@@ -3015,7 +3015,7 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
 
 .resume-entry-skills li:hover {
   color: var(--accent-strong, var(--accent));
-  transform: translateY(-2px);
+  translate: 0 -2px;
 }
 
 .home-experience-links {
@@ -3798,6 +3798,49 @@ html[data-theme="light"] .resume-download:focus-visible {
 
 .split-text-char {
   display: inline-block;
+}
+
+@keyframes letter-flip {
+  from { transform: translateY(0.3em) rotateX(-95deg); opacity: 0; }
+  to { transform: translateY(0em) rotateX(0deg); opacity: 1; }
+}
+
+@keyframes letter-rise {
+  from { transform: translateY(0.85em); opacity: 0; }
+  to { transform: translateY(0em); opacity: 1; }
+}
+
+@keyframes letter-sharpen {
+  from { filter: blur(8px); }
+  to { filter: blur(0px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .split-text {
+    --letter-ease: ease-out;
+  }
+
+  @supports (animation-timing-function: linear(0, 1)) {
+    .split-text {
+      --letter-ease: var(--letter-spring);
+    }
+  }
+
+  /* Backwards fill covers only the delay so settled letters no longer
+     hold transforms or zero-radius filters. */
+  html[data-motion-ready] .split-text:not([data-reveal]) {
+    opacity: 0;
+  }
+
+  .split-text-flip[data-reveal="enter"] .split-text-char {
+    animation: letter-flip var(--letter-duration) var(--letter-ease) var(--letter-delay) backwards;
+  }
+
+  .split-text-rise[data-reveal="enter"] .split-text-char {
+    animation:
+      letter-rise var(--letter-duration) var(--letter-ease) var(--letter-delay) backwards,
+      letter-sharpen 400ms ease-out var(--letter-delay) backwards;
+  }
 }
 
 .split-text-flip {

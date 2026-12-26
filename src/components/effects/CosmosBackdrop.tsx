@@ -6,7 +6,7 @@ import {
   createStarfield,
   type CosmosTheme,
 } from "@/components/effects/cosmos-scene";
-import { createLensSky, type LensTitleRect } from "@/components/effects/lens-sky";
+import { createLensSky, type LensSky, type LensTitleRect } from "@/components/effects/lens-sky";
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
 
 const NEBULA_SIZE = 448;
@@ -108,11 +108,10 @@ export function CosmosBackdrop() {
     const ghosts = Array.from(
       host.parentElement?.querySelectorAll<HTMLElement>(".home-chapter-ghost") ?? [],
     );
-    const sky =
-      coarsePointer || reducedMotion.matches
-        ? null
-        : createLensSky(lensCanvas, Math.max(1, ghosts.length));
-    let skyLive = sky !== null;
+    const startup = new AbortController();
+    let preparing = !coarsePointer && !reducedMotion.matches;
+    let sky: LensSky | null = null;
+    let skyLive = false;
     const titlePad = ghosts.map(() => 0);
     const titleTop = ghosts.map(() => 0);
     const rects: LensTitleRect[] = ghosts.map(() => ({ x: 0, y: 0, w: 1, h: 1, on: 1 }));
@@ -146,8 +145,11 @@ export function CosmosBackdrop() {
     let ring = 0;
 
     const sizeStarCanvas = () => {
-      canvas.width = skyLive ? 1 : Math.round(width * measuredDpr);
-      canvas.height = skyLive ? 1 : Math.round(viewport * measuredDpr);
+      const tiny = skyLive || (preparing && !visible);
+      const w = tiny ? 1 : Math.round(width * measuredDpr);
+      const h = tiny ? 1 : Math.round(viewport * measuredDpr);
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
     };
 
     const setSkyLive = (next: boolean) => {
@@ -176,12 +178,16 @@ export function CosmosBackdrop() {
       });
     };
 
+    // The first ResizeObserver delivery and the asynchronous link can finish
+    // in either order. Let the second one upload the titles exactly once.
+    let titlesMeasured = false;
     const buildTitles = () => {
-      if (!sky || !skyLive) return;
+      const target = sky;
+      if (!titlesMeasured || !target || !skyLive) return;
       ghosts.forEach((ghost, index) => {
         const made = drawTitle(ghost);
         titlePad[index] = made?.pad ?? 0;
-        sky.setTitle(index, made?.canvas ?? null);
+        target.setTitle(index, made?.canvas ?? null);
       });
     };
 
@@ -241,6 +247,8 @@ export function CosmosBackdrop() {
 
       if (sky && skyLive && sky.isLost()) {
         setSkyLive(false);
+        sky.dispose();
+        sky = null;
         sizeStarCanvas();
       }
 
@@ -361,6 +369,7 @@ export function CosmosBackdrop() {
       // A project search or disclosure changes the length of the page,
       // but doesn't require rasterizing and uploading all four titles.
       if (entries?.some(({ target }) => ghosts.some((ghost) => target === ghost))) {
+        titlesMeasured = true;
         buildTitles();
       }
       measureTitles();
@@ -378,6 +387,7 @@ export function CosmosBackdrop() {
     const resizeObserver = new ResizeObserver(onResize);
     const intersectionObserver = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
+      if (preparing && visible) sizeStarCanvas();
       wake();
     });
     const themeObserver = new MutationObserver(() => {
@@ -394,6 +404,28 @@ export function CosmosBackdrop() {
     measure();
     lensX = width / 2;
     lensY = viewport * 0.4;
+    if (preparing) {
+      void createLensSky(lensCanvas, Math.max(1, ghosts.length), startup.signal).then((ready) => {
+        if (disposed) {
+          ready?.dispose();
+          return;
+        }
+        preparing = false;
+        sky = ready;
+        if (ready) {
+          ready.resize(width, viewport, measuredDpr);
+          setSkyLive(true);
+          paint();
+          buildTitles();
+          measureTitles();
+          // Preserve the visible sky through the handoff, including a
+          // reload partway down the page during shader preparation.
+          if (visible && !document.hidden && !reducedMotion.matches) frame(0, false);
+        }
+        sizeStarCanvas();
+        wake();
+      });
+    }
     // One initial resize delivery includes all the titles. A font swap
     // that changes their dimensions also comes through this observer.
     resizeObserver.observe(host);
@@ -415,6 +447,7 @@ export function CosmosBackdrop() {
 
     return () => {
       disposed = true;
+      startup.abort();
       loop.stop();
       setSkyLive(false);
       sky?.dispose();

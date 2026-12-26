@@ -415,7 +415,7 @@ const UNIFORMS = [
 
 type UniformName = (typeof UNIFORMS)[number];
 
-export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
+export async function createLensSky(canvas: HTMLCanvasElement, titleCount: number, signal: AbortSignal) {
   const gl = canvas.getContext("webgl", {
     alpha: true,
     premultipliedAlpha: true,
@@ -429,7 +429,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
     return null;
   }
 
-  const programs = linkPrograms(gl, [
+  const programs = await linkPrograms(gl, [
     { vertex: VERTEX, fragment: FRAGMENT, attributes: ["aPosition"], uniforms: UNIFORMS },
     {
       vertex: STAR_VERTEX,
@@ -454,7 +454,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
       attributes: ["aLine", "aShape", "aFrom", "aTo"],
       uniforms: ["uRes", "uDpr"],
     },
-  ]);
+  ], signal);
   if (!programs) return null;
   const [near, stars, lettering, marks] = programs;
   const uniform = near.uniforms as Record<UniformName, WebGLUniformLocation | null>;
@@ -752,4 +752,4 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
   };
 }
 
-export type LensSky = NonNullable<ReturnType<typeof createLensSky>>;
+export type LensSky = NonNullable<Awaited<ReturnType<typeof createLensSky>>>;
