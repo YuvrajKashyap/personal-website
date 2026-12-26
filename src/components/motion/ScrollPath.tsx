@@ -19,7 +19,7 @@ import {
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useRangeProgress, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 
 const WIDE_QUERY = "(min-width: 900px)";
@@ -452,8 +452,6 @@ function ScrollPathScene({
     () => (native ? pathKeyframes(geometry) : ""),
     [geometry, native],
   );
-  useScrollRange(layer, pathScrollRange, native);
-
   useEffect(() => {
     if (native) return undefined;
     if (!layer.current || !lit.current || !litContent.current || !traveler.current) {
@@ -570,6 +568,8 @@ export function ScrollPath() {
 
     function run() {
       frame = 0;
+      const layer = wrapperRef.current;
+      if (!layer) return;
       const layout = measurePathLayout(parent as HTMLElement);
 
       if (!layout) {
@@ -577,6 +577,16 @@ export function ScrollPath() {
         setGeometry(null);
         return;
       }
+
+      // Publish the range before mounting the animation. Otherwise the first
+      // narrow-to-wide resize can start the timeline at the document origin.
+      const rect = layer.getBoundingClientRect();
+      const [from, to] = pathScrollRange(
+        { top: rect.top + window.scrollY, bottom: rect.bottom + window.scrollY },
+        document.documentElement.clientHeight,
+      );
+      layer.style.setProperty("--scroll-from", `${from.toFixed(2)}px`);
+      layer.style.setProperty("--scroll-to", `${to.toFixed(2)}px`);
 
       if (layout.signature === layoutSignatureRef.current) {
         return;
@@ -587,18 +597,18 @@ export function ScrollPath() {
       setGeometry(nextGeometry);
     }
 
-    frame = window.requestAnimationFrame(run);
-
-    const observer = new ResizeObserver(() => {
-      if (frame) {
-        return;
-      }
-      frame = window.requestAnimationFrame(run);
-    });
+    const schedule = () => {
+      frame ||= window.requestAnimationFrame(run);
+    };
+    schedule();
+    const observer = new ResizeObserver(schedule);
     observer.observe(parent);
+    observer.observe(document.body);
+    window.addEventListener("resize", schedule);
 
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", schedule);
       if (frame) {
         window.cancelAnimationFrame(frame);
       }
