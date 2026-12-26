@@ -548,3 +548,45 @@ This repeat had 268 gaps over 34 ms on main and 30 on the branch. Gaps over 50 m
 - I ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Recurse -Filter *.test.mts).FullName` and `git diff --check`. The build, lint, types, script syntax, all 33 tests and whitespace checks passed. The in-app fixtures and mock experiments ran separately from the repository tests. I stopped the temporary servers and reset the browser viewport.
 - I used `git archive` with tracked build inputs and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=188ced8` after the earlier preview at `30bc01c`. Vercel reported both deployments ready. Authenticated `vercel.cmd curl` checks returned HTTP 200 on Home in both themes, a single name in the heading and 24 cards. The stylesheet contained the name glow and touch changes. Mail returned 200, the legacy projects index returned 308 and desktop dark, desktop light and mobile WebM byte ranges returned 206.
 - The [sign-in protected preview](https://personal-website-m8luicpzu-yuvraj-kashyaps-projects.vercel.app) uses `188ced8`. The live verification covers HTTP responses. The timing and visual comparisons used the local builds, without physical device testing. There was no Git push, merge or production release. Switching back to `main` at `b10b2f9` restores the original local version.
+
+### Project visibility on reversal at `f9304bd`
+
+The previous checks waited for every entrance to settle before inspecting the cards. A new check instead jumps to the end, waits for Projects to leave view, then returns to the last row. It records the first animation callback at which the card's entrance wrapper exceeds 95% opacity. A separate pass focuses its link from below. Later cards used to wait for the whole grid to deal from the top, even on a return from Contact or when the link already had keyboard focus.
+
+| Target | Dark 1,440 by 900, ms before to after | Light 390 by 844, ms before to after |
+| --- | ---: | ---: |
+| Last row from Contact | 1,433.3 to 16.6 | 1,424.8 to 16.6 |
+| Jump straight to middle | 874.9 to 16.6 | 887.2 to 8.4 |
+| Focus the last link | 1,720.6 to 25.1 | 1,687.3 to 16.8 |
+
+These are single paired in-app samples at 1.5x against `188ced8`. The phone-width fixture simulated coarse pointer input. Each result on the new build was already visible in the first callback sampled. Focus reached the intended link and the height stayed stable in both sizes. Timing measures visibility in computed styles and cannot establish when the panel displayed those pixels.
+
+The normal top-down entrance still tips each card upright over 850 ms with a 500 ms fade, a 40 ms start and 50 ms spacing. CSS owns the entrance on the inner wrapper while Motion handles filtering and layout on the outer wrapper. The new grid drops the stagger when its first row reaches the viewport midpoint. It stays visible on return, then resets when the whole chapter goes below the viewport. Focus makes an individual link visible immediately. I checked the normal deal twice, including reentry after scrolling above Projects.
+
+An intermediate version applied that stagger after clearing search. I corrected it so returning results enter together. On the rebuilt candidate, clearing a one-result filter and a zero-result filter restored all 24 cards and search focus. The sampled first, fourth and last cards read 1.0 opacity to one decimal place by 333 and 338 ms respectively. The mobile and tablet checks also covered 30 jumps, stable height, filtering, touch disclosure, the project link, clearing and playback on returning to the hero. Without scripting, dark desktop and light phone-width checks each had the two visible name lines once, the email link and 24 project links.
+
+In a reduced-motion fixture at 390 by 844, I counted clears of the contact globe canvas. The initial render went from three to one. Scrolling to it triggered zero additional clears and changing theme produced one fresh draw on both builds.
+
+### Startup experiments excluded from the preview
+
+The 2.8 s warmup used in the earlier tests omits the first interaction. I also started a 2.25 s scroll immediately on iframe load, through 1.85 viewports. Desktop setup still has expensive WebGL context and shader work. I compared delaying either effect, delaying both, and starting the sky programs early while postponing their status queries. Each alternative cut some large stalls but increased other delays in at least one measured path. For example, early sky submission with deferred hero setup dropped the average maximum interval from 267.8 to 188.5 ms in four matched runs, but increased mean p95 from 80.2 to 95.8 ms and gaps over 50 ms from 25 to 32. None of those scheduling changes shipped. The preview retains the previous batched shader setup. Stalls during immediate interaction remain an open issue.
+
+### Full-page comparison and preview at `f9304bd`
+
+This separate run used a 1,440 by 900 frame at 1.5x, one run per build per theme. After fonts loaded and a 2.4 s warmup, the fixture scrolled through 1.65 viewports in 2.88 s, then to the end in 1.8 s, up in 1.26 s, and down and back twice in 2.7 s. It crossed the project grid twice each way in 3.15 s, repeated inside the settled grid over 2.25 s and swept the last 360 px twice each way over 2.7 s. The runs alternated main dark, branch dark, branch light and main light. Each rate below is the average of both theme rates. Threshold counts are totals across themes.
+
+| Phase | Callbacks/s main to branch | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: |
+| Slow start | 42.5 to 50.9 | 22 to 10 | 4 to 1 |
+| Down | 50.9 to 54.4 | 4 to 4 | 1 to 1 |
+| Up | 43.7 to 51.0 | 11 to 8 | 2 to 0 |
+| Full reversals | 37.4 to 45.3 | 40 to 16 | 6 to 2 |
+| Across Projects | 51.8 to 53.0 | 8 to 9 | 1 to 2 |
+| Inside settled grid | 59.6 to 61.3 | 0 to 1 | 0 to 0 |
+| Footer | 32.0 to 51.7 | 49 to 3 | 27 to 0 |
+
+Total intervals over 34 ms went from 134 to 51, and those over 50 ms from 41 to six. The maximum was 87.5 ms on main and 74.8 ms on the branch. Across Projects the main improvement is how soon the cards are readable. The counts of long frames there did not improve. No page errors were reported. A single minimal control page of the same height with just text and repeating gradients measured 86.8 to 99.2 callbacks per second and no gaps over 34 ms. There is room to improve the website further. These paths include more of the upper page than the prior footer stress test, so the percentages should be reported separately.
+
+The changes for this pass are in `src/features/home/ProjectGrid.tsx`, `src/features/home/ContactSignal.tsx`, `src/app/globals.css`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record. The script now checks the last card on the first callback after a reversal. I used the in-app browser for interactive checks and `node --check scripts/qa/verify-home-scroll.mjs` for the standalone script. `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Recurse -Filter *.test.mts).FullName` and `git diff --check` passed, with 33 Node tests. Temporary browser overrides and the local comparison server were cleared.
+
+The [updated protected Vercel preview](https://personal-website-8ogaj8gd9-yuvraj-kashyaps-projects.vercel.app) was built from tracked inputs using `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=f9304bd`. Vercel reported it ready. Authenticated `vercel.cmd curl` probes confirmed HTTP 200 with the requested theme, the name once in the heading and 24 cards on both versions of Home. I verified the gallery CSS and 24 entrance wrappers in the served light page. Mail returned 200, the projects redirect 308 and three WebM range checks 206. The interactive results above are from local production builds. No Git push, merge or production deployment was made.
