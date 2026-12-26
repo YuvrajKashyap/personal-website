@@ -62,6 +62,31 @@ try {
       await page.waitForFunction(n => document.querySelectorAll(".project-card").length === n, total);
       await cardsVisible();
       assert.equal(await page.locator(".warp-transit").evaluate(el => el.width * el.height), 1);
+      if (motion === "no-preference") {
+        // A stale set of CSS keyframes can detach the traveler from the
+        // viewport center when filtering or crossing the wide breakpoint.
+        for (const width of [1440, 899, 900, 1024, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          if (width < 900) {
+            await page.locator(".scroll-path-traveler").waitFor({ state: "detached" });
+            continue;
+          }
+          await page.evaluate(() => {
+            const chapter = document.getElementById("home-experience-preview");
+            scrollTo({ top: chapter.getBoundingClientRect().top + scrollY, behavior: "instant" });
+          });
+          await page.waitForFunction(() => {
+            const traveler = document.querySelector(".scroll-path-traveler");
+            const trail = document.querySelector(".scroll-path-lit");
+            if (!traveler || !trail) return false;
+            const rect = traveler.getBoundingClientRect();
+            const middle = document.documentElement.clientHeight / 2;
+            return Math.abs(rect.top + rect.height / 2 - middle) < 2 &&
+              Math.abs(trail.getBoundingClientRect().bottom - middle) < 2;
+          });
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+      }
       assert.deepEqual(errors, []);
       console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);
     }

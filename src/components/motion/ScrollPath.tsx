@@ -8,6 +8,7 @@ import {
   type MotionValue,
 } from "motion/react";
 import {
+  Fragment,
   useEffect,
   useId,
   useMemo,
@@ -470,8 +471,10 @@ function ScrollPathScene({
   }, [geometry, layer, native]);
 
   const height = { height: geometry.height };
+  // Recreate CSS timeline animations with the new keyframes on reflow.
+  // Keep the parent spring and its scroll subscription alive across resizes.
   return (
-    <>
+    <Fragment key={keyframes}>
       <style>{keyframes}</style>
       {segments.map((segment) => (
         <ScrollPathSegment key={segment.start} geometry={geometry} segment={segment} />
@@ -511,7 +514,7 @@ function ScrollPathScene({
           <circle className="scroll-path-traveler-core" r={3.2} />
         </svg>
       </div>
-    </>
+    </Fragment>
   );
 }
 
