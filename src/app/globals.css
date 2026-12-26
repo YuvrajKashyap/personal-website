@@ -3526,7 +3526,6 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
   background: rgb(3 4 6 / 0.62);
   color: var(--accent-strong);
   font-size: 1.15rem;
-  backdrop-filter: blur(10px);
   opacity: 0;
   transform: scale(0.55);
   transition:
@@ -3538,7 +3537,10 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* The blur belongs to the hover state only. On the hidden button it still cost
+   a full pass per card, on every frame. */
 .project-tile:hover .project-tile-open {
+  backdrop-filter: blur(10px);
   opacity: 1;
   transform: scale(1);
 }
