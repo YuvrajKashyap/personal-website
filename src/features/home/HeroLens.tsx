@@ -56,6 +56,11 @@ export function HeroLens() {
       height = Math.max(1, Math.round(rect.height));
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       lens.resize(width, height, dpr);
+      // Same condition as the baked footage in HeroVideoBackground.
+      lens.setIvory(
+        section.classList.contains("home-light-hero") &&
+          window.matchMedia("(min-width: 768px)").matches,
+      );
       mirror = !!underCanvas && getComputedStyle(underCanvas).display !== "none";
       if (underCanvas && mirror) {
         underCanvas.width = Math.round(width * dpr);

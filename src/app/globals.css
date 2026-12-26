@@ -1859,6 +1859,23 @@ html[data-theme="light"] .hero-name-face {
   mix-blend-mode: multiply;
 }
 
+/* From tablets up, the footage and poster arrive already recoloured and laid
+   on the paper (scripts/assets/bake-light-hero.mjs, which holds the numbers
+   above), so they are shown as they are. Treating the video live took more
+   than half of every ivory hero frame. */
+@media (min-width: 768px) {
+  .home-hero-media-light .home-hero-image,
+  .home-hero-media-light .home-hero-video {
+    filter: none;
+    mix-blend-mode: normal;
+  }
+
+  .home-hero-media-light .home-hero-image,
+  .home-hero-media-light .home-hero-video-ready {
+    opacity: 1;
+  }
+}
+
 .home-hero-media-light::before {
   background:
     radial-gradient(circle at 70% 42%, rgb(185 28 28 / 0.2), transparent 26%),
@@ -6967,6 +6984,25 @@ html[data-sky-titles="on"] .home-chapter-ghost {
 
 .home-hero-media-light:has(.home-hero-lens[data-active="true"]) .home-hero-lens-under {
   opacity: 0.66;
+}
+
+/* The baked footage needs neither: its lens copy is opaque and does the ivory
+   arithmetic itself (`uIvory` in video-lens.ts). */
+@media (min-width: 768px) {
+  .home-hero-media-light .home-hero-lens {
+    filter: none;
+    mix-blend-mode: normal;
+  }
+
+  .home-hero-media-light .home-hero-lens[data-active="true"],
+  .home-hero-media-light:has(.home-hero-lens[data-active="true"]) .home-hero-video,
+  .home-hero-media-light:has(.home-hero-lens[data-active="true"]) .home-hero-image {
+    opacity: 1;
+  }
+
+  .home-hero-media-light .home-hero-lens-under {
+    display: none;
+  }
 }
 
 .home-light-hero::after {

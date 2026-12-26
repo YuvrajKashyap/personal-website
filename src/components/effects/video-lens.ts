@@ -24,10 +24,32 @@ uniform vec4 uFit;    // left, top, width, height of the picture in css px
 uniform vec2 uLens;   // css px, origin bottom left
 uniform float uTheta;
 uniform float uRing;
+uniform float uIvory;
+
+// The ivory hero's footage is baked: the dark footage through a colour filter,
+// multiplied onto cream paper twice (see scripts/assets/bake-light-hero.mjs).
+// The lens darkens and lights the dark footage, so for ivory this steps back
+// to it, and forward again afterwards. FILTER and LIFT are that filter as one
+// matrix and offset.
+const vec3 PAPER = vec3(1.0, 0.972549, 0.92549);
+const mat3 FILTER = mat3(-0.886621, -0.088494, -0.478606, -0.742431, -0.764003, 0.077505, 0.288483, -0.199172, -0.595069);
+const mat3 UNFILTER = mat3(-0.845581, -0.076747, 0.670094, 0.754502, -1.197432, -0.762796, -0.662463, 0.363579, -1.100313);
+const vec3 LIFT = vec3(1.380569, 1.091669, 1.036170);
+
+vec3 toDark(vec3 ivory) {
+  vec3 c = vec3(0.0952) - ivory / PAPER;
+  vec3 tinted = (sqrt(max(vec3(0.0), 0.18455616 - 1.9008 * c)) - 0.4296) / 0.9504;
+  return UNFILTER * (tinted - LIFT);
+}
+vec3 toIvory(vec3 dark) {
+  vec3 tinted = clamp(FILTER * dark + LIFT, 0.0, 1.0);
+  return PAPER * (0.34 + 0.66 * tinted) * (0.28 + 0.72 * tinted);
+}
 
 vec3 frameAt(vec2 s) {
   vec2 uv = (vec2(s.x, uRes.y - s.y) - uFit.xy) / uFit.zw;
-  return texture2D(uFrame, clamp(uv, 0.0, 1.0)).rgb;
+  vec3 color = texture2D(uFrame, clamp(uv, 0.0, 1.0)).rgb;
+  return uIvory > 0.5 ? toDark(color) : color;
 }
 
 void main() {
@@ -44,7 +66,7 @@ void main() {
   float w = uTheta * 0.045 + 1.2;
   float dr = (r - uTheta) / w;
   col += vec3(1.0, 0.88, 0.68) * (exp(-dr * dr) * 0.42 + exp(-dr * dr / 25.0) * 0.08) * uRing;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(uIvory > 0.5 ? toIvory(col) : col, 1.0);
 }
 `;
 
@@ -102,6 +124,7 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   const uLens = gl.getUniformLocation(program, "uLens");
   const uTheta = gl.getUniformLocation(program, "uTheta");
   const uRing = gl.getUniformLocation(program, "uRing");
+  const uIvory = gl.getUniformLocation(program, "uIvory");
   gl.uniform1i(gl.getUniformLocation(program, "uFrame"), 0);
 
   let height = 1;
@@ -154,6 +177,12 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   canvas.addEventListener("webglcontextlost", onLost);
 
   return {
+    /** Whether the source is the ivory hero's baked footage. */
+    setIvory(ivory: boolean) {
+      stale = true;
+      gl.uniform1f(uIvory, ivory ? 1 : 0);
+    },
+
     resize(width: number, nextHeight: number, dpr: number) {
       height = nextHeight;
       stale = true;

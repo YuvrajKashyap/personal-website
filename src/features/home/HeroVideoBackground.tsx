@@ -37,9 +37,11 @@ function getDesktopViewportServerSnapshot() {
 
 function HeroVideoLayer({
   media,
+  variant,
   viewport,
 }: {
   media: HeroVideoMedia;
+  variant: HeroVideoVariant;
   viewport: HeroVideoViewport;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -48,6 +50,8 @@ function HeroVideoLayer({
   // True once the fade over the poster has finished (see `-settled` in
   // globals.css, which then stacks the two in a cheaper order).
   const [hasFadedIn, setHasFadedIn] = useState(false);
+  // On desktop the ivory hero plays footage that is already ivory.
+  const baked = variant === "light" && viewport === "desktop";
 
   const requestPlayback = useCallback(() => {
     const video = videoRef.current;
@@ -154,7 +158,7 @@ function HeroVideoLayer({
       onTransitionEnd={(event) => {
         if (event.propertyName === "opacity") setHasFadedIn(isVideoPlaying);
       }}
-      poster={media.poster}
+      poster={baked ? media.posterLight : media.poster}
       autoPlay
       muted
       loop
@@ -205,12 +209,12 @@ function HeroVideoLayer({
         <>
           <source
             media={DESKTOP_VIDEO_MEDIA}
-            src={media.videoWebm}
+            src={baked ? media.videoLightWebm : media.videoWebm}
             type="video/webm"
           />
           <source
             media={DESKTOP_VIDEO_MEDIA}
-            src={media.videoMp4}
+            src={baked ? media.videoLightMp4 : media.videoMp4}
             type="video/mp4"
           />
         </>
@@ -238,6 +242,9 @@ export function HeroVideoBackground({
   return (
     <div className={`home-hero-media home-hero-media-${variant}`} aria-hidden="true">
       <picture className="home-hero-poster">
+        {variant === "light" && (
+          <source media={DESKTOP_VIEWPORT_QUERY} srcSet={media.posterLight} />
+        )}
         <source media="(min-width: 641px) and (max-width: 1024px)" srcSet={media.posterTablet} />
         <source
           media="(max-width: 640px) and (prefers-reduced-motion: reduce)"
@@ -256,13 +263,14 @@ export function HeroVideoBackground({
         <HeroVideoLayer
           key={videoViewport}
           media={media}
+          variant={variant}
           viewport={videoViewport}
         />
       )}
       {/* Drawn by HeroLens: the footage redrawn through the cursor's lens. It
           sits here, above the video and under this layer's own washes, so it
           inherits exactly the treatment the footage gets in each theme. */}
-      {/* The ivory hero stacks the poster and the video, both multiplied.
+      {/* On phones the ivory hero stacks the poster and the video, both multiplied.
           This second canvas mirrors the lens copy so it can stand in for the
           poster the same way the first stands in for the video. */}
       <canvas className="home-hero-lens-under" />

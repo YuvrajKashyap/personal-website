@@ -161,6 +161,8 @@ Output metadata:
 | --- | --- | --- | --- | --- | --- | --- |
 | `singularity-loop.webm` | VP9 | 1920 by 1080 | 24 | 15.000s | yuv420p | 1.88 MiB |
 | `singularity-loop.mp4` | H.264 | 1920 by 1080 | 24 | 15.000s | yuv420p | 5.89 MiB |
+| `singularity-loop-light.webm` | VP9 | 1920 by 1080 | 24 | 15.000s | yuv420p | 2.28 MiB |
+| `singularity-loop-light.mp4` | H.264 | 1920 by 1080 | 24 | 15.000s | yuv420p | 4.08 MiB |
 | `singularity-loop-mobile.webm` | VP9 | 1280 by 720 | 24 | 15.000s | yuv420p | 0.80 MiB |
 | `singularity-loop-mobile.mp4` | H.264 | 1280 by 720 | 24 | 15.000s | yuv420p | 1.90 MiB |
 
@@ -226,3 +228,7 @@ The motion system animates coded UI around the hero. It does not animate text in
 - Loading dark hero video in light mode.
 - Rendering hidden dark hero media in the light DOM.
 - Baking hero text or CTAs into the poster or video.
+
+## Ivory hero footage
+
+From 768px up, the light hero plays `singularity-loop-light.*` over `singularity-poster-light.webp`: the same footage and poster, already recoloured and laid on the paper colour. `scripts/assets/bake-light-hero.mjs` makes all three; run it again after replacing the desktop video or poster. Doing the recolouring live with CSS filters and blends took more than half of every frame. Phones still use the mobile video with the live treatment.
