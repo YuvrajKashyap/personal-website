@@ -590,3 +590,43 @@ Total intervals over 34 ms went from 134 to 51, and those over 50 ms from 41 to 
 The changes for this pass are in `src/features/home/ProjectGrid.tsx`, `src/features/home/ContactSignal.tsx`, `src/app/globals.css`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record. The script now checks the last card on the first callback after a reversal. I used the in-app browser for interactive checks and `node --check scripts/qa/verify-home-scroll.mjs` for the standalone script. `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Recurse -Filter *.test.mts).FullName` and `git diff --check` passed, with 33 Node tests. Temporary browser overrides and the local comparison server were cleared.
 
 The [updated protected Vercel preview](https://personal-website-8ogaj8gd9-yuvraj-kashyaps-projects.vercel.app) was built from tracked inputs using `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=f9304bd`. Vercel reported it ready. Authenticated `vercel.cmd curl` probes confirmed HTTP 200 with the requested theme, the name once in the heading and 24 cards on both versions of Home. I verified the gallery CSS and 24 entrance wrappers in the served light page. Mail returned 200, the projects redirect 308 and three WebM range checks 206. The interactive results above are from local production builds. No Git push, merge or production deployment was made.
+
+### Browser-driven scrolls and interruptions at `03179d1`
+
+A separate in-app fixture at 1,440 by 900 and 1.5x gave the browser a destination with `behavior: "smooth"`. The fixture never set intermediate positions. Each cycle traveled from 0 to 360 px, went to the footer, went up 420 px, returned to the top, then started another trip down and reversed after 330 ms. Two cycles in each theme gave 20 motions per build. It waited 2.4 s after the fonts loaded, then 260 ms before each motion. It sampled animation callbacks until the destination and a scroll end event. It saw exactly one scroll end per motion and exactly one change of direction per deliberate reversal. There were no extra direction changes or reported page errors.
+
+Each series ran main dark, candidate dark, candidate light, main light. On the first series, comparing `b10b2f9` with `f9304bd`, intervals over 34 ms fell from 132 to 41 and over 50 ms from 55 to 11. The longest interval fell from 170.7 to 137.4 ms. On the minimal control page described above the same two cycles gave zero intervals over 34 ms. A separate wheel input check showed that the in-app control sent isolated events and could scroll the target element into view between gestures. Those timings are excluded. Physical trackpad momentum and displayed frames remain unverified.
+
+The next series compared `b10b2f9` with `03179d1`, after the Experience and search fixes. The original build itself recorded fewer callbacks and more delays here than in the first series. Host conditions varied, so compare the candidates to their respective controls within each series.
+
+| Phase over both themes | Intervals main to branch | Over 34 ms | Over 50 ms | Longest gap in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Short downward scroll | 69 to 75 | 7 to 0 | 0 to 0 | 50.0 to 33.5 |
+| Down to the footer | 201 to 224 | 57 to 29 | 16 to 8 | 70.9 to 83.4 |
+| Back 420 px | 47 to 63 | 31 to 10 | 18 to 3 | 71.0 to 58.3 |
+| Return to the top | 192 to 229 | 42 to 42 | 30 to 9 | 120.7 to 70.6 |
+| Mid-scroll reversal | 190 to 193 | 15 to 17 | 6 to 6 | 141.5 to 108.3 |
+| Total | 699 to 784 | 152 to 98 | 70 to 26 | 141.5 to 108.3 |
+
+The 63% reduction in intervals over 50 ms includes the whole sequence. Reversals alone did not improve on this threshold. The longest gap on the way down increased. These are measured callback intervals. The remaining long intervals and the lack of a physical display trace prevent verifying zero missed refreshes.
+
+### Returning to Experience and clearing search
+
+In `src/features/home/ResumeLedger.tsx` the initial cascade keeps its original delays. When the rail reaches 25%, Motion finishes the role entrances, including a wipe or spring already running. The roles remain available on the way up from Projects. Scrolling back above the chapter rearms the entrance. The rail, nodes, reading focus and hover still respond independently.
+
+A separate paired test jumped to the last entry from Contact and then directly from the top to the middle role. It measured time until the role body and first skill reached 1.0 opacity rounded to one decimal place and the wipe was fully open. The normal reading-focus dimming of the outer entry is independent of these values.
+
+| Target | Dark 1,440 by 900, main to branch in ms | Light 390 by 844, main to branch in ms |
+| --- | ---: | ---: |
+| Last role from Contact | 3,820.3 to 24.9 | 3,632.9 to 20.9 |
+| Middle role from top | 2,803.8 to 37.5 | 2,783.0 to 12.5 |
+
+All four branch cases had finished by the first sampled callback. These are single pairs at 1.5x. They measure entrance delays, not a multiplier on overall frame rate. The ordinary first role wipe still completed at about 1.65 s on dark desktop, including after rearming. Four rapid interruptions left all eight bodies and their sampled skills visible. The dark 390 px simulated reduced-motion and coarse-pointer check showed no clip on either entry.
+
+In `src/features/home/ProjectGrid.tsx` the clear button now follows the same path as typing. After leaving a one-result or empty search, scrolling above Projects, then returning with the search field low in view, the old clear button still left the last card at opacity zero with a 1.19 s delay. At 400 ms after clearing, the updated page had all 24 cards back, zero delay, the final card above 0.97 opacity and focus in search on dark desktop and light phone width. The light 768 px simulated coarse-pointer check also passed.
+
+`docs/motion-system.md` records the entrance behavior. `scripts/qa/verify-home-scroll.mjs` now checks both cases. I ran the browser scenarios with temporary fixtures in Codex's in-app browser and syntax-checked the standalone script with `node --check scripts/qa/verify-home-scroll.mjs`. The external Playwright suite was not run. `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff --check` passed. All 33 Node tests passed.
+
+At 1,707 by 840 I checked the dark hero and followed the header links to Contact, Projects, Experience, About and Home. The active link changed with the destination. A separate 1,024 by 844 light check showed the name once, no horizontal overflow and return of focus to the menu button on Escape. The local server was stopped and the viewport override reset.
+
+The [latest protected Vercel preview](https://personal-website-8drtbl9pm-yuvraj-kashyaps-projects.vercel.app) uses tracked inputs from `git archive` and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=03179d1`. Vercel reported it ready as a preview. Authenticated `vercel.cmd curl` checks returned 200 on both Home themes with one name in the heading, eight roles and 24 projects. The style checks found the glow, contact and gallery rules. Mail returned 200, the legacy projects route 308 and byte ranges on all three WebM files 206. Only the HTTP checks ran against Vercel. No Git push, merge or production deployment was made. `main` remains at `b10b2f9`.
