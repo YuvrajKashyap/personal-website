@@ -7,7 +7,7 @@
  * terminator. Rings and the galaxy are painted once and left to CSS.
  */
 
-import { createNoise, type CosmosTheme } from "@/components/effects/cosmos-scene";
+import { createNoiseRow, type CosmosTheme } from "@/components/effects/cosmos-scene";
 
 type Rgb = readonly [number, number, number];
 
@@ -231,27 +231,34 @@ function ramp(stops: readonly Rgb[], t: number, out: number[]) {
 /** Surface map, longitude across and latitude down, seamless at the wrap. */
 function buildSurface(style: WorldStyle) {
   const map = new Uint8ClampedArray(MAP_WIDTH * MAP_HEIGHT * 3);
-  const fbm = createNoise(style.seed);
   const bands = createBands(style.seed + 2);
   const color = [0, 0, 0];
   const terrain = style.surface === "terrain";
   const span = terrain ? 5.2 : 3.4;
+  // The two halves sample the same row one period apart. Crossfade them
+  // so the texture joins seamlessly when it turns around the planet.
+  const sample = (scale: number, offset: number) =>
+    createNoiseRow(style.seed, Float64Array.from(
+      { length: MAP_WIDTH * 2 },
+      (_, i) => (i / MAP_WIDTH - 1) * span * scale + offset,
+    ));
+  const primary = sample(1, 3);
+  const detail = terrain ? sample(3, 40) : null;
 
   for (let row = 0; row < MAP_HEIGHT; row += 1) {
     const latitude = (row / MAP_HEIGHT - 0.5) * Math.PI;
+    const y = latitude * (terrain ? 2.4 : 1.8) + 20;
+    const base = primary(y);
+    const fine = detail?.(y * 3);
+    const cap = smoothstep(1.02, 1.4, Math.abs(latitude));
     for (let col = 0; col < MAP_WIDTH; col += 1) {
       const u = col / MAP_WIDTH;
-      // Crossfading two samples one period apart makes the map wrap cleanly.
-      const y = latitude * (terrain ? 2.4 : 1.8) + 20;
-      const field =
-        fbm(u * span + 3, y) * (1 - u) + fbm((u - 1) * span + 3, y) * u;
+      const field = base[col + MAP_WIDTH] * (1 - u) + base[col] * u;
 
-      if (terrain) {
-        const detail =
-          fbm(u * span * 3 + 40, y * 3) * (1 - u) + fbm((u - 1) * span * 3 + 40, y * 3) * u;
-        ramp(style.stops, smoothstep(0.3, 0.74, field * 0.72 + detail * 0.28), color);
+      if (fine) {
+        const texture = fine[col + MAP_WIDTH] * (1 - u) + fine[col] * u;
+        ramp(style.stops, smoothstep(0.3, 0.74, field * 0.72 + texture * 0.28), color);
         // Polar caps brighten toward the top stop.
-        const cap = smoothstep(1.02, 1.4, Math.abs(latitude));
         const top = style.stops[style.stops.length - 2];
         for (let channel = 0; channel < 3; channel += 1) {
           color[channel] += (top[channel] - color[channel]) * cap * 0.8;
@@ -286,11 +293,9 @@ function buildSurface(style: WorldStyle) {
   return map;
 }
 
-/**
- * Everything a world needs before its first frame: the surface map, the
- * per-pixel sphere tables, and the canvas pixels with the disc's alpha laid
- * down. Pure math, no DOM, so it can run in a worker.
- */
+export const INITIAL_WORLD_TURN = 0.08;
+
+/** The first frame and the surface tables needed to turn it. */
 export type WorldBake = Readonly<{
   map: Uint8ClampedArray;
   data: Uint8ClampedArray;
@@ -368,7 +373,11 @@ export function bakeWorld(
     }
   }
 
-  return { map, data, pixel, row, longitude, light, rim };
+  // Fill the colour channels alongside the existing alpha plane. The worker
+  // sends the same buffers and the page can display the first turn directly.
+  const bake = { map, data, pixel, row, longitude, light, rim };
+  createWorldPainter(kind, theme, bake)(data, INITIAL_WORLD_TURN);
+  return bake;
 }
 
 /**
@@ -389,12 +398,16 @@ export function createWorld(
   const image = context.createImageData(size, size);
   // A private copy: the bake is cached and may be reused by a later mount.
   image.data.set(bake.data);
+  let paintedTurn = INITIAL_WORLD_TURN;
   const paint = createWorldPainter(kind, theme, bake);
 
   return {
     /** `turn` is rotations: 0.25 is a quarter of the way round. */
     draw(turn: number) {
-      paint(image.data, turn);
+      if (turn !== paintedTurn) {
+        paint(image.data, turn);
+        paintedTurn = turn;
+      }
       context.putImageData(image, 0, 0);
     },
   };

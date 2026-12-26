@@ -138,7 +138,8 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     let visible = false;
     let frame = 0;
     let lastDraw = 0;
-    let turn = 0.08;
+    let turn: number;
+    let displayedTurn: number;
     let lastTime = 0;
     const mobile = window.matchMedia("(pointer: coarse), (max-width: 899px)").matches;
     // Match the CSS glow breakpoint even on wide touchscreens. A page
@@ -243,7 +244,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
     const build = () => {
       const theme = readTheme();
-      if (builtTheme === theme) return;
+      if (!scene || builtTheme === theme) return;
       if (kind === "galaxy" || kind === "comet") {
         drawSprite(theme, spriteJob(theme) as SpriteJob);
       } else {
@@ -254,8 +255,11 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
           RingsJob?,
         ];
         const bake = takeBake(worldJob);
-        world = scene ? scene.createWorld(body, spec.world, theme, bake) : null;
+        // Keep the current rotation across theme changes.
+        turn ??= scene.INITIAL_WORLD_TURN;
+        world = scene.createWorld(body, spec.world, theme, bake);
         world?.draw(turn);
+        displayedTurn = turn;
         // Later turns are worked out in the pixel worker (see drawWorld).
         releaseWorkerWorld();
         registerWorld = () => pixelWorker.addWorld(spec.world, theme, bake);
@@ -294,9 +298,13 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
      * `world.draw` would have written. Without a worker it runs here.
      */
     const drawWorld = (next: number) => {
+      // The first tick after waking has no elapsed time. Don't register
+      // megabytes of textures for a fly-by that never advances the planet.
+      if (next === displayedTurn && !worldInFlight) return;
       if (!remoteWorld && registerWorld && pixelWorker.alive()) remoteWorld = registerWorld();
       if (!remoteWorld || !pixelWorker.alive()) {
         world?.draw(next);
+        displayedTurn = next;
         return;
       }
       // One turn in flight at a time; the newest waiting turn goes next.
@@ -317,6 +325,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
         body
           .getContext("2d")
           ?.putImageData(new ImageData(pixels, body.width, body.height), 0, 0);
+        displayedTurn = next;
         pixelWorker.recycleWorld(handle, pixels);
         if (queuedTurn >= 0) {
           const waiting = queuedTurn;
@@ -327,6 +336,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       if (!sent) {
         worldInFlight = false;
         world?.draw(next);
+        displayedTurn = next;
       }
     };
 

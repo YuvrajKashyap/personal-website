@@ -80,7 +80,7 @@ function mulberry(seed: number) {
   };
 }
 
-export function createNoise(seed: number) {
+function noiseLattice(seed: number) {
   const random = mulberry(seed);
   const lattice = new Float32Array(256);
   const order = new Uint8Array(512);
@@ -95,7 +95,11 @@ export function createNoise(seed: number) {
     order[swap] = held;
   }
   for (let index = 0; index < 256; index += 1) order[index + 256] = order[index];
+  return { lattice, order };
+}
 
+export function createNoise(seed: number) {
+  const { lattice, order } = noiseLattice(seed);
   const value = (x: number, y: number) => {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
@@ -122,6 +126,61 @@ export function createNoise(seed: number) {
       frequency *= 2.03;
     }
     return total / 0.96875;
+  };
+}
+
+/**
+ * Same five noise octaves on a grid whose x coordinates repeat on every row.
+ * All columns in one lattice cell interpolate the same four corner values.
+ * Keep the scalar operation order and double precision so the map is identical.
+ * The returned row is reused on the next call.
+ */
+export function createNoiseRow(seed: number, xs: Float64Array) {
+  const { lattice, order } = noiseLattice(seed);
+  const row = new Float64Array(xs.length);
+  type Cell = { end: number; left: number; right: number };
+  const octaves: { frequency: number; weights: Float64Array; cells: Cell[] }[] = [];
+  let frequency = 1;
+  for (let level = 0; level < 5; level++) {
+    const weights = new Float64Array(xs.length);
+    const cells: Cell[] = [];
+    for (let start = 0; start < xs.length;) {
+      const cell = Math.floor(xs[start] * frequency);
+      let end = start;
+      do {
+        const f = xs[end] * frequency - cell;
+        weights[end++] = f * f * (3 - 2 * f);
+      } while (end < xs.length && Math.floor(xs[end] * frequency) === cell);
+      cells.push({ end, left: order[cell & 255], right: order[(cell & 255) + 1] });
+      start = end;
+    }
+    octaves.push({ frequency, weights, cells });
+    frequency *= 2.03;
+  }
+
+  return (y: number) => {
+    row.fill(0);
+    let amplitude = 0.5;
+    for (const { frequency, weights, cells } of octaves) {
+      const pos = y * frequency;
+      const f = pos - Math.floor(pos);
+      const v = f * f * (3 - 2 * f);
+      const offset = Math.floor(pos) & 255;
+      let i = 0;
+      for (const { end, left, right } of cells) {
+        const a = lattice[order[left + offset]];
+        const b = lattice[order[right + offset]];
+        const c = lattice[order[left + offset + 1]];
+        const d = lattice[order[right + offset + 1]];
+        for (; i < end; i++) {
+          const u = weights[i];
+          row[i] += amplitude * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v);
+        }
+      }
+      amplitude *= 0.5;
+    }
+    for (let i = 0; i < row.length; i++) row[i] /= 0.96875;
+    return row;
   };
 }
 
