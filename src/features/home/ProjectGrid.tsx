@@ -361,6 +361,13 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
 
+  function changeQuery(value: string) {
+    // Clearing can be the first interaction after scrolling back to a filter.
+    // Restored cards should enter together, even if the deal has rearmed.
+    grid.current?.setAttribute("data-filtered", "");
+    setQuery(value);
+  }
+
   const haystacks = useMemo(
     () =>
       new Map(projects.map((project) => [project.id, buildHaystack(project)])),
@@ -401,11 +408,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
           type="text"
           className="project-search-input"
           value={query}
-          onChange={(event) => {
-            // Restored cards enter together, even after the query is cleared.
-            grid.current?.setAttribute("data-filtered", "");
-            setQuery(event.target.value);
-          }}
+          onChange={(event) => changeQuery(event.target.value)}
           placeholder="search projects…"
           aria-label="Search projects"
           spellCheck={false}
@@ -420,7 +423,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
               type="button"
               className="project-search-clear"
               onClick={() => {
-                setQuery("");
+                changeQuery("");
                 searchInput.current?.focus();
               }}
               aria-label="Clear search"

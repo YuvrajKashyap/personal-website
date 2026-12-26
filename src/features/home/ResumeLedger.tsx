@@ -2,6 +2,7 @@
 
 import {
   motion,
+  useAnimationControls,
   useMotionValue,
   useSpring,
   useTransform,
@@ -21,8 +22,7 @@ type ResumeLedgerProps = Readonly<{
   roles: readonly ResumeRole[];
 }>;
 
-// The ledger orchestrates the whole section: roles cascade down the rail when
-// it scrolls in and clear together when it leaves — none toggle on their own.
+// The ledger orchestrates the whole section. No role toggles on its own.
 const ledgerVariants = {
   hidden: {},
   visible: {
@@ -193,8 +193,8 @@ function trackSpotlight(event: PointerEvent<HTMLElement>) {
  * Resume-style experience ledger: a scroll-drawn timeline rail with a comet
  * head, nodes that pop as each role reveals, roles that unseal from the rail
  * with a clip-wipe, staggered bullets and skill chips, and a cursor-tracking
- * spotlight per entry. Reveals are driven section-wide: roles cascade in as
- * the section scrolls into view and clear together once it fully leaves.
+ * spotlight per entry. Roles cascade on the approach from above and stay
+ * readable when returning from later chapters.
  */
 export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -203,6 +203,33 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const section = useSectionReveal();
   const sectionDriven = section !== null;
   const scrollYProgress = useRangeProgress(ref, ledgerScrollRange, !shouldReduceMotion);
+  const entrance = useAnimationControls();
+  const phase = useRef<"hidden" | "entering" | "shown">("hidden");
+  useEffect(() => {
+    if (shouldReduceMotion || section === null) {
+      phase.current = "hidden";
+      return;
+    }
+
+    // Use the rail's existing measurement. A jump past its first quarter
+    // can already put several roles on screen ahead of their delays. Finish
+    // the wipe and chips together, including any springs still in flight.
+    const update = (progress: number) => {
+      if (progress >= 0.25 && phase.current !== "shown") {
+        phase.current = "shown";
+        void entrance.start("visible", { type: false });
+      } else if (progress === 0 && !section && phase.current !== "hidden") {
+        phase.current = "hidden";
+        void entrance.start("hidden", { type: false });
+      } else if (section && phase.current === "hidden") {
+        phase.current = "entering";
+        void entrance.start("visible");
+      }
+    };
+    update(scrollYProgress.get());
+    return scrollYProgress.on("change", update);
+  }, [entrance, scrollYProgress, section, shouldReduceMotion]);
+
   // The rail and comet track the scroll exactly. Scroll timelines in
   // globals.css drive them over this same range; elsewhere these values do.
   const native = useScrollTimelineSupport();
@@ -245,9 +272,7 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
       initial={shouldReduceMotion ? false : "hidden"}
       // With reduced motion nothing is driven, so the roles' clip wipe, which
       // MotionConfig does not skip, never runs and every role stays at rest.
-      animate={
-        shouldReduceMotion || !sectionDriven ? undefined : section ? "visible" : "hidden"
-      }
+      animate={shouldReduceMotion || !sectionDriven ? undefined : entrance}
       whileInView={shouldReduceMotion || sectionDriven ? undefined : "visible"}
       viewport={sectionDriven ? undefined : { amount: 0.15, once: false }}
       variants={shouldReduceMotion ? undefined : ledgerVariants}

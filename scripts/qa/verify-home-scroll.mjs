@@ -59,6 +59,18 @@ try {
         return Number(getComputedStyle(card.parentElement).opacity);
       });
       assert.ok(returningOpacity > .95, "last project is visible on return from Contact");
+      // A direct return should not spend several seconds replaying the
+      // earlier roles before revealing the one in the viewport.
+      const roleVisible = await page.locator(".resume-entry").last().evaluate(async entry => {
+        entry.scrollIntoView({ block: "center", behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        const body = getComputedStyle(entry.querySelector(".resume-entry-body"));
+        const skill = entry.querySelector(".resume-entry-skills li");
+        return Number(body.opacity) > .95 &&
+          (!skill || Number(getComputedStyle(skill).opacity) > .95);
+      });
+      assert.ok(roleVisible, "last role and skills are visible on return from Projects");
       await cards.first().scrollIntoViewIfNeeded();
       const search = page.getByRole("textbox", { name: "Search projects" });
       await search.fill("HackUTA");
@@ -69,8 +81,22 @@ try {
       await toggle.tap();
       assert.equal(await cards.locator("button").getAttribute("aria-expanded"), "true");
       assert.match(await cards.locator("a").getAttribute("href"), /github\.com/i);
-      await search.fill("");
+      // Leave Projects with a filter, then return with the search field in
+      // view and the first row still below the midpoint. Clearing should
+      // restore all rows together, even when the stagger has been rearmed.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="false"]');
+      await page.locator(".project-grid").evaluate(grid => {
+        const top = scrollY + grid.getBoundingClientRect().top - innerHeight * .74;
+        scrollTo({ top, behavior: "instant" });
+      });
+      await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="true"]');
+      await page.getByRole("button", { name: "Clear search" }).tap();
       await page.waitForFunction(n => document.querySelectorAll(".project-card").length === n, total);
+      assert.ok(await search.evaluate(input => document.activeElement === input));
+      assert.ok(await cards.last().evaluate(card =>
+        getComputedStyle(card.parentElement).animationDelay.split(",").every(delay => parseFloat(delay) === 0)
+      ), "clearing after a return restores cards without a stagger");
       await cardsVisible();
       assert.equal(await page.locator(".warp-transit").evaluate(el => el.width * el.height), 1);
       if (motion === "no-preference") {

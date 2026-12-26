@@ -300,6 +300,7 @@ The standalone interior pages were removed. Home is the public site, so the imme
 - Dark theme effects use nebula violet, indigo and orchid. Gold stays for UI accents. The spacetime fabric takes two line colors (`--spacetime-line`, `--spacetime-line-deep`) and shifts hue as lines sink into a well. Light theme keeps its ivory and oxblood palette.
 - `.home-chapter-ghost`: each chapter name set huge and hollow behind its content, drifting with a CSS scroll timeline where supported.
 - `ResumeLedger` marks roles inside the middle band of the viewport with `data-focus`; the rest dim, like depth of field.
+- Keep the original role cascade when entering Experience from above. After the rail reaches its first quarter, finish the wipe and skills together so jumping into a later role or returning from Projects never waits for the earlier roles. Rearm once the page is back above the chapter. The reading focus, nodes and rail continue to track the viewport independently.
 - Do not add `mix-blend-mode` or `filter` to the nebula canvases. Both were tried and cut the frame rate badly.
 
 ### Landmarks and handoff (added in the same pass)
