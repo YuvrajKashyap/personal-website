@@ -957,14 +957,36 @@ html:not([data-motion-ready]) .word-reveal-word {
 
 .contact-email-fallback,
 .static-menu,
-html:not([data-motion-ready]) :is(.project-search, .contact-email-magnet, .theme-toggle, .trail-toggle),
+html:not([data-motion-ready]) :is(.theme-toggle, .trail-toggle),
 html:not([data-motion-ready]) .site-navigation-mobile-actions > :not(.static-menu) {
   display: none;
 }
 
-html:not([data-motion-ready]) .contact-email-fallback,
 html:not([data-motion-ready]) .static-menu {
   display: block;
+}
+
+/* Reserve the controls' actual sizes before hydration. Replacing the
+   mailto link and enabling search should never move the scroll path. */
+html:not([data-motion-ready]) :is(.project-search, .contact-email-magnet) {
+  visibility: hidden;
+}
+
+html:not([data-motion-ready]) .contact-email-slot {
+  position: relative;
+}
+
+html:not([data-motion-ready]) .contact-email-fallback {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+}
+
+@media (scripting: none) {
+  html:not([data-motion-ready]) .project-search {
+    display: none;
+  }
 }
 
 .static-menu summary {
@@ -1514,14 +1536,7 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
     --hero-name-shift-y 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
-/* The name with its glow. Each line holds two of these on the same spot, at
-   the low and the high point of the idle glow. Fading one into the other looks
-   like the glow growing, but nothing is repainted while nobody touches it.
-   The two fades always sum to one and are added (plus-lighter), so the letters
-   themselves stay solid throughout. */
 .hero-name-face {
-  --hero-name-radiance: 0;
-
   display: block;
   position: relative;
   background:
@@ -1540,37 +1555,59 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  filter:
-    drop-shadow(
-      0 0
-        calc(
-          8px + (var(--hero-name-radiance) * 4px) +
-            (var(--hero-name-proximity) * 12px)
-        )
-        var(--hero-name-aura)
-    )
-    drop-shadow(
-      0 0
-        calc(
-          22px + (var(--hero-name-radiance) * 8px) +
-            (var(--hero-name-proximity) * 28px)
-        )
-        var(--hero-name-aura)
-    );
-  transition:
-    background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+  transition: background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1);
   -webkit-text-fill-color: transparent;
 }
 
-.hero-name-face-bright {
-  --hero-name-radiance: 1;
-
+/* Draw the ink once. Fade between resting, halfway and close glows instead
+   of blurring the moving highlight on every pointer or scroll frame. Each
+   glow breathes between two static text shadows. Text-shadow uses twice
+   the drop-shadow sigma. The faint last shadow accounts for the old outer
+   filter also blurring the inner glow. */
+.hero-name-glow,
+.hero-name-glow::before,
+.hero-name-glow::after {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  mix-blend-mode: plus-lighter;
+  pointer-events: none;
   user-select: none;
+}
+
+.hero-name-glow {
+  --distance-step: 0;
+  z-index: -1;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  opacity: max(0, 1 - var(--hero-name-proximity) * 2);
+  transition: --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.hero-name-glow-mid {
+  --distance-step: 0.5;
+  opacity: min(var(--hero-name-proximity) * 2, 2 - var(--hero-name-proximity) * 2);
+}
+
+.hero-name-glow-near {
+  --distance-step: 1;
+  opacity: max(0, var(--hero-name-proximity) * 2 - 1);
+}
+
+.hero-name-glow::before,
+.hero-name-glow::after {
+  --hero-name-radiance: 0;
+  --inner-blur: calc(16px + var(--hero-name-radiance) * 8px + var(--distance-step) * 24px);
+  --outer-blur: calc(44px + var(--hero-name-radiance) * 16px + var(--distance-step) * 56px);
+
+  content: attr(data-text);
+  text-shadow:
+    0 0 var(--inner-blur) var(--hero-name-aura),
+    0 0 var(--outer-blur) var(--hero-name-aura),
+    0 0 calc(var(--outer-blur) * 1.08) rgb(240 201 106 / 0.034);
+}
+
+.hero-name-glow::after {
+  --hero-name-radiance: 1;
+  opacity: 0;
 }
 
 /* Cursor-local light layer. Magnetic movement remains proximity-driven. */
@@ -1618,10 +1655,8 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   transition: transform 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
-.hero-name-lockup[data-legacy-transitions] .hero-name-face {
-  transition:
-    background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
-    filter 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+.hero-name-lockup[data-legacy-transitions] .hero-name-glow {
+  transition: opacity 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
 html[data-theme="dark"] .hero-name-lockup {
@@ -1658,23 +1693,17 @@ html[data-theme="light"] .hero-name-face {
     220% 100%;
   background-clip: text;
   -webkit-background-clip: text;
-  filter:
-    drop-shadow(
-      0 0
-        calc(
-          7px + (var(--hero-name-radiance) * 3px) +
-            (var(--hero-name-proximity) * 9px)
-        )
-        rgb(127 29 29 / 0.1)
-    )
-    drop-shadow(
-      0 0
-        calc(
-          18px + (var(--hero-name-radiance) * 6px) +
-            (var(--hero-name-proximity) * 22px)
-        )
-        rgb(185 28 28 / 0.12)
-    );
+}
+
+html[data-theme="light"] .hero-name-glow::before,
+html[data-theme="light"] .hero-name-glow::after {
+  --inner-blur: calc(14px + var(--hero-name-radiance) * 6px + var(--distance-step) * 18px);
+  --outer-blur: calc(36px + var(--hero-name-radiance) * 12px + var(--distance-step) * 44px);
+
+  text-shadow:
+    0 0 var(--inner-blur) rgb(127 29 29 / 0.1),
+    0 0 var(--outer-blur) rgb(185 28 28 / 0.12),
+    0 0 calc(var(--outer-blur) * 1.08) rgb(185 28 28 / 0.008);
 }
 
 /* One breath every 4.8s. Every part is linear in the old shared 0..1 value, so
@@ -1690,11 +1719,15 @@ html[data-theme="light"] .hero-name-face {
     animation: hero-name-sheen-breath 4.8s ease-in-out infinite;
   }
 
-  .hero-name-face {
+  .hero-name-glow::before,
+  .hero-name-glow::after {
+    /* Keep the blurred glyphs rasterized as the hero translates back into
+       view. Promoting only their parent still repaints them on reversal. */
+    will-change: transform;
     animation: hero-name-face-low 4.8s ease-in-out infinite;
   }
 
-  .hero-name-face-bright {
+  .hero-name-glow::after {
     animation-name: hero-name-face-high;
   }
 }
@@ -1741,7 +1774,8 @@ html[data-theme="light"] .hero-name-face {
 
 [data-hero-activity="paused"] .hero-name-lockup::before,
 [data-hero-activity="paused"] .hero-name-lockup::after,
-[data-hero-activity="paused"] .hero-name-face,
+[data-hero-activity="paused"] .hero-name-glow::before,
+[data-hero-activity="paused"] .hero-name-glow::after,
 [data-hero-activity="paused"] .home-scroll-cue-pulse,
 [data-hero-activity="paused"] .home-role-cycle__word,
 [data-hero-activity="paused"] .home-role-cycle__word::after,
@@ -2536,6 +2570,21 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   margin-right: -1.25rem;
 }
 
+@keyframes portrait-drift {
+  from { transform: translateY(30px); }
+  to { transform: translateY(-30px); }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .about-portrait-drift {
+      animation: portrait-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: var(--scroll-from) var(--scroll-to);
+    }
+  }
+}
+
 .about-portrait-frame {
   position: relative;
   overflow: hidden;
@@ -3268,6 +3317,18 @@ html[data-theme="light"] .resume-download:focus-visible {
   );
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* The first pointer entry takes over from this resting pose. Keeping the
+     image mounted also gives keyboard focus an immediate preview. */
+  .project-tile-preview {
+    clip-path: circle(0% at 50% 50%);
+  }
+
+  .project-tile-preview img {
+    transform: perspective(900px) scale(1.18);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .project-tile-preview {
     opacity: 0;
@@ -3547,17 +3608,19 @@ html[data-theme="light"] .resume-download:focus-visible {
 
 @keyframes project-tile-scan {
   from {
-    top: -120%;
+    transform: translateY(0) skewY(-8deg);
   }
 
   to {
-    top: 170%;
+    /* Travel from -120% to 170% on a beam 55% as tall as the card. */
+    transform: translateY(527.272727%) skewY(-8deg);
   }
 }
 
 .project-tile-glare {
   position: absolute;
   inset: 0;
+  background: radial-gradient(340px circle at 50% 50%, rgb(255 244 214 / 0.16), transparent 60%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 280ms ease;
@@ -6358,11 +6421,8 @@ html[data-theme="light"] .page-backdrop-gradient {
   mask-composite: intersect;
 }
 
-/* Hero dive: scrolling away pushes the camera toward the singularity while
-   the copy lifts off. `--dive` is published by HeroDive (0 at rest),
-   directly on each element below, so it needs no inheritance; registering
-   it as non-inherited keeps a scroll frame from restyling the hero's whole
-   subtree. */
+/* Hero dive. Engines without exit-crossing timelines use the same curves
+   with the non-inherited --dive value supplied by HeroDive. */
 @property --dive {
   syntax: "<number>";
   inherits: false;
@@ -6382,6 +6442,39 @@ html[data-theme="light"] .page-backdrop-gradient {
     translate: 0 calc(var(--dive, 0) * -7rem);
     opacity: calc(1 - var(--dive, 0) * 1.7);
   }
+
+  /* From the hero's top reaching the top of the window until its bottom
+     crosses it. This also tracks a hero taller than a short viewport. */
+  @supports (view-timeline-name: --hero-exit) and (animation-range: exit-crossing 0% exit-crossing 100%) {
+    .home-hero,
+    .home-light-hero {
+      view-timeline-name: --hero-exit;
+    }
+
+    .home-hero-media,
+    .home-dark-hero-section,
+    .home-light-hero-section {
+      animation: hero-copy-exit linear both;
+      animation-timeline: --hero-exit;
+      animation-range: exit-crossing 0% exit-crossing 100%;
+    }
+
+    .home-hero-media {
+      animation-name: hero-media-exit;
+    }
+  }
+}
+
+@keyframes hero-media-exit {
+  from { scale: 1; }
+  to { scale: 1.18; }
+}
+
+@keyframes hero-copy-exit {
+  from { translate: 0 0; opacity: 1; }
+  /* 1 - 1.7 * progress first reaches zero here. */
+  58.823529% { opacity: 0; }
+  to { translate: 0 -7rem; opacity: 0; }
 }
 
 /* ------------------------------------------------------------------
@@ -6866,9 +6959,7 @@ html[data-theme="light"] .celestial-comet {
   }
 }
 
-/* In lens mode the chapter names are drawn into the sky by the shader, so
-   the text copies step aside. They keep their layout: the shader reads their
-   boxes every frame to know where to draw. */
+/* Keep each title's layout box for the sky, even when the shader draws it. */
 html[data-sky-titles="on"] .home-chapter-ghost {
   opacity: 0;
 }

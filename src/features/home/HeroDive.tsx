@@ -8,10 +8,8 @@ const DIVE_TARGETS =
   ".home-hero-media, .home-dark-hero-section, .home-light-hero-section";
 
 /**
- * Scroll-linked hero exit. Publishes how far the hero has scrolled away as
- * `--dive` (0 to 1); `globals.css` turns that into the camera pushing toward
- * the singularity while the copy lifts away. Renders nothing visible and
- * stays inert for reduced-motion users.
+ * Fallback for engines without CSS exit-crossing timelines. The normal path
+ * is entirely in globals.css and follows the compositor's scroll position.
  *
  * Kept cheap because it runs on every scroll frame:
  *  - `--dive` is written straight onto the few elements that use it and is
@@ -29,6 +27,8 @@ export function HeroDive() {
     const section = ref.current?.closest("section");
     if (!section) return;
     if (reducedMotion || prefersReducedMotion()) return;
+    if (CSS.supports("view-timeline-name: --hero-exit") &&
+        CSS.supports("animation-range: exit-crossing 0% exit-crossing 100%")) return;
 
     const targets = Array.from(section.querySelectorAll<HTMLElement>(DIVE_TARGETS));
     // The copy lifts and fades as the hero leaves. Without its own layer each

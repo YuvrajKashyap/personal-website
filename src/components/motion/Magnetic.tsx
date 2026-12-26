@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  cancelFrame,
+  frame,
   motion,
   useMotionValue,
   useSpring,
@@ -40,7 +42,6 @@ type MagneticTarget = {
 };
 
 const magneticTargets = new Set<MagneticTarget>();
-let pointerFrame = 0;
 let pointerX = 0;
 let pointerY = 0;
 
@@ -63,8 +64,6 @@ function resetTarget(target: MagneticTarget) {
 }
 
 function updateMagneticTargets() {
-  pointerFrame = 0;
-
   magneticTargets.forEach((target) => {
     let deltaX = pointerX - (target.centerX + target.renderedX.get());
     let deltaY = pointerY - (target.centerY + target.renderedY.get());
@@ -96,12 +95,11 @@ function handlePointerMove(event: PointerEvent) {
   pointerX = event.pageX;
   pointerY = event.pageY;
 
-  if (!pointerFrame) {
-    pointerFrame = window.requestAnimationFrame(updateMagneticTargets);
-  }
+  frame.read(updateMagneticTargets);
 }
 
 function handlePointerLeave() {
+  cancelFrame(updateMagneticTargets);
   magneticTargets.forEach(resetTarget);
 }
 
@@ -130,10 +128,7 @@ function registerTarget(target: MagneticTarget) {
         handlePointerLeave,
       );
 
-      if (pointerFrame) {
-        window.cancelAnimationFrame(pointerFrame);
-        pointerFrame = 0;
-      }
+      cancelFrame(updateMagneticTargets);
     }
   };
 }

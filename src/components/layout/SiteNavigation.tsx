@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AnimatePresence,
-  motion,
-  useMotionValueEvent,
-  useScroll,
-} from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSitePathname } from "@/lib/navigation/site-pathname";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -151,7 +146,6 @@ export function SiteNavigation() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("");
-  const { scrollY } = useScroll();
   const scrolledRef = useRef(false);
   const activeSectionRef = useRef("");
   const sectionThresholdsRef = useRef<Array<{ id: string; scrollY: number }>>(
@@ -232,18 +226,24 @@ export function SiteNavigation() {
     };
   }, [pathname, updateActiveSection]);
 
-  useMotionValueEvent(scrollY, "change", (value) => {
-    const nextScrolled = value > 24;
+  // Navigation uses only the vertical offset. Tracking progress as well
+  // would measure the entire page on every scroll.
+  useEffect(() => {
+    const onScroll = () => {
+      const value = window.scrollY;
+      const nextScrolled = value > 24;
 
-    if (nextScrolled !== scrolledRef.current) {
-      scrolledRef.current = nextScrolled;
-      setScrolled(nextScrolled);
-    }
+      if (nextScrolled !== scrolledRef.current) {
+        scrolledRef.current = nextScrolled;
+        setScrolled(nextScrolled);
+      }
 
-    if (pathname === "/") {
-      updateActiveSection(value);
-    }
-  });
+      if (pathname === "/") updateActiveSection(value);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname, updateActiveSection]);
 
   useEffect(() => {
     if (!isOpen) {

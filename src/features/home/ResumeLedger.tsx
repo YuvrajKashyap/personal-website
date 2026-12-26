@@ -3,7 +3,6 @@
 import {
   motion,
   useMotionValue,
-  useScroll,
   useSpring,
   useTransform,
   type MotionValue,
@@ -11,7 +10,7 @@ import {
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-import { useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
@@ -46,12 +45,12 @@ const entryVariants = {
 const bodyVariants = {
   hidden: {
     opacity: 0,
-    x: -18,
+    transform: "translateX(-18px)",
     clipPath: "inset(0 100% 0 0 round 1rem)",
   },
   visible: {
     opacity: 1,
-    x: 0,
+    transform: "translateX(0px)",
     clipPath: "inset(0 0% 0 0 round 1rem)",
     transition: {
       duration: 1.15,
@@ -64,34 +63,33 @@ const bodyVariants = {
 };
 
 const whenVariants = {
-  hidden: { opacity: 0, x: 16 },
+  hidden: { opacity: 0, transform: "translateX(16px)" },
   visible: {
     opacity: 1,
-    x: 0,
+    transform: "translateX(0px)",
     transition: { duration: 0.85, ease: gravitationalEase },
   },
 };
 
 const chipVariants = {
-  hidden: { opacity: 0, y: 10, scale: 0.92 },
+  hidden: { opacity: 0, transform: "translateY(10px) scale(0.92)" },
   visible: {
     opacity: 1,
-    y: 0,
-    scale: 1,
+    transform: "translateY(0px) scale(1)",
     transition: { type: "spring" as const, stiffness: 340, damping: 20 },
   },
 };
 
 const nodeVariants = {
-  hidden: { scale: 0, opacity: 0 },
+  hidden: { transform: "scale(0)", opacity: 0 },
   visible: {
-    scale: 1,
+    transform: "scale(1)",
     opacity: 1,
     transition: { type: "spring" as const, stiffness: 320, damping: 18 },
   },
 };
 
-/** The same range as the ledger's `useScroll` offsets below. */
+/** Both the rail and its nodes follow these same viewport offsets. */
 const ledgerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
   top - viewport * 0.85,
   bottom - viewport * 0.6,
@@ -204,10 +202,7 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.85", "end 0.6"],
-  });
+  const scrollYProgress = useRangeProgress(ref, ledgerScrollRange, !shouldReduceMotion);
   // The rail and comet track the scroll exactly. Scroll timelines in
   // globals.css drive them over this same range; elsewhere these values do.
   const native = useScrollTimelineSupport();

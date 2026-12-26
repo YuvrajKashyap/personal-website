@@ -1,14 +1,8 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import {
-  AnimatePresence,
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useSpring,
-  useTransform,
-} from "motion/react";
-import {
+  memo,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -16,9 +10,11 @@ import {
   useState,
   useSyncExternalStore,
   type PointerEvent,
+  type Ref,
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { createPreviewMotion } from "@/features/home/project-preview-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
 import { useSectionReveal } from "@/components/motion/SectionRevealContext";
 import { gravitationalEase } from "@/lib/motion/presets";
@@ -30,8 +26,6 @@ type ProjectGridProps = Readonly<{
 // Browsers keep these files for a day. Change this when a preview is replaced
 // under the same name, or returning visitors keep seeing the old one.
 const PREVIEW_VERSION = "2026-12-25";
-
-const TILT_SPRING = { stiffness: 240, damping: 20, mass: 0.55 };
 
 const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 const PROJECT_HOVER_QUALIFICATION_MS = 800;
@@ -66,20 +60,20 @@ const gridVariants = {
   },
 };
 
+// Let the layout wrapper pass the grid stagger through to its own child.
+// Newly restored search results also need a variant parent on first mount.
+const layoutVariants = { hidden: {}, visible: {} };
+
 // Deal-in: each card is stacked flat and tipped away, then unfolds upright from
 // its bottom edge as it settles — a physical "dealt from the deck" cascade.
 const cardVariants = {
   hidden: {
     opacity: 0,
-    y: 88,
-    rotateX: -38,
-    scale: 0.9,
+    transform: "perspective(1100px) translateY(88px) scale(0.9) rotateX(-38deg)",
   },
   visible: {
     opacity: 1,
-    y: 0,
-    rotateX: 0,
-    scale: 1,
+    transform: "perspective(1100px) translateY(0px) scale(1) rotateX(0deg)",
     transition: {
       duration: 0.85,
       ease: gravitationalEase,
@@ -89,64 +83,36 @@ const cardVariants = {
 };
 
 /**
- * The tile's interactive body. It owns every piece of state that changes after
- * mount (pointer kind, hover springs) so that re-renders stay here and
- * never reach the `layout` wrapper in `ProjectTile`. Each wrapper re-render
- * makes motion snapshot layout, which forces a full page layout.
+ * Keep disclosures and hover springs inside the card. Typing in the search
+ * field doesn't need to render every unchanged preview.
  */
-function ProjectTileBody({
+const ProjectTileBody = memo(function ProjectTileBody({
   project,
-}: Readonly<{ project: ProjectTileData }>) {
+  finePointer,
+  shouldReduceMotion,
+}: Readonly<{ project: ProjectTileData; finePointer: boolean; shouldReduceMotion: boolean }>) {
   const coverSrc =
     project.archiveCover ?? `/media/project-previews/${project.slug}.webp?v=${PREVIEW_VERSION}`;
-  const shouldReduceMotion = usePrefersReducedMotion();
-  const finePointer = useFinePointer();
+  const preview = useRef<ReturnType<typeof createPreviewMotion>>(undefined);
   const [expanded, setExpanded] = useState(false);
   const descriptionId = `project-description-${project.slug}`;
   const hoverStartedAtRef = useRef<number | null>(null);
   const hoverQualifiedRef = useRef(false);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasTrackedEngagedHoverRef = useRef(false);
-  const pointerX = useMotionValue(0.5);
-  const pointerY = useMotionValue(0.5);
-  const rotateX = useSpring(
-    useTransform(pointerY, [0, 1], [6, -6]),
-    TILT_SPRING,
-  );
-  const rotateY = useSpring(
-    useTransform(pointerX, [0, 1], [-7, 7]),
-    TILT_SPRING,
-  );
-  const glareX = useTransform(pointerX, (value) => `${value * 100}%`);
-  const glareY = useTransform(pointerY, (value) => `${value * 100}%`);
-  const glare = useMotionTemplate`radial-gradient(340px circle at ${glareX} ${glareY}, rgb(255 244 214 / 0.16), transparent 60%)`;
-
-  // Preview bloom: the screenshot irises open from the exact point the cursor
-  // entered, then drifts against the tilt for depth and settles its zoom.
-  const hover = useSpring(0, { stiffness: 150, damping: 25 });
-  const entryX = useMotionValue(50);
-  const entryY = useMotionValue(50);
-  // 175% guarantees the circle clears the far corner from any entry point,
-  // even while the spring is still settling toward its target.
-  const bloomRadius = useTransform(hover, [0, 1], [0, 175]);
-  const previewClip = useMotionTemplate`circle(${bloomRadius}% at ${entryX}% ${entryY}%)`;
-  const previewShiftX = useSpring(
-    useTransform(pointerX, [0, 1], [9, -9]),
-    TILT_SPRING,
-  );
-  const previewShiftY = useSpring(
-    useTransform(pointerY, [0, 1], [9, -9]),
-    TILT_SPRING,
-  );
-  const previewScale = useTransform(hover, [0, 1], [1.18, 1.06]);
 
   useEffect(() => {
     return () => {
+      preview.current?.destroy();
+      preview.current = undefined;
       if (hoverTimerRef.current) {
         clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
       }
+      hoverQualifiedRef.current = false;
+      hoverStartedAtRef.current = null;
     };
-  }, []);
+  }, [finePointer, shouldReduceMotion]);
 
   function onPointerEnter(event: PointerEvent<HTMLElement>) {
     if (!finePointer) {
@@ -154,9 +120,11 @@ function ProjectTileBody({
     }
 
     const bounds = event.currentTarget.getBoundingClientRect();
-    entryX.set(((event.clientX - bounds.left) / bounds.width) * 100);
-    entryY.set(((event.clientY - bounds.top) / bounds.height) * 100);
-    hover.set(1);
+    preview.current ??= createPreviewMotion(event.currentTarget);
+    preview.current?.enter(
+      (event.clientX - bounds.left) / bounds.width,
+      (event.clientY - bounds.top) / bounds.height,
+    );
 
     hoverStartedAtRef.current = performance.now();
     hoverQualifiedRef.current = false;
@@ -167,17 +135,14 @@ function ProjectTileBody({
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
-    pointerX.set((event.clientX - bounds.left) / bounds.width);
-    pointerY.set((event.clientY - bounds.top) / bounds.height);
+    preview.current?.move(
+      (event.clientX - bounds.left) / bounds.width,
+      (event.clientY - bounds.top) / bounds.height,
+    );
   }
 
   function onPointerLeave() {
-    pointerX.set(0.5);
-    pointerY.set(0.5);
-
-    if (finePointer) {
-      hover.set(0);
-    }
+    preview.current?.leave();
 
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
@@ -211,7 +176,7 @@ function ProjectTileBody({
 
   const tileContent = (
     <>
-      <div className="project-tile-inner" onPointerMove={shouldReduceMotion ? undefined : onPointerMove}>
+      <div className="project-tile-inner" onPointerMove={finePointer && !shouldReduceMotion ? onPointerMove : undefined}>
         <div className="project-tile-thumb" data-category={project.category}>
           {/* At rest the card shows its own cover. The full-card preview below
               takes over on hover. It is the same file, so it costs no extra
@@ -227,35 +192,11 @@ function ProjectTileBody({
           />
           {/* Touch has no hover: the cover above is the whole picture. */}
           {finePointer ? (
-            <motion.span
-              className="project-tile-preview"
-              style={
-                shouldReduceMotion
-                  ? { clipPath: "none" }
-                  : { clipPath: previewClip }
-              }
-              aria-hidden="true"
-            >
-              <motion.img
-                src={coverSrc}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                style={
-                  shouldReduceMotion
-                    ? undefined
-                    : {
-                        x: previewShiftX,
-                        y: previewShiftY,
-                        scale: previewScale,
-                        rotateX,
-                        rotateY,
-                        transformPerspective: 900,
-                      }
-                }
-              />
+            <span className="project-tile-preview" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverSrc} alt="" loading="lazy" decoding="async" />
               <span className="project-tile-preview-scrim" />
-            </motion.span>
+            </span>
           ) : null}
           <span className="project-tile-corner is-tl" aria-hidden="true" />
           <span className="project-tile-corner is-tr" aria-hidden="true" />
@@ -274,11 +215,7 @@ function ProjectTileBody({
           </div>
           <span className="project-tile-scan" aria-hidden="true" />
           {shouldReduceMotion ? null : (
-            <motion.span
-              className="project-tile-glare"
-              style={{ background: glare }}
-              aria-hidden="true"
-            />
+            <span className="project-tile-glare" aria-hidden="true" />
           )}
           {archiveLink && <span className="project-tile-open" aria-hidden="true"><span>↗</span></span>}
         </div>
@@ -336,18 +273,27 @@ function ProjectTileBody({
       </button>
     </div>
   );
-}
+});
 
-function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
-  const shouldReduceMotion = usePrefersReducedMotion();
-
+function ProjectTile({
+  project,
+  order,
+  finePointer,
+  shouldReduceMotion,
+  ref,
+}: Readonly<{
+  project: ProjectTileData;
+  order: readonly ProjectTileData[];
+  finePointer: boolean;
+  shouldReduceMotion: boolean;
+  ref?: Ref<HTMLDivElement>;
+}>) {
   return (
     <motion.div
+      ref={ref}
+      variants={shouldReduceMotion ? undefined : layoutVariants}
       layout={shouldReduceMotion ? false : "position"}
-      animate={shouldReduceMotion ? {
-        opacity: 1, y: 0, rotateX: 0, scale: 1, transition: { duration: 0 },
-      } : undefined}
-      variants={shouldReduceMotion ? undefined : cardVariants}
+      layoutDependency={order}
       exit={
         shouldReduceMotion
           ? { opacity: 0, transition: { duration: 0.15 } }
@@ -358,13 +304,16 @@ function ProjectTile({ project }: Readonly<{ project: ProjectTileData }>) {
               transition: { duration: 0.3, ease: gravitationalEase },
             }
       }
-      style={
-        shouldReduceMotion
-          ? undefined
-          : { transformOrigin: "50% 100%", transformPerspective: 1100 }
-      }
+      style={{ transformOrigin: "50% 100%" }}
     >
-      <ProjectTileBody project={project} />
+      {/* Filtering owns the outer transform. One native transform animation
+          deals in the card without per-frame updates for each axis. */}
+      <motion.div
+        variants={shouldReduceMotion ? undefined : cardVariants}
+        style={{ transformOrigin: "50% 100%" }}
+      >
+        <ProjectTileBody project={project} finePointer={finePointer} shouldReduceMotion={shouldReduceMotion} />
+      </motion.div>
     </motion.div>
   );
 }
@@ -384,6 +333,7 @@ function buildHaystack(project: ProjectTileData) {
 
 export function ProjectGrid({ projects }: ProjectGridProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const finePointer = useFinePointer();
   const section = useSectionReveal();
   const sectionDriven = section !== null;
   const searchInput = useRef<HTMLInputElement>(null);
@@ -469,7 +419,13 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {filtered.map((project) => (
-            <ProjectTile key={project.id} project={project} />
+            <ProjectTile
+              key={project.id}
+              project={project}
+              order={filtered}
+              finePointer={finePointer}
+              shouldReduceMotion={shouldReduceMotion}
+            />
           ))}
         </AnimatePresence>
       </motion.div>

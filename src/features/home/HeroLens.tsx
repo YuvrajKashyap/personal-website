@@ -32,10 +32,15 @@ export function HeroLens() {
     const under = underCanvas?.getContext("2d") ?? null;
     let lensUsable = true;
 
-    let rect = section.getBoundingClientRect();
+    // The hero is first on Home. Only its children scale during the dive,
+    // so its document coordinates stay valid between resizes.
+    let left = 0;
+    let top = 0;
+    let bottom = 0;
+    let scrollX = 0;
+    let scrollY = 0;
     let width = 1;
     let height = 1;
-    let dpr = 1;
     let frame = 0;
     let lastTime = 0;
     let inside = false;
@@ -51,26 +56,37 @@ export function HeroLens() {
     let mirror = false;
 
     const measure = () => {
-      rect = section.getBoundingClientRect();
+      const rect = section.getBoundingClientRect();
+      scrollX = window.scrollX;
+      scrollY = window.scrollY;
+      left = rect.left + scrollX;
+      top = rect.top + scrollY;
+      bottom = rect.bottom + scrollY;
       width = Math.max(1, Math.round(rect.width));
       height = Math.max(1, Math.round(rect.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      mirror = !!underCanvas && getComputedStyle(underCanvas).display !== "none";
       lens.resize(width, height, dpr);
       // Same condition as the baked footage in HeroVideoBackground.
       lens.setIvory(
         section.classList.contains("home-light-hero") &&
           window.matchMedia("(min-width: 768px)").matches,
       );
-      mirror = !!underCanvas && getComputedStyle(underCanvas).display !== "none";
       if (underCanvas && mirror) {
         underCanvas.width = Math.round(width * dpr);
         underCanvas.height = Math.round(height * dpr);
       }
     };
 
+    const image = section.querySelector<HTMLImageElement>("img.home-hero-image");
+    let video: HTMLVideoElement | null = null;
+
     /** The frame to copy: the live video once it has data, else the poster. */
     const source = (): VideoLensSource | null => {
-      const video = section.querySelector<HTMLVideoElement>("video.home-hero-video");
+      // HeroVideoBackground replaces the video at the mobile breakpoint.
+      if (!video?.isConnected) {
+        video = section.querySelector<HTMLVideoElement>("video.home-hero-video");
+      }
       // Copy the video only while the page itself is showing it; until then
       // the poster is what is on screen, so that is what gets bent.
       if (
@@ -81,7 +97,6 @@ export function HeroLens() {
       ) {
         return video;
       }
-      const image = section.querySelector<HTMLImageElement>("img.home-hero-image");
       if (image && image.complete && image.naturalWidth > 0) return image;
       return null;
     };
@@ -97,6 +112,36 @@ export function HeroLens() {
       fit.top = (height - fit.height) / 2;
     };
 
+    const setActive = (active: boolean) => {
+      const next = active ? "true" : "false";
+      if (lensCanvas.dataset.active !== next) lensCanvas.dataset.active = next;
+    };
+
+    const draw = () => {
+      const media = source();
+      if (media) place(media);
+
+      let drawn = false;
+      if (media && theta > 0.6) {
+        drawn = lens.render(media, fit, lensX, lensY, theta, 0.24);
+        if (!drawn) {
+          lensUsable = false;
+          setActive(false);
+          return;
+        }
+        if (lensCanvas.style.visibility) lensCanvas.style.visibility = "";
+      }
+      // Mirror the frame for the layer that replaces the poster (ivory hero).
+      if (drawn && mirror && under && underCanvas) {
+        under.drawImage(lensCanvas, 0, 0, underCanvas.width, underCanvas.height);
+      }
+      // The ivory hero shows the video over the poster only once the video is
+      // playing; say which one was copied so the styles can match that state.
+      const next = media && "videoWidth" in media ? "video" : "image";
+      if (lensCanvas.dataset.source !== next) lensCanvas.dataset.source = next;
+      setActive(drawn);
+    };
+
     const tick = (time: number) => {
       frame = 0;
       const dt = lastTime === 0 ? 0.016 : Math.min(0.05, (time - lastTime) / 1000);
@@ -108,37 +153,28 @@ export function HeroLens() {
       lensY += (pointerY - lensY) * follow;
       theta += ((inside ? size : 0) - theta) * (1 - Math.exp(-dt * 5));
 
-      const media = source();
-      if (media) place(media);
-
-      let drawn = false;
-      if (media && theta > 0.6) {
-        drawn = lens.render(media, fit, lensX, lensY, theta, 0.24);
-        if (!drawn) {
-          lensUsable = false;
-          lensCanvas.dataset.active = "false";
-          return;
-        }
+      // Both heroes clip the media at the section edge. Offscreen, keep
+      // only the shrinking lens's motion for a quick scroll reversal.
+      if (scrollY < bottom) {
+        draw();
+      } else if (!lensCanvas.style.visibility) {
+        // Hide the last frame until we draw again. Otherwise a stale,
+        // full-size lens could show during the dark theme's opacity fade.
+        lensCanvas.style.visibility = "hidden";
       }
-      // Mirror the frame for the layer that replaces the poster (ivory hero).
-      if (drawn && mirror && under && underCanvas) {
-        under.drawImage(lensCanvas, 0, 0, underCanvas.width, underCanvas.height);
-      }
-      // The ivory hero shows the video over the poster only once the video is
-      // playing; say which one was copied so the styles can match that state.
-      lensCanvas.dataset.source = media && "videoWidth" in media ? "video" : "image";
-      lensCanvas.dataset.active = drawn ? "true" : "false";
 
-      if (inside || theta > 0.6) {
+      if (lensUsable && (inside || theta > 0.6)) {
         frame = window.requestAnimationFrame(tick);
       } else {
         lastTime = 0;
-        lensCanvas.dataset.active = "false";
+        setActive(false);
       }
     };
 
     const wake = () => {
-      if (lensUsable && frame === 0) frame = window.requestAnimationFrame(tick);
+      if (lensUsable && !document.hidden && frame === 0) {
+        frame = window.requestAnimationFrame(tick);
+      }
     };
 
     let clientX = 0;
@@ -147,10 +183,10 @@ export function HeroLens() {
 
     /** Places the pointer against the hero as it sits right now. */
     const trackPointer = () => {
-      rect = section.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
-      const nowInside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
+      const x = clientX + scrollX - left;
+      const y = clientY + scrollY - top;
+      const nowInside =
+        scrollY < bottom && x >= 0 && y >= 0 && x <= width && y <= bottom - top;
       if (nowInside && !inside) {
         // Arrive at the cursor instead of sweeping in from the last position.
         if (theta < 1) {
@@ -178,19 +214,36 @@ export function HeroLens() {
     // scroll away from the hero leaves `inside` stuck on and the lens
     // rendering offscreen until the mouse moves again.
     const onScroll = () => {
+      scrollX = window.scrollX;
+      scrollY = window.scrollY;
       if (pointerKnown) trackPointer();
     };
 
     const onLeave = () => {
+      pointerKnown = false;
       inside = false;
     };
 
-    const resizeObserver = new ResizeObserver(measure);
-    measure();
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (frame !== 0) window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (inside || theta > 0.6) {
+        wake();
+      }
+    };
+
+    const resizeObserver = new ResizeObserver(() => {
+      measure();
+      if (pointerKnown) trackPointer();
+    });
+    // The observer also supplies the initial size before paint. Setting
+    // the canvas dimensions twice would allocate its backing store twice.
     resizeObserver.observe(section);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
@@ -198,7 +251,9 @@ export function HeroLens() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
-      lensCanvas.dataset.active = "false";
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      setActive(false);
+      lensCanvas.style.visibility = "";
       lens.dispose();
     };
   }, [reducedMotion]);

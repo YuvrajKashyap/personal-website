@@ -1,5 +1,6 @@
 "use client";
 
+import { cancelFrame, frame } from "motion/react";
 import { useEffect, useRef } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
@@ -27,7 +28,7 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
   }, []);
 
   useEffect(() => {
-    let animationFrame = 0;
+    let pending: PointerEvent | null = null;
 
     const resetInteraction = () => {
       const lockup = lockupRef.current;
@@ -57,52 +58,52 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
       return undefined;
     }
 
-    const handlePointerMove = (event: PointerEvent) => {
-      window.cancelAnimationFrame(animationFrame);
+    const readPointer = () => {
+      const event = pending;
+      const lockup = lockupRef.current;
 
-      animationFrame = window.requestAnimationFrame(() => {
-        const lockup = lockupRef.current;
+      if (!event || !lockup) {
+        return;
+      }
 
-        if (!lockup) {
-          return;
-        }
+      const rect = lockup.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const distance = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+      const maxDistance = Math.max(rect.width * 0.92, 360);
+      const proximity = Math.max(0, Math.min(1, 1 - distance / maxDistance));
+      const localX = Math.max(
+        0,
+        Math.min(1, (event.clientX - rect.left) / rect.width),
+      );
+      const localY = Math.max(
+        0,
+        Math.min(1, (event.clientY - rect.top) / rect.height),
+      );
+      const viewportX = Math.max(
+        0,
+        Math.min(1, event.clientX / window.innerWidth),
+      );
+      const viewportY = Math.max(
+        0,
+        Math.min(1, event.clientY / window.innerHeight),
+      );
+      const isHovered =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      const shiftX = (localX - 0.5) * proximity * 8;
+      const shiftY = (localY - 0.5) * proximity * 6;
 
-        const rect = lockup.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const distance = Math.hypot(event.clientX - centerX, event.clientY - centerY);
-        const maxDistance = Math.max(rect.width * 0.92, 360);
-        const proximity = Math.max(0, Math.min(1, 1 - distance / maxDistance));
-        const localX = Math.max(
-          0,
-          Math.min(1, (event.clientX - rect.left) / rect.width),
-        );
-        const localY = Math.max(
-          0,
-          Math.min(1, (event.clientY - rect.top) / rect.height),
-        );
-        const viewportX = Math.max(
-          0,
-          Math.min(1, event.clientX / window.innerWidth),
-        );
-        const viewportY = Math.max(
-          0,
-          Math.min(1, event.clientY / window.innerHeight),
-        );
-        const isHovered =
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom;
-        const shiftX = (localX - 0.5) * proximity * 8;
-        const shiftY = (localY - 0.5) * proximity * 6;
-
-        // Read every line's box before writing any style, so the frame
-        // costs one style recalc instead of one per line.
-        const lines = Array.from(
-          lockup.querySelectorAll<HTMLElement>(".hero-name-line"),
-          (line) => [line, line.getBoundingClientRect()] as const,
-        );
+      // Read every line's box before writing any style, so the frame
+      // costs one style recalc instead of one per line.
+      const lines = Array.from(
+        lockup.querySelectorAll<HTMLElement>(".hero-name-line"),
+        (line) => [line, line.getBoundingClientRect()] as const,
+      );
+      frame.render(() => {
+        if (event !== pending) return;
         lines.forEach(([line, lineRect]) => {
           const lightX = (event.clientX - lineRect.left) / lineRect.width;
           const lightY = (event.clientY - lineRect.top) / lineRect.height;
@@ -144,8 +145,14 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
       });
     };
 
+    const handlePointerMove = (event: PointerEvent) => {
+      pending = event;
+      frame.read(readPointer);
+    };
+
     const handlePointerOut = (event: PointerEvent) => {
       if (!event.relatedTarget) {
+        pending = null;
         resetInteraction();
       }
     };
@@ -154,7 +161,8 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
     window.addEventListener("pointerout", handlePointerOut, { passive: true });
 
     return () => {
-      window.cancelAnimationFrame(animationFrame);
+      pending = null;
+      cancelFrame(readPointer);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerout", handlePointerOut);
     };
@@ -166,21 +174,18 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
       className={`hero-name-lockup${className ? ` ${className}` : ""}`}
       ref={lockupRef}
     >
-      <span className="visually-hidden">{homeContent.headline.label}</span>
       {homeContent.headline.lines.map((line, index) => (
         <span
           aria-hidden="true"
           className={`hero-name-line${index === 0 ? " hero-name-line-yuvraj" : ""}`}
           key={line}
         >
-          {/* The line at the low and the high point of its idle glow, each
-              painted once; globals.css fades one into the other. */}
           <span className="hero-name-face" data-text={line}>
             {line}
           </span>
-          <span className="hero-name-face hero-name-face-bright" data-text={line}>
-            {line}
-          </span>
+          <span className="hero-name-glow" data-text={line} />
+          <span className="hero-name-glow hero-name-glow-mid" data-text={line} />
+          <span className="hero-name-glow hero-name-glow-near" data-text={line} />
         </span>
       ))}
     </h1>

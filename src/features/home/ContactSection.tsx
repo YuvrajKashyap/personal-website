@@ -280,7 +280,10 @@ export function ContactSection() {
           <HoverWaveText text="get in touch." />
         </motion.h2>
 
-        <motion.div variants={shouldReduceMotion ? undefined : contactLineVariants}>
+        <motion.div
+          className="contact-email-slot"
+          variants={shouldReduceMotion ? undefined : contactLineVariants}
+        >
           <a className="contact-email-fallback focus-ring" href={`mailto:${siteConfig.email}`}>
             <span className="contact-email-address">{siteConfig.email}</span>
           </a>

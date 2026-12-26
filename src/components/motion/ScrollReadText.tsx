@@ -1,78 +1,103 @@
 "use client";
 
-import {
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from "motion/react";
-import { Fragment, useMemo, useRef } from "react";
+import { useSpring, type MotionValue } from "motion/react";
+import { Fragment, useLayoutEffect, useMemo, useRef } from "react";
 
 import { focusStage } from "@/lib/motion/focus-stage";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useRangeProgress, type ScrollRange } from "@/lib/motion/use-scroll-range";
 
 type ScrollReadTextProps = Readonly<{
   className?: string;
   text: string;
 }>;
 
-type ReadWordProps = Readonly<{
-  progress: MotionValue<number>;
-  step: number;
-  start: number;
-  word: string;
-}>;
+const SWEEP_WORDS = 6;
+const ACTIVE_LAYER = "transform, opacity";
+const readingRange: ScrollRange = ({ top }, height) => [
+  top - height * 0.95,
+  top - height * 0.3,
+];
 
-function ReadWord({ progress, step, start, word }: ReadWordProps) {
-  const end = start + step * 6;
-  const t = useTransform(progress, [start, end], [0, 1]);
-  const y = useTransform(t, [0, 1], [12, 0]);
-  const soft = useTransform(t, (value) => focusStage(value).soft);
-  const mid = useTransform(t, (value) => focusStage(value).mid);
-  const sharp = useTransform(t, (value) => focusStage(value).sharp);
-  const glow = useTransform(
-    progress,
-    [start, start + step * 3, end],
-    [0, 1, 0],
+/** One spring drives the whole passage. Cache the four painted copies once. */
+function followRead(root: HTMLElement, progress: MotionValue<number>) {
+  const words = Array.from(
+    root.querySelectorAll<HTMLElement>(".scroll-read-word"),
+    (word) => {
+      const [soft, mid, sharp, glow] = word.querySelectorAll("span");
+      return { word, soft, mid, sharp, glow };
+    },
   );
-  // Only the few words mid-read get their own GPU layers; a word that has not
-  // started or has finished is plain painted text again. While it has a layer,
-  // its fades and lift are composited, so a scroll frame repaints nothing.
-  const layer = useTransform(progress, (value) =>
-    value > start - step && value < end + step ? "transform, opacity" : "auto",
-  );
+  const step = 1 / (words.length + SWEEP_WORDS);
+  let previous = 0;
 
+  const paint = (value: number) => {
+    if (previous === value) return;
+    // Include the one-word layer buffer and everything crossed since the
+    // last update. A jump or reversal still settles every word it passes.
+    const first = Math.floor(Math.min(previous, value) / step) - SWEEP_WORDS - 1;
+    const last = Math.ceil(Math.max(previous, value) / step) + 1;
+    for (let i = Math.max(0, first); i < words.length && i <= last; i++) {
+      const { word, soft, mid, sharp, glow } = words[i];
+      const start = i * step;
+      const end = start + SWEEP_WORDS * step;
+      const active = value > start - step && value < end + step;
+      const wasActive = previous > start - step && previous < end + step;
+      if (active !== wasActive) {
+        const layer = active ? ACTIVE_LAYER : "auto";
+        word.style.willChange = layer;
+        soft.style.willChange = layer;
+        mid.style.willChange = layer;
+        sharp.style.willChange = layer;
+        glow.style.willChange = layer;
+      }
+      if ((previous <= start && value <= start) || (previous >= end && value >= end)) {
+        continue;
+      }
+      const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
+      const focus = focusStage(t);
+      word.style.transform = t === 1 ? "none" : `translateY(${12 * (1 - t)}px)`;
+      soft.style.opacity = String(focus.soft);
+      mid.style.opacity = String(focus.mid);
+      sharp.style.opacity = String(focus.sharp);
+      glow.style.opacity = String(1 - Math.abs(2 * t - 1));
+    }
+    previous = value;
+  };
+
+  paint(progress.get());
+  return progress.on("change", paint);
+}
+
+function ReadWord({ word, first }: Readonly<{ word: string; first: boolean }>) {
+  const willChange = first ? ACTIVE_LAYER : "auto";
   return (
-    <motion.span className="scroll-read-word" style={{ y, willChange: layer }}>
-      <motion.span
+    <span className="scroll-read-word" style={{ willChange, transform: "translateY(12px)" }}>
+      <span
         className="scroll-read-word-soft"
-        style={{ opacity: soft, willChange: layer }}
         aria-hidden="true"
+        style={{ opacity: 0.1, willChange }}
       >
         {word}
-      </motion.span>
-      <motion.span
+      </span>
+      <span
         className="scroll-read-word-mid"
-        style={{ opacity: mid, willChange: layer }}
         aria-hidden="true"
+        style={{ opacity: 0, willChange }}
       >
         {word}
-      </motion.span>
-      <motion.span
-        className="scroll-read-word-base"
-        style={{ opacity: sharp, willChange: layer }}
-      >
+      </span>
+      <span className="scroll-read-word-base" style={{ opacity: 0, willChange }}>
         {word}
-      </motion.span>
-      <motion.span
+      </span>
+      <span
         className="scroll-read-word-glow"
-        style={{ opacity: glow, willChange: layer }}
         aria-hidden="true"
+        style={{ opacity: 0, willChange }}
       >
         {word}
-      </motion.span>
-    </motion.span>
+      </span>
+    </span>
   );
 }
 
@@ -83,7 +108,6 @@ function ReadWord({ progress, step, start, word }: ReadWordProps) {
  * the sweep runs continuously across them.
  */
 export function ScrollReadText({ className, text }: ScrollReadTextProps) {
-  const ref = useRef<HTMLDivElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
   const paragraphs = useMemo(() => {
     const blocks = text
@@ -97,17 +121,6 @@ export function ScrollReadText({ className, text }: ScrollReadTextProps) {
         .reduce((count, prior) => count + prior.length, 0),
     }));
   }, [text]);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.95", "start 0.3"],
-  });
-  // Wheel scrolling is stepped; the spring turns those steps into a smooth,
-  // trailing read so the sweep never stutters.
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 55,
-    damping: 22,
-    mass: 1,
-  });
 
   if (shouldReduceMotion) {
     return (
@@ -121,11 +134,29 @@ export function ScrollReadText({ className, text }: ScrollReadTextProps) {
     );
   }
 
-  const totalWords = paragraphs.reduce(
-    (count, { words }) => count + words.length,
-    0,
+  return (
+    <AnimatedReadText key={text} className={className} text={text} paragraphs={paragraphs} />
   );
-  const step = 1 / (totalWords + 6);
+}
+
+function AnimatedReadText({
+  className,
+  text,
+  paragraphs,
+}: ScrollReadTextProps & {
+  paragraphs: readonly { words: string[]; offset: number }[];
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scrollYProgress = useRangeProgress(ref, readingRange);
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 55,
+    damping: 22,
+    mass: 1,
+  });
+
+  useLayoutEffect(() => {
+    if (ref.current) return followRead(ref.current, smoothProgress);
+  }, [smoothProgress]);
 
   return (
     <div ref={ref} className={`scroll-read-text ${className ?? ""}`}>
@@ -138,12 +169,7 @@ export function ScrollReadText({ className, text }: ScrollReadTextProps) {
         >
           {words.map((word, index) => (
             <Fragment key={`${word}-${index}`}>
-              <ReadWord
-                progress={smoothProgress}
-                step={step}
-                start={(offset + index) * step}
-                word={word}
-              />
+              <ReadWord word={word} first={offset + index === 0} />
               {index < words.length - 1 ? " " : null}
             </Fragment>
           ))}

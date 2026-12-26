@@ -56,7 +56,7 @@ function HeroVideoLayer({
   const requestPlayback = useCallback(() => {
     const video = videoRef.current;
 
-    if (!video || !isInViewRef.current) {
+    if (!video || !isInViewRef.current || document.hidden) {
       return;
     }
 
@@ -87,7 +87,7 @@ function HeroVideoLayer({
       ([entry]) => {
         isInViewRef.current = entry.isIntersecting;
 
-        if (entry.isIntersecting) {
+        if (entry.isIntersecting && !document.hidden) {
           requestPlayback();
         } else {
           video.pause();
@@ -96,7 +96,9 @@ function HeroVideoLayer({
       { threshold: 0.01 },
     );
 
-    observer.observe(video);
+    // The footage scales past the bottom of the hero during its exit.
+    // Use the actual clip boundary, not the oversized video underneath.
+    observer.observe(viewport === "mobile" ? video : video.closest("section") ?? video);
 
     // iOS blocks or pauses autoplay aggressively (Low Power Mode, tab
     // switches) and there is no API to override it — but ANY user gesture
@@ -123,7 +125,11 @@ function HeroVideoLayer({
       window.addEventListener(eventName, retryPlayback, { passive: true });
     }
 
-    document.addEventListener("visibilitychange", retryPlayback);
+    const onVisibilityChange = () => {
+      if (document.hidden) video.pause();
+      else retryPlayback();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pageshow", retryPlayback);
     window.addEventListener("focus", retryPlayback);
 
@@ -140,14 +146,14 @@ function HeroVideoLayer({
         window.removeEventListener(eventName, retryPlayback);
       }
 
-      document.removeEventListener("visibilitychange", retryPlayback);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pageshow", retryPlayback);
       window.removeEventListener("focus", retryPlayback);
       window.clearInterval(retryBurst);
       window.clearTimeout(stopBurst);
       video.pause();
     };
-  }, [requestPlayback]);
+  }, [requestPlayback, viewport]);
 
   return (
     <video
@@ -177,7 +183,7 @@ function HeroVideoLayer({
         // frozen frame with a play glyph is never shown.
         const video = videoRef.current;
 
-        if (!isInViewRef.current || !video || video.ended) {
+        if (!isInViewRef.current || !video || video.ended || document.hidden) {
           return;
         }
 

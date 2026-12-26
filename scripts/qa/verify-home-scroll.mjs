@@ -24,6 +24,15 @@ try {
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("html[data-motion-ready]", { state: "attached" });
       const cards = page.locator(".project-card");
+      const cardsVisible = () => page.waitForFunction(() => {
+        const all = Array.from(document.querySelectorAll(".project-card"));
+        return all.length > 0 && all.every(card => {
+          const entrance = card.parentElement;
+          const layout = entrance.parentElement;
+          return Number(getComputedStyle(entrance).opacity) > .95 &&
+            Number(getComputedStyle(layout).opacity) > .95;
+        });
+      });
       const total = await cards.count();
       assert.ok(total > 1);
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
@@ -39,18 +48,19 @@ try {
         }
       });
       await cards.first().scrollIntoViewIfNeeded();
-      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".project-grid > *")).opacity) > .95);
+      await cardsVisible();
       const search = page.getByRole("textbox", { name: "Search projects" });
       await search.fill("HackUTA");
       await page.waitForFunction(() => document.querySelectorAll(".project-card").length === 1);
       await cards.first().scrollIntoViewIfNeeded();
-      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".project-grid > *")).opacity) > .95);
+      await cardsVisible();
       const toggle = cards.getByRole("button", { name: /expand/i });
       await toggle.tap();
       assert.equal(await cards.locator("button").getAttribute("aria-expanded"), "true");
       assert.match(await cards.locator("a").getAttribute("href"), /github\.com/i);
       await search.fill("");
       await page.waitForFunction(n => document.querySelectorAll(".project-card").length === n, total);
+      await cardsVisible();
       assert.equal(await page.locator(".warp-transit").evaluate(el => el.width * el.height), 1);
       assert.deepEqual(errors, []);
       console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);

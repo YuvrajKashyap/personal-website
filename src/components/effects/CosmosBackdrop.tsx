@@ -114,6 +114,7 @@ export function CosmosBackdrop() {
         : createLensSky(lensCanvas, Math.max(1, ghosts.length));
     let skyLive = sky !== null;
     const titlePad = ghosts.map(() => 0);
+    const titleTop = ghosts.map(() => 0);
     const rects: LensTitleRect[] = ghosts.map(() => ({ x: 0, y: 0, w: 1, h: 1, on: 1 }));
 
     let visible = false;
@@ -126,11 +127,7 @@ export function CosmosBackdrop() {
     // a forced layout. Scroll events fire before animation frames, so this
     // always holds the value a read in the frame would return.
     let scrollY = window.scrollY;
-    // The chapter titles' boxes only change when the page scrolls (their
-    // drift is scroll-driven), resizes, or reflows; any of those sets this,
-    // and the next frame reads the boxes again. Until then the last reading,
-    // and the two titles it found on screen, are still exact.
-    let ghostsMoved = true;
+    let updateSlots = true;
     let slotA = -1;
     let slotB = -1;
     let measuredDpr = 0;
@@ -162,10 +159,25 @@ export function CosmosBackdrop() {
       else delete document.documentElement.dataset.skyTitles;
     };
 
+    // The ghost's view timeline is relative to the clipped .home-sections,
+    // not the document scroller. Its position within that box doesn't change
+    // as the page scrolls. Read layout on reflow, never during a sky frame.
+    const measureTitles = () => {
+      if (!skyLive) return;
+      updateSlots = true;
+      ghosts.forEach((ghost, index) => {
+        const box = ghost.getBoundingClientRect();
+        const pad = titlePad[index];
+        titleTop[index] = box.top + scrollY - pad;
+        const rect = rects[index];
+        rect.x = box.left - pad;
+        rect.w = box.width + pad * 2;
+        rect.h = box.height + pad * 2;
+      });
+    };
+
     const buildTitles = () => {
       if (!sky || !skyLive) return;
-      // Titles in hand and their padding decide what the frame reads.
-      ghostsMoved = true;
       ghosts.forEach((ghost, index) => {
         const made = drawTitle(ghost);
         titlePad[index] = made?.pad ?? 0;
@@ -208,7 +220,6 @@ export function CosmosBackdrop() {
     const measure = () => {
       const rect = host.getBoundingClientRect();
       scrollY = window.scrollY;
-      ghostsMoved = true;
       hostTop = rect.top + scrollY;
       hostHeight = Math.max(1, rect.height);
       const dpr = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.25 : 1.5);
@@ -234,24 +245,15 @@ export function CosmosBackdrop() {
       }
 
       if (sky && skyLive) {
-        // Read the titles' places before anything is written this frame, but
-        // only when they can have moved: reading a box makes the browser
-        // finish pending style and layout first, which on an idle frame is
-        // pure waste (see ghostsMoved).
-        if (ghostsMoved) {
-          ghostsMoved = false;
+        if (updateSlots) {
+          updateSlots = false;
           slotA = -1;
           slotB = -1;
           for (let index = 0; index < ghosts.length; index += 1) {
             if (!sky.hasTitle(index)) continue;
-            const box = ghosts[index].getBoundingClientRect();
-            const pad = titlePad[index];
-            if (box.bottom + pad < 0 || box.top - pad > viewport) continue;
             const rect = rects[index];
-            rect.x = box.left - pad;
-            rect.y = box.top - pad;
-            rect.w = box.width + pad * 2;
-            rect.h = box.height + pad * 2;
+            rect.y = titleTop[index] - scrollY;
+            if (rect.y + rect.h < 0 || rect.y > viewport) continue;
             if (slotA < 0) slotA = index;
             else if (slotB < 0) slotB = index;
           }
@@ -325,12 +327,16 @@ export function CosmosBackdrop() {
     );
 
     const wake = () => {
+      if (!visible || document.hidden) {
+        loop.stop();
+        return;
+      }
       if (reducedMotion.matches) {
         loop.stop();
         frame(0, true);
         return;
       }
-      if (visible && !document.hidden) {
+      if (!loop.isRunning()) {
         lastTime = 0;
         loop.start();
       }
@@ -338,7 +344,7 @@ export function CosmosBackdrop() {
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
-      starfield.setPointer(event.clientX / window.innerWidth, event.clientY / viewport);
+      starfield.setPointer(event.clientX / width, event.clientY / viewport);
       pointerX = event.clientX;
       pointerY = event.clientY;
       if (!pointerSeen) {
@@ -350,26 +356,26 @@ export function CosmosBackdrop() {
       }
     };
 
-    const onResize = () => {
+    const onResize = (entries?: ResizeObserverEntry[]) => {
       measure();
-      buildTitles();
+      // A project search or disclosure changes the length of the page,
+      // but doesn't require rasterizing and uploading all four titles.
+      if (entries?.some(({ target }) => ghosts.some((ghost) => target === ghost))) {
+        buildTitles();
+      }
+      measureTitles();
       wake();
     };
+    const onViewportResize = () => onResize();
 
     // Reduced motion still follows the scroll, just without any animation.
     const onScroll = () => {
       scrollY = window.scrollY;
-      ghostsMoved = true;
+      updateSlots = true;
       if (reducedMotion.matches && visible) frame(0, true);
     };
 
     const resizeObserver = new ResizeObserver(onResize);
-    // A title changing size (fonts landing), or anything reflowing the page
-    // (which changes the document's height), can move the titles without a
-    // scroll.
-    const layoutObserver = new ResizeObserver(() => {
-      ghostsMoved = true;
-    });
     const intersectionObserver = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
       wake();
@@ -378,6 +384,8 @@ export function CosmosBackdrop() {
       paint();
       // The two themes set the titles in different typefaces.
       buildTitles();
+      measure();
+      measureTitles();
       wake();
     });
 
@@ -386,18 +394,20 @@ export function CosmosBackdrop() {
     measure();
     lensX = width / 2;
     lensY = viewport * 0.4;
-    buildTitles();
-    // Web fonts may land after the first draw; redraw the titles once they do.
-    void document.fonts?.ready.then(buildTitles);
+    // One initial resize delivery includes all the titles. A font swap
+    // that changes their dimensions also comes through this observer.
     resizeObserver.observe(host);
-    layoutObserver.observe(document.body);
-    ghosts.forEach((ghost) => layoutObserver.observe(ghost));
+    resizeObserver.observe(document.body);
+    ghosts.forEach((ghost) => {
+      resizeObserver.observe(ghost);
+      if (ghost.parentElement) resizeObserver.observe(ghost.parentElement);
+    });
     intersectionObserver.observe(host);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", onViewportResize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", wake);
@@ -409,10 +419,9 @@ export function CosmosBackdrop() {
       setSkyLive(false);
       sky?.dispose();
       resizeObserver.disconnect();
-      layoutObserver.disconnect();
       intersectionObserver.disconnect();
       themeObserver.disconnect();
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onViewportResize);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", wake);

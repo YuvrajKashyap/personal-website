@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  cancelFrame,
+  frame,
   motion,
   useMotionValueEvent,
   useSpring,
@@ -39,20 +41,17 @@ type PointerSubscriber = (sample: PointerSample | null) => void;
 
 const pointerSubscribers = new Set<PointerSubscriber>();
 let latestPointer: PointerSample | null = null;
-let pointerFrame = 0;
 let detachPointerSource: (() => void) | null = null;
 
 function flushPointerSubscribers() {
-  pointerFrame = 0;
   pointerSubscribers.forEach((subscriber) => subscriber(latestPointer));
 }
 
 function startPointerSource() {
   const onMove = (event: PointerEvent) => {
     latestPointer = { x: event.clientX, y: event.clientY };
-    if (!pointerFrame) {
-      pointerFrame = window.requestAnimationFrame(flushPointerSubscribers);
-    }
+    // Read the tilted mark before Motion or the headline writes styles.
+    frame.read(flushPointerSubscribers);
   };
   const onLeave = () => {
     latestPointer = null;
@@ -65,10 +64,7 @@ function startPointerSource() {
   detachPointerSource = () => {
     window.removeEventListener("pointermove", onMove);
     document.documentElement.removeEventListener("pointerleave", onLeave);
-    if (pointerFrame) {
-      window.cancelAnimationFrame(pointerFrame);
-      pointerFrame = 0;
-    }
+    cancelFrame(flushPointerSubscribers);
     latestPointer = null;
     detachPointerSource = null;
   };

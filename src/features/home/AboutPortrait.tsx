@@ -8,17 +8,37 @@ import {
   useTransform,
 } from "motion/react";
 import Image from "next/image";
-import type { PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 
+import { ParallaxDrift } from "@/components/motion/ParallaxDrift";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 
 const TILT_SPRING = { stiffness: 220, damping: 22, mass: 0.6 };
+const portraitRange: ScrollRange = ({ top, bottom }, height) => [top - height, bottom];
+
+export function AboutPortrait() {
+  const ref = useRef<HTMLDivElement>(null);
+  const native = useScrollTimelineSupport();
+  const reduced = usePrefersReducedMotion();
+  useScrollRange(ref, portraitRange, native && !reduced, "layout");
+
+  if (!native && !reduced) {
+    return <ParallaxDrift range={30}><PortraitFrame /></ParallaxDrift>;
+  }
+  return (
+    <div ref={ref} className="about-portrait-drift">
+      <PortraitFrame />
+    </div>
+  );
+}
 
 /**
  * Interactive portrait: tilts in 3D toward the cursor with a specular glare
  * that tracks the pointer, and settles flat when the pointer leaves.
  */
-export function AboutPortrait() {
+function PortraitFrame() {
   const shouldReduceMotion = usePrefersReducedMotion();
 
   const pointerX = useMotionValue(0.5);

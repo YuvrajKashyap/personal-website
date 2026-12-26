@@ -22,11 +22,13 @@ const containerVariants: Variants = {
   },
 };
 
+// A complete transform lets Motion hand the spring to the browser instead
+// of assembling and writing one transform per glyph on every scroll frame.
 const charVariants: Record<"rise" | "flip", Variants> = {
   rise: {
-    hidden: { y: "0.85em", opacity: 0, filter: "blur(8px)" },
+    hidden: { transform: "translateY(0.85em)", opacity: 0, filter: "blur(8px)" },
     visible: {
-      y: 0,
+      transform: "translateY(0em)",
       opacity: 1,
       filter: "blur(0px)",
       transition: {
@@ -41,10 +43,9 @@ const charVariants: Record<"rise" | "flip", Variants> = {
     },
   },
   flip: {
-    hidden: { rotateX: -95, y: "0.3em", opacity: 0 },
+    hidden: { transform: "translateY(0.3em) rotateX(-95deg)", opacity: 0 },
     visible: {
-      rotateX: 0,
-      y: 0,
+      transform: "translateY(0em) rotateX(0deg)",
       opacity: 1,
       transition: { type: "spring", stiffness: 290, damping: 19, mass: 0.7 },
     },

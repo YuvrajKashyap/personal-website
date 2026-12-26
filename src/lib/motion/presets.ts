@@ -72,6 +72,8 @@ export const blurIn: Variants = {
     opacity: 1,
     filter: "blur(0px)",
     y: 0,
+    // A zero-radius filter can keep the moving portrait in a blur pass.
+    transitionEnd: { filter: "none" },
   },
 };
 

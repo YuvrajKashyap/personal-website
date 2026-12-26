@@ -2,7 +2,6 @@
 
 import {
   motion,
-  useScroll,
   useSpring,
   useTransform,
   useVelocity,
@@ -19,7 +18,7 @@ import {
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-import { useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
+import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 
 const WIDE_QUERY = "(min-width: 900px)";
@@ -315,7 +314,7 @@ function ScrollPathSegment({
       width={geometry.laneWidth}
       height={renderHeight}
       viewBox={`${geometry.laneStart} ${segment.renderStart} ${geometry.laneWidth} ${renderHeight}`}
-      style={{ left: geometry.laneStart, top: segment.renderStart }}
+      style={{ left: lit ? 0 : geometry.laneStart, top: segment.renderStart }}
     >
       <defs>
         <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
@@ -348,6 +347,11 @@ const liftTransform = (y: number) => `translate3d(0, ${y.toFixed(2)}px, 0)`;
 const pathScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
   top + PATH_TOP - viewport / 2,
   bottom - PATH_BOTTOM - viewport / 2,
+];
+
+const nodeRange: ScrollRange = ({ top, bottom }, viewport) => [
+  top - viewport / 2,
+  bottom - viewport / 2,
 ];
 
 /**
@@ -421,14 +425,23 @@ function drivePath(parts: PathParts, geometry: PathGeometry) {
 function ScrollPathScene({
   geometry,
   layer,
-  progress,
-  stretch,
 }: Readonly<{
   geometry: PathGeometry;
   layer: RefObject<HTMLDivElement | null>;
-  progress: MotionValue<number>;
-  stretch: MotionValue<number>;
 }>) {
+  // Mount the scroll subscription and springs only when the animated path
+  // is actually rendered. Narrow screens and still paths need neither.
+  const scrollYProgress = useRangeProgress(layer, nodeRange);
+  const progress = useTransform(scrollYProgress, (value) =>
+    geometry.fracAtY(Math.min(1, Math.max(0, value)) * geometry.height),
+  );
+  const velocity = useVelocity(
+    useSpring(progress, { stiffness: 90, damping: 26, mass: 0.4 }),
+  );
+  const stretch = useSpring(
+    useTransform(velocity, [-0.9, 0, 0.9], [1.5, 1, 1.5]),
+    { stiffness: 320, damping: 28 },
+  );
   const lit = useRef<HTMLDivElement>(null);
   const litContent = useRef<HTMLDivElement>(null);
   const traveler = useRef<HTMLDivElement>(null);
@@ -463,7 +476,12 @@ function ScrollPathScene({
       {segments.map((segment) => (
         <ScrollPathSegment key={segment.start} geometry={geometry} segment={segment} />
       ))}
-      <div ref={lit} className="scroll-path-lit" style={height}>
+      {/* Both moving layers only span the lane already painted by the SVGs. */}
+      <div
+        ref={lit}
+        className="scroll-path-lit"
+        style={{ ...height, left: geometry.laneStart, right: "auto", width: geometry.laneWidth }}
+      >
         <div ref={litContent} className="scroll-path-lit-content" style={height}>
           {segments.map((segment) => (
             <ScrollPathSegment
@@ -532,36 +550,6 @@ export function ScrollPath() {
     getWideServerSnapshot,
   );
   const [geometry, setGeometry] = useState<PathGeometry | null>(null);
-  const geometryRef = useRef<PathGeometry | null>(null);
-  // Motion reads this ref only from its subscribed transform callback.
-  // eslint-disable-next-line react-hooks/refs
-  geometryRef.current = geometry;
-
-  // Progress 0..1 tracks the viewport midpoint across the wrapper, then maps
-  // through the path's y-inverse so the traveler always sits mid-screen.
-  const { scrollYProgress } = useScroll({
-    target: wrapperRef,
-    offset: ["start center", "end center"],
-  });
-  const centerProgress = useTransform(scrollYProgress, (value) => {
-    const currentGeometry = geometryRef.current;
-
-    if (!currentGeometry) {
-      return 0;
-    }
-
-    const centerY = Math.min(1, Math.max(0, value)) * currentGeometry.height;
-    return currentGeometry.fracAtY(centerY);
-  });
-  // Only the nodes lighting up and the halo's stretch read these values; the
-  // traveler and its trail run straight off the scroll (see pathKeyframes).
-  const velocity = useVelocity(
-    useSpring(centerProgress, { stiffness: 90, damping: 26, mass: 0.4 }),
-  );
-  const travelerStretch = useSpring(
-    useTransform(velocity, [-0.9, 0, 0.9], [1.5, 1, 1.5]),
-    { stiffness: 320, damping: 28 },
-  );
 
   useEffect(() => {
     if (!isWide) {
@@ -630,13 +618,7 @@ export function ScrollPath() {
 
   return (
     <div ref={wrapperRef} className="scroll-path-layer" aria-hidden="true">
-      <ScrollPathScene
-        key={`${geometry.width}x${geometry.height}-${Math.round(geometry.total)}`}
-        geometry={geometry}
-        layer={wrapperRef}
-        progress={centerProgress}
-        stretch={travelerStretch}
-      />
+      <ScrollPathScene geometry={geometry} layer={wrapperRef} />
     </div>
   );
 }

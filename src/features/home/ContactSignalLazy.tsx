@@ -12,5 +12,11 @@ export const ContactSignalLazy = dynamic(
     import("@/features/home/ContactSignal").then(
       (module) => module.ContactSignal,
     ),
-  { ssr: false },
+  {
+    ssr: false,
+    // Keep the page height and scroll-linked path stable while the canvas loads.
+    loading: () => (
+      <div className="contact-signal pointer-events-none" aria-hidden="true" />
+    ),
+  },
 );

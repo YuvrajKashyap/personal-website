@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionValue } from "motion/react";
 import { useEffect, type RefObject } from "react";
 
 /** Turns an element's place on the page into the scroll offsets to run between. */
@@ -7,6 +8,77 @@ export type ScrollRange = (
   box: Readonly<{ top: number; bottom: number }>,
   viewport: number,
 ) => readonly [from: number, to: number];
+
+// Match Motion's vertical target offsets. A bounding rect would include
+// in-flight entrance transforms and the portrait's own parallax.
+function layoutBox(element: HTMLElement) {
+  let top = 0;
+  let current: Element | null = element;
+  while (current instanceof HTMLElement && current !== document.documentElement) {
+    top += current.offsetTop;
+    current = current.offsetParent;
+  }
+  return { top, bottom: top + element.clientHeight };
+}
+
+function renderedBox(element: HTMLElement) {
+  const { top, bottom } = element.getBoundingClientRect();
+  return { top: top + window.scrollY, bottom: bottom + window.scrollY };
+}
+
+function observeRange(
+  element: HTMLElement,
+  range: ScrollRange,
+  box: typeof layoutBox,
+  receive: (from: number, to: number) => void,
+) {
+  const measure = () => {
+    receive(...range(box(element), document.documentElement.clientHeight));
+  };
+  // Includes the first measurement, font swaps, filtering and disclosures.
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  observer.observe(document.body);
+  window.addEventListener("resize", measure);
+
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("resize", measure);
+  };
+}
+
+/** For spring-driven effects on Home. Only the page offset changes during a
+ * scroll. Avoid walking every target's offset parents on every frame. */
+export function useRangeProgress(
+  ref: RefObject<HTMLElement | null>,
+  range: ScrollRange,
+  enabled = true,
+) {
+  const progress = useMotionValue(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !enabled) return;
+
+    let start = 0;
+    let span = 0;
+    const update = () => {
+      if (span <= 0) return;
+      const value = Math.min(1, Math.max(0, (window.scrollY - start) / span));
+      if (value !== progress.get()) progress.set(value);
+    };
+    const stop = observeRange(element, range, layoutBox, (from, to) => {
+      start = from;
+      span = to - from;
+      update();
+    });
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      stop();
+      window.removeEventListener("scroll", update);
+    };
+  }, [ref, range, enabled, progress]);
+  return progress;
+}
 
 /**
  * Publishes the stretch of page scroll an element's scroll-timeline animation
@@ -19,30 +91,16 @@ export function useScrollRange(
   ref: RefObject<HTMLElement | null>,
   range: ScrollRange,
   enabled: boolean,
+  box: "rendered" | "layout" = "rendered",
 ) {
   useEffect(() => {
     const element = ref.current;
     if (!element || !enabled) return undefined;
 
-    const measure = () => {
-      const rect = element.getBoundingClientRect();
-      const [from, to] = range(
-        { top: rect.top + window.scrollY, bottom: rect.bottom + window.scrollY },
-        document.documentElement.clientHeight,
-      );
+    const read = box === "layout" ? layoutBox : renderedBox;
+    return observeRange(element, range, read, (from, to) => {
       element.style.setProperty("--scroll-from", `${from.toFixed(2)}px`);
       element.style.setProperty("--scroll-to", `${to.toFixed(2)}px`);
-    };
-
-    // Runs once on observe, then whenever the element or the page resizes.
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(document.body);
-    window.addEventListener("resize", measure);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [ref, range, enabled]);
+    });
+  }, [ref, range, enabled, box]);
 }

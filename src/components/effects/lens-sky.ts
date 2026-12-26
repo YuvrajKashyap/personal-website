@@ -21,23 +21,27 @@
  */
 
 /**
- * A number from 0 to 1 for a cell and a salt. Whole-number steps only, all
- * small enough to be exact in a float, so the vertex shader that places a star
- * and the full shader near the lens always agree on which star it is. (The
- * usual fract() hash rounds differently in the two, and a few stars changed
- * brightness as the lens came near.)
+ * The same five samples decide a star's presence, position, brightness and
+ * tint in both shaders. Compute their common terms once per cell. The old
+ * shuffle added 34*n^2 modulo 289 at each of three steps. Since 34^2 is a
+ * multiple of 289, earlier additions don't affect later squares, and those
+ * squares only need the coordinates modulo 17. Advancing the seed by 20
+ * advances the three inputs by (20,20,40), giving the quadratic below.
+ * Keep integer intermediates exact so stars match at the lens boundary.
  */
 const HASH = `
-float wrap289(float n) {
-  return n - 289.0 * floor((n + 0.5) / 289.0);
+vec2 starSeries(vec2 id, float seed) {
+  vec2 q = id - 17.0 * floor((id + 0.5) / 17.0);
+  float x = q.x + seed;
+  float y = x + q.y;
+  vec3 n = vec3(x, y, y + seed);
+  float base = id.x + id.y + 2.0 * seed + 34.0 * dot(n, n);
+  float slope = 40.0 + 68.0 * dot(n, vec3(20.0, 20.0, 40.0));
+  return vec2(base, slope);
 }
-float shuffle(float n) {
-  return wrap289((34.0 * n + 1.0) * n);
-}
-float hash21(vec2 id, float salt) {
-  float n = shuffle(wrap289(id.x) + salt);
-  n = shuffle(wrap289(n + wrap289(id.y)));
-  return shuffle(wrap289(n + salt)) / 289.0;
+float starSample(vec2 series, float i) {
+  float n = series.x + i * series.y + 81600.0 * i * i;
+  return (n - 289.0 * floor((n + 0.5) / 289.0)) / 289.0;
 }
 `;
 
@@ -77,15 +81,16 @@ vec3 layer(vec2 p, float cell, float seed, float depth) {
   vec2 g = (p - vec2(0.0, uScroll * depth)) / cell;
   vec2 id = floor(g);
   vec2 f = fract(g);
-  float h = hash21(id, seed);
+  vec2 series = starSeries(id, seed);
+  float h = starSample(series, 0.0);
   if (h < 0.56) return vec3(0.0);
-  vec2 c = vec2(hash21(id, seed + 20.0), hash21(id, seed + 40.0)) * 0.5 + 0.25;
+  vec2 c = vec2(starSample(series, 1.0), starSample(series, 2.0)) * 0.5 + 0.25;
   vec2 d = (f - c) * cell;
   // Fast scrolls stretch stars along the direction of travel. The stretch
   // is capped by the cell size so a streak never outgrows its own cell.
   float st = min(uStretch, cell * 0.069);
   float dd = length(vec2(d.x, d.y / (1.0 + st)));
-  float b = pow(hash21(id, seed + 60.0), 5.0);
+  float b = pow(starSample(series, 3.0), 5.0);
   float rad = 0.75 + b * 1.7;
   float tw = 0.8 + 0.2 * sin(uTime * (0.6 + h * 2.4) + h * 40.0);
   float s = smoothstep(rad, 0.0, dd) * (0.3 + b * 1.25) * tw / (1.0 + st * 0.1);
@@ -95,7 +100,7 @@ vec3 layer(vec2 p, float cell, float seed, float depth) {
   // cell edge and no glow can be sliced off by it.
   vec2 e = abs(f - 0.5);
   s *= (1.0 - smoothstep(0.34, 0.5, e.x)) * (1.0 - smoothstep(0.34, 0.5, e.y));
-  float kind = hash21(id, seed + 80.0);
+  float kind = starSample(series, 4.0);
   vec3 tint = vec3(0.78, 0.84, 1.0);
   if (kind > 0.92) tint = vec3(1.0, 0.86, 0.68);
   else if (kind > 0.74) tint = vec3(0.86, 0.78, 1.0);
@@ -199,20 +204,21 @@ ${HASH}
 void main() {
   vec2 origin = vec2(uOffset, uOffset - uScroll * uDepth);
   vec2 id = floor(origin / uCell) + aCell.xy;
-  float h = hash21(id, uSeed);
+  vec2 series = starSeries(id, uSeed);
+  float h = starSample(series, 0.0);
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
   vStar = vec4(0.0);
   vShape = vec4(1.0, 0.0, 0.0, 0.0);
   vTint = vec3(0.0);
   if (h < 0.56) return;
 
-  vec2 c = vec2(hash21(id, uSeed + 20.0), hash21(id, uSeed + 40.0)) * 0.5 + 0.25;
+  vec2 c = vec2(starSample(series, 1.0), starSample(series, 2.0)) * 0.5 + 0.25;
   vec2 star = (id + c) * uCell - origin;
   float st = min(uStretch, uCell * 0.069);
-  float b = pow(hash21(id, uSeed + 60.0), 5.0);
+  float b = pow(starSample(series, 3.0), 5.0);
   float rad = 0.75 + b * 1.7;
   float tw = 0.8 + 0.2 * sin(uTime * (0.6 + h * 2.4) + h * 40.0);
-  float kind = hash21(id, uSeed + 80.0);
+  float kind = starSample(series, 4.0);
   vec3 tint = vec3(0.78, 0.84, 1.0);
   if (kind > 0.92) tint = vec3(1.0, 0.86, 0.68);
   else if (kind > 0.74) tint = vec3(0.86, 0.78, 1.0);
@@ -414,6 +420,7 @@ function link(
   vertexSource: string,
   fragmentSource: string,
   names: readonly string[],
+  attributes: readonly string[] = ["aPosition"],
 ) {
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
@@ -421,6 +428,7 @@ function link(
   if (!vertex || !fragment || !program) return null;
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
+  attributes.forEach((name, index) => gl.bindAttribLocation(program, index, name));
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   // The program keeps them for as long as it needs them.
@@ -461,32 +469,28 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
   const stars = link(gl, STAR_VERTEX, STAR_FRAGMENT, [
     "uRes", "uDpr", "uTime", "uScroll", "uLens", "uTheta", "uStretch", "uLight", "uInk",
     "uCell", "uSeed", "uDepth", "uGain", "uOffset",
-  ]);
+  ], ["aCell"]);
   const lettering = link(gl, TITLE_VERTEX, TITLE_FRAGMENT, [
     "uRes", "uDpr", "uLens", "uTheta", "uOn", "uLight", "uInk", "uTitleInk", "uRect", "uTitle",
   ]);
-  const marks = link(gl, LINE_VERTEX, LINE_FRAGMENT, ["uRes", "uDpr"]);
+  const marks = link(gl, LINE_VERTEX, LINE_FRAGMENT, ["uRes", "uDpr"], [
+    "aLine", "aShape", "aFrom", "aTo",
+  ]);
   if (!near || !stars || !lettering || !marks) return null;
   const programs = [near, stars, lettering, marks];
   const uniform = near.uniforms as Record<UniformName, WebGLUniformLocation | null>;
 
-  /** Points one program's attributes at a buffer, as named, with their sizes in floats. */
-  const attach = (
-    program: WebGLProgram,
-    buffer: WebGLBuffer | null,
-    layout: readonly (readonly [string, number])[],
-  ) => {
+  /** Slots are fixed at link time. Only the marks use more than one vec4. */
+  gl.enableVertexAttribArray(0);
+  let slots = 1;
+  const attach = (buffer: WebGLBuffer | null, size: number, count = 1) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    const stride = layout.reduce((sum, [, size]) => sum + size, 0) * 4;
-    let offset = 0;
-    for (const [name, size] of layout) {
-      const location = gl.getAttribLocation(program, name);
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
-      offset += size * 4;
+    while (slots < count) gl.enableVertexAttribArray(slots++);
+    while (slots > count) gl.disableVertexAttribArray(--slots);
+    const bytes = size * Float32Array.BYTES_PER_ELEMENT;
+    for (let slot = 0; slot < count; slot++) {
+      gl.vertexAttribPointer(slot, size, gl.FLOAT, false, count * bytes, slot * bytes);
     }
-    // A program's attributes fill the first slots; switch off the rest.
-    for (let index = layout.length; index < 4; index += 1) gl.disableVertexAttribArray(index);
   };
 
   // Two triangles over the clip square (or, for a title, over its own box).
@@ -683,7 +687,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
         gl.uniform1f(stars.uniforms.uDepth, depth);
         gl.uniform1f(stars.uniforms.uGain, gain);
         gl.uniform1f(stars.uniforms.uOffset, offset);
-        attach(stars.program, grids[layer].buffer, [["aCell", 4]]);
+        attach(grids[layer].buffer, 4);
         gl.drawArrays(gl.TRIANGLES, 0, grids[layer].count);
       });
 
@@ -692,17 +696,19 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
         [slotA, rectA],
         [slotB, rectB],
       ] as const;
-      attach(lettering.program, square, [["aPosition", 2]]);
-      gl.useProgram(lettering.program);
-      gl.uniform2f(lettering.uniforms.uLens, lensX, lensY);
-      gl.uniform1f(lettering.uniforms.uTheta, theta);
-      gl.activeTexture(gl.TEXTURE0);
-      for (const [slot, rect] of titled) {
-        if (!rect || slot < 0 || !ready[slot]) continue;
-        gl.bindTexture(gl.TEXTURE_2D, titles[slot]);
-        place(rect, lettering.uniforms.uRect);
-        gl.uniform1f(lettering.uniforms.uOn, rect.on);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      attach(square, 2);
+      if (rectA || rectB) {
+        gl.useProgram(lettering.program);
+        gl.uniform2f(lettering.uniforms.uLens, lensX, lensY);
+        gl.uniform1f(lettering.uniforms.uTheta, theta);
+        gl.activeTexture(gl.TEXTURE0);
+        for (const [slot, rect] of titled) {
+          if (!rect || slot < 0 || !ready[slot]) continue;
+          gl.bindTexture(gl.TEXTURE_2D, titles[slot]);
+          place(rect, lettering.uniforms.uRect);
+          gl.uniform1f(lettering.uniforms.uOn, rect.on);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
       }
 
       // 3. The lens itself: replace a box around it with the full shader.
@@ -730,7 +736,6 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
             if (live && rect) place(rect, unit === 0 ? uniform.uRectA : uniform.uRectB);
             gl.uniform1f(unit === 0 ? uniform.uOnA : uniform.uOnB, live && rect ? rect.on : 0);
           });
-          attach(near.program, square, [["aPosition", 2]]);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           gl.disable(gl.SCISSOR_TEST);
         }
@@ -741,7 +746,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(marks.program);
-        attach(marks.program, markBuffer, [["aLine", 4], ["aShape", 4], ["aFrom", 4], ["aTo", 4]]);
+        attach(markBuffer, 4, 4);
         gl.bufferData(
           gl.ARRAY_BUFFER,
           markData.subarray(0, queued * 6 * MARK_FLOATS),
