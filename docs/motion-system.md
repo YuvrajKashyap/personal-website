@@ -345,7 +345,8 @@ The standalone interior pages were removed. Home is the public site, so the imme
 
 - At rest the dark hero is a solid video under a 6% poster (`-settled`), not a 94% video over a solid poster. The pixels are the same; the blend was about half of each hero frame.
 - World glows are painted once by `CelestialBody` (`paintGlow`), sized and coloured by `--glow-size` and `--glow-color` in `globals.css`. The CSS `drop-shadow` is only the fallback, because it was blurred again every time a world turned.
-- Do not switch the `.home-sections` mask off from script once the hero is out of view. It saves about 1 ms a frame, but a fast scroll back up reaches the hero before the script runs and shows a hard line.
+- Never put a mask, filter or opacity on `.home-sections` itself: the whole page then goes through an extra full-screen pass on every frame. The hero-to-page fade lives on the three things that reach into the overlap (see `--home-enter` in `globals.css`). Do not switch such a fade on and off from script either; a fast scroll back up reaches the hero before the script runs and shows a hard line.
+- No `backdrop-filter` on anything at rest and invisible. At `opacity: 0` it is still a full pass per element, per frame.
 - Measure at a real size (about 1707x840 at 1.5x) on an integrated GPU. A 1440x900 window at 1x hides most of the cost.
 
 ### Hero lens and two seam fixes

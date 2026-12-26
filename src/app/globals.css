@@ -2019,17 +2019,72 @@ html[data-theme="light"] .hero-name-face {
   );
 }
 
+/* The incoming scene fades over the hero along one curve: 15% at a quarter of
+   the overlap, 85% at three quarters. One mask on all of `.home-sections` used
+   to do it, which made the browser composite the whole page through an extra
+   full-screen pass on every frame. Only three things reach into the overlap,
+   so each carries the curve itself: the page colour here (its old straight
+   ramp times the curve), the About glow, and the start of the scroll path. */
 @media (min-width: 900px) and (pointer: fine) {
   .home-sections[data-home-variant="dark"] {
-    /* The first chapter's glow extends into the hero overlap. Fade the
-       whole incoming scene so overflow clipping can't cut a line through it. */
-    mask-image: linear-gradient(
-      to bottom,
+    --home-enter: transparent, rgb(0 0 0 / 0.15) 25%, rgb(0 0 0 / 0.85) 75%, black;
+
+    background: linear-gradient(
+      180deg,
       transparent,
-      rgb(0 0 0 / 0.15) calc(var(--home-transition-depth) * 0.25),
-      rgb(0 0 0 / 0.85) calc(var(--home-transition-depth) * 0.75),
-      black var(--home-transition-depth)
+      color-mix(in srgb, var(--home-flow-bg) 1.05%, transparent) calc(var(--home-transition-depth) * 0.125),
+      color-mix(in srgb, var(--home-flow-bg) 3.75%, transparent) calc(var(--home-transition-depth) * 0.25),
+      color-mix(in srgb, var(--home-flow-bg) 12.2%, transparent) calc(var(--home-transition-depth) * 0.375),
+      color-mix(in srgb, var(--home-flow-bg) 25%, transparent) calc(var(--home-transition-depth) * 0.5),
+      color-mix(in srgb, var(--home-flow-bg) 42.2%, transparent) calc(var(--home-transition-depth) * 0.625),
+      color-mix(in srgb, var(--home-flow-bg) 63.75%, transparent) calc(var(--home-transition-depth) * 0.75),
+      color-mix(in srgb, var(--home-flow-bg) 80.9%, transparent) calc(var(--home-transition-depth) * 0.875),
+      var(--home-flow-bg) var(--home-transition-depth)
     );
+  }
+
+  /* The glow starts 9rem above its chapter, and the overlap ends where the
+     chapter begins. The mask reaches past the box to keep the blurred edge. */
+  .home-sections[data-home-variant="dark"] .home-about-chapter::before {
+    mask:
+      linear-gradient(180deg, var(--home-enter)) 50% calc(9rem - var(--home-transition-depth)) /
+        140% var(--home-transition-depth) no-repeat,
+      linear-gradient(black, black) 50% calc(9rem - 1px) / 140% 40rem no-repeat;
+    mask-clip: no-clip;
+  }
+
+  .home-sections[data-home-variant="dark"] .scroll-path-segment[data-first] {
+    mask:
+      linear-gradient(180deg, transparent 0, black 170px),
+      linear-gradient(180deg, var(--home-enter)) 0 0 / 100% var(--home-transition-depth) no-repeat,
+      linear-gradient(black, black) 0 calc(var(--home-transition-depth) - 1px) / 100% 100% no-repeat;
+    mask-composite: intersect, add, add;
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      /* The path's first point sits 6px down (PATH_TOP in ScrollPath). */
+      .home-sections[data-home-variant="dark"] .scroll-path-traveler svg {
+        animation: scroll-path-enter linear both;
+        animation-timeline: scroll(root);
+        animation-range: calc(var(--scroll-from, 0px) - 6px)
+          calc(var(--scroll-from, 0px) - 6px + var(--home-transition-depth));
+      }
+    }
+  }
+}
+
+@keyframes scroll-path-enter {
+  0% {
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.15;
+  }
+
+  75% {
+    opacity: 0.85;
   }
 }
 
