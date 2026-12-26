@@ -176,6 +176,9 @@ export function ContactSignal() {
     const canvas: HTMLCanvasElement = mountedCanvas;
     const ctx: CanvasRenderingContext2D = mountedCtx;
     const reduceMotion = shouldReduceMotion ?? false;
+    const finePointer = window.matchMedia("(pointer: fine)").matches;
+    let mesh: CanvasRenderingContext2D | null | undefined;
+    let meshInset = 0;
 
     const wireframe = buildWireframe();
     const nodes = buildNodes();
@@ -263,6 +266,7 @@ export function ContactSignal() {
       height = bounds.height;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
+      mesh = undefined;
 
       if (reduceMotion) {
         render(0, true);
@@ -520,6 +524,22 @@ export function ContactSignal() {
 
       // --- Wireframe sphere, alpha-bucketed by depth ---
       if (sphereBoot > 0) {
+        // On dense desktop displays, drawing the mesh separately reduced
+        // stalls on the return from Contact. Keep its original resolution.
+        if (mesh === undefined && !once && finePointer && dpr > 1) {
+          const layer = document.createElement("canvas");
+          // The projected radius peaks at 3/sqrt(8) times 30% of the
+          // smaller dimension. Leave room for the bob and the line caps.
+          const size = Math.min(canvas.width, canvas.height);
+          meshInset = Math.max(0, Math.floor(size * 0.15 - 5 * dpr));
+          layer.width = canvas.width - 2 * meshInset;
+          layer.height = canvas.height - 2 * meshInset;
+          mesh = layer.getContext("2d", { willReadFrequently: true });
+          if (mesh) {
+            mesh.lineCap = "round";
+            mesh.lineJoin = "round";
+          }
+        }
         const buckets: Path2D[] = [];
 
         for (let b = 0; b < ALPHA_BUCKETS; b += 1) {
@@ -528,6 +548,7 @@ export function ContactSignal() {
 
         for (const circle of wireframe) {
           let prev = project(circle[0]);
+          let lastBucket = -1;
 
           for (let i = 1; i < circle.length; i += 1) {
             const next = project(circle[i]);
@@ -536,23 +557,38 @@ export function ContactSignal() {
               ALPHA_BUCKETS - 1,
               Math.floor(depth * ALPHA_BUCKETS),
             );
-            buckets[bucket].moveTo(prev.sx, prev.sy);
+            // Consecutive edges at the same depth form one stroke. A round
+            // join covers the same bend as the two overlapping round caps.
+            if (!mesh || bucket !== lastBucket) buckets[bucket].moveTo(prev.sx, prev.sy);
             buckets[bucket].lineTo(next.sx, next.sy);
+            lastBucket = bucket;
             prev = next;
           }
         }
 
-        ctx.strokeStyle = palette.wire;
-        ctx.lineWidth = 1;
+        if (mesh) {
+          mesh.resetTransform();
+          mesh.clearRect(0, 0, mesh.canvas.width, mesh.canvas.height);
+          mesh.setTransform(dpr, 0, 0, dpr, -meshInset, -meshInset);
+          mesh.globalCompositeOperation = palette.composite;
+        }
+        const pen = mesh ?? ctx;
+        pen.strokeStyle = palette.wire;
+        pen.lineWidth = 1;
 
         for (let b = 0; b < buckets.length; b += 1) {
           const depth = (b + 0.5) / ALPHA_BUCKETS;
-          alpha(
-            (0.05 + depth * 0.36) *
-              (1 + flare * 0.9 + spinEnergy * 0.5) *
-              sphereBoot,
-          );
-          ctx.stroke(buckets[b]);
+          const opacity =
+            (0.05 + depth * 0.36) * (1 + flare * 0.9 + spinEnergy * 0.5) * sphereBoot;
+          pen.globalAlpha = Math.min(1, opacity * flicker);
+          pen.stroke(buckets[b]);
+        }
+        if (mesh) {
+          ctx.save();
+          ctx.resetTransform();
+          ctx.globalAlpha = 1;
+          ctx.drawImage(mesh.canvas, meshInset, meshInset);
+          ctx.restore();
         }
       }
 
