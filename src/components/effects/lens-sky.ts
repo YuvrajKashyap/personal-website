@@ -1,3 +1,5 @@
+import { linkPrograms } from "./webgl-programs";
+
 /**
  * Lens sky: the Home starfield as a fragment shader, with the cursor acting
  * as a gravitational lens.
@@ -413,44 +415,6 @@ const UNIFORMS = [
 
 type UniformName = (typeof UNIFORMS)[number];
 
-type Uniforms = Record<string, WebGLUniformLocation | null>;
-
-function link(
-  gl: WebGLRenderingContext,
-  vertexSource: string,
-  fragmentSource: string,
-  names: readonly string[],
-  attributes: readonly string[] = ["aPosition"],
-) {
-  const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  attributes.forEach((name, index) => gl.bindAttribLocation(program, index, name));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  // The program keeps them for as long as it needs them.
-  gl.deleteShader(vertex);
-  gl.deleteShader(fragment);
-  const uniforms: Uniforms = {};
-  for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
-  return { program, uniforms };
-}
-
-function compile(gl: WebGLRenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
   const gl = canvas.getContext("webgl", {
     alpha: true,
@@ -465,19 +429,34 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
     return null;
   }
 
-  const near = link(gl, VERTEX, FRAGMENT, UNIFORMS);
-  const stars = link(gl, STAR_VERTEX, STAR_FRAGMENT, [
-    "uRes", "uDpr", "uTime", "uScroll", "uLens", "uTheta", "uStretch", "uLight", "uInk",
-    "uCell", "uSeed", "uDepth", "uGain", "uOffset",
-  ], ["aCell"]);
-  const lettering = link(gl, TITLE_VERTEX, TITLE_FRAGMENT, [
-    "uRes", "uDpr", "uLens", "uTheta", "uOn", "uLight", "uInk", "uTitleInk", "uRect", "uTitle",
+  const programs = linkPrograms(gl, [
+    { vertex: VERTEX, fragment: FRAGMENT, attributes: ["aPosition"], uniforms: UNIFORMS },
+    {
+      vertex: STAR_VERTEX,
+      fragment: STAR_FRAGMENT,
+      attributes: ["aCell"],
+      uniforms: [
+        "uRes", "uDpr", "uTime", "uScroll", "uLens", "uTheta", "uStretch", "uLight", "uInk",
+        "uCell", "uSeed", "uDepth", "uGain", "uOffset",
+      ],
+    },
+    {
+      vertex: TITLE_VERTEX,
+      fragment: TITLE_FRAGMENT,
+      attributes: ["aPosition"],
+      uniforms: [
+        "uRes", "uDpr", "uLens", "uTheta", "uOn", "uLight", "uInk", "uTitleInk", "uRect", "uTitle",
+      ],
+    },
+    {
+      vertex: LINE_VERTEX,
+      fragment: LINE_FRAGMENT,
+      attributes: ["aLine", "aShape", "aFrom", "aTo"],
+      uniforms: ["uRes", "uDpr"],
+    },
   ]);
-  const marks = link(gl, LINE_VERTEX, LINE_FRAGMENT, ["uRes", "uDpr"], [
-    "aLine", "aShape", "aFrom", "aTo",
-  ]);
-  if (!near || !stars || !lettering || !marks) return null;
-  const programs = [near, stars, lettering, marks];
+  if (!programs) return null;
+  const [near, stars, lettering, marks] = programs;
   const uniform = near.uniforms as Record<UniformName, WebGLUniformLocation | null>;
 
   /** Slots are fixed at link time. Only the marks use more than one vec4. */
@@ -493,22 +472,34 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
     }
   };
 
-  // Two triangles over the clip square (or, for a title, over its own box).
   const square = gl.createBuffer();
+  // One grid of cells per star depth, rebuilt when the canvas changes size.
+  const grids = STAR_LAYERS.map(() => ({ buffer: gl.createBuffer(), count: 0 }));
+  const markBuffer = gl.createBuffer();
+  const titles = Array.from({ length: titleCount }, () => gl.createTexture());
+  const release = () => {
+    for (const texture of titles) gl.deleteTexture(texture);
+    gl.deleteBuffer(square);
+    gl.deleteBuffer(markBuffer);
+    for (const grid of grids) gl.deleteBuffer(grid.buffer);
+    for (const { program } of programs) gl.deleteProgram(program);
+  };
+  if (!square || !markBuffer || grids.some((grid) => !grid.buffer) || titles.some((title) => !title)) {
+    release();
+    return null;
+  }
+
+  // Two triangles over the clip square (or, for a title, over its own box).
   gl.bindBuffer(gl.ARRAY_BUFFER, square);
   gl.bufferData(
     gl.ARRAY_BUFFER,
     new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
     gl.STATIC_DRAW,
   );
-  /** One grid of cells per star depth, rebuilt when the canvas changes size. */
-  const grids = STAR_LAYERS.map(() => ({ buffer: gl.createBuffer(), count: 0 }));
-  const markBuffer = gl.createBuffer();
   const markData = new Float32Array(MAX_MARKS * 6 * MARK_FLOATS);
   let markCount = 0;
 
-  const makeTexture = () => {
-    const texture = gl.createTexture();
+  for (const texture of titles) {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -525,9 +516,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
       gl.UNSIGNED_BYTE,
       new Uint8Array(4),
     );
-    return texture;
-  };
-  const titles = Array.from({ length: titleCount }, makeTexture);
+  }
   const ready = new Array<boolean>(titleCount).fill(false);
 
   gl.disable(gl.DEPTH_TEST);
@@ -758,11 +747,7 @@ export function createLensSky(canvas: HTMLCanvasElement, titleCount: number) {
 
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
-      for (const texture of titles) gl.deleteTexture(texture);
-      gl.deleteBuffer(square);
-      gl.deleteBuffer(markBuffer);
-      for (const grid of grids) gl.deleteBuffer(grid.buffer);
-      for (const { program } of programs) gl.deleteProgram(program);
+      release();
     },
   };
 }

@@ -1,3 +1,5 @@
+import { linkPrograms } from "./webgl-programs";
+
 /**
  * Video lens: redraws a video (or still image) frame through a point-mass
  * gravitational lens. Away from the lens the picture is untouched, so the
@@ -70,18 +72,6 @@ void main() {
 }
 `;
 
-function compile(gl: WebGLRenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 export type VideoLensSource = HTMLVideoElement | HTMLImageElement;
 
 export function createVideoLens(canvas: HTMLCanvasElement) {
@@ -94,38 +84,36 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
   });
   if (!gl) return null;
 
-  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-
+  const programs = linkPrograms(gl, [{
+    vertex: VERTEX,
+    fragment: FRAGMENT,
+    attributes: ["aPosition"],
+    uniforms: ["uRes", "uDpr", "uFit", "uLens", "uTheta", "uRing", "uIvory", "uFrame"],
+  }]);
+  if (!programs) return null;
+  const [{ program, uniforms }] = programs;
   const buffer = gl.createBuffer();
+  const texture = gl.createTexture();
+  if (!buffer || !texture) {
+    gl.deleteBuffer(buffer);
+    gl.deleteTexture(texture);
+    gl.deleteProgram(program);
+    return null;
+  }
+  gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const position = gl.getAttribLocation(program, "aPosition");
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  const uRes = gl.getUniformLocation(program, "uRes");
-  const uDpr = gl.getUniformLocation(program, "uDpr");
-  const uFit = gl.getUniformLocation(program, "uFit");
-  const uLens = gl.getUniformLocation(program, "uLens");
-  const uTheta = gl.getUniformLocation(program, "uTheta");
-  const uRing = gl.getUniformLocation(program, "uRing");
-  const uIvory = gl.getUniformLocation(program, "uIvory");
-  gl.uniform1i(gl.getUniformLocation(program, "uFrame"), 0);
+  const { uRes, uDpr, uFit, uLens, uTheta, uRing, uIvory, uFrame } = uniforms;
+  gl.uniform1i(uFrame, 0);
 
   let height = 1;
   let lost = false;
@@ -244,8 +232,6 @@ export function createVideoLens(canvas: HTMLCanvasElement) {
       gl.deleteTexture(texture);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
-      gl.deleteShader(vertex);
-      gl.deleteShader(fragment);
     },
   };
 }
