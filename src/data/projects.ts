@@ -174,7 +174,6 @@ export const projects = [
       {
         type: "cover",
         src: "/media/projects/legacydiff/orchestration.webp",
-        showOnArchiveCard: true,
         alt: "LegacyDiff Lab showing the orchestrator connected to Behavior, Policy, and Regression specialists and human review",
         theme: "both",
         status: "ready",
@@ -252,7 +251,6 @@ export const projects = [
       {
         type: "cover",
         src: "/media/projects/aws-hack26/technician-console.webp",
-        showOnArchiveCard: true,
         alt: "AWS Hack26 illustrative 3D machining cell with assembly selection and recorded tool-head evidence",
         theme: "both",
         status: "ready",
