@@ -180,6 +180,7 @@ Fallback strategy:
 - Use the still poster when video cannot load.
 - Use the still poster when reduced motion is enabled.
 - Keep the poster visible until video playback is ready.
+- Keep the responsive picture in the initial HTML. Choose the native video poster once the viewport is known so a light desktop or dark tablet avoids fetching a second full-size dark poster for the video. On phones the masked layer uses its CSS poster until hydration. The mobile sources and WebM-first ordering stay in the initial response.
 - Do not rely on video for text readability.
 
 Mobile strategy:

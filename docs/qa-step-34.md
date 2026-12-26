@@ -746,3 +746,45 @@ The counts vary between runs. These are animation callback intervals measured lo
 - Changed `src/components/effects/CelestialBody.tsx`, `celestial-scene.ts`, `cosmos-scene.ts`, added `celestial-scene.test.mts` in the same directory and updated `docs/motion-system.md` and this record.
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff main...HEAD --check` passed. All 41 Node tests passed, including 21,504 row samples compared with the scalar implementation. The two temporary local fixture servers were stopped and the viewport override reset.
 - Deployed only the tracked build inputs from `git archive` with `vercel deploy . --target preview --force --non-interactive --meta perfCommit=6c61748`. Vercel confirmed the [protected preview](https://personal-website-3rzxs4gmq-yuvraj-kashyaps-projects.vercel.app) was ready and separate from production. Authenticated `vercel.cmd curl` checks returned 200 for both Home themes, Mail and the CSS, 308 for the old Projects index and 206 for all three WebM requests. Both Home responses had one name in the heading, eight roles and 24 cards. There was no Git push, merge or production release.
+
+### Scroll path, hero posters and reduced motion at `0244e0d`
+
+I compared the next revision of `perf/smooth-rendering` against `6c61748` with isolated local production builds in the Codex in-app browser. The comparison above against `main` is for `6c61748`. The new measurements here use different conditions and should stay separate.
+
+#### Scroll path and coverage
+
+The old traveler asked an SVG path for positions while measuring the layout, generating keyframes and following a scroll in browsers without scroll timelines. The new lookup samples each rounded cubic in 256 steps per distinct layout. The lookup and SVG use the same controls. Measurements below include instrumentation overhead.
+
+| Check | Earlier SVG position calls | New calls |
+| --- | ---: | ---: |
+| Desktop startup and observation, normal motion | 1,479 (81.7 ms) | 0 |
+| Desktop, reduced motion | 962 | 0 |
+| JS fallback with 16 scroll stops | 496 (73.9 ms) | 0 |
+
+- Across 11 captured paths and 2,742 generated positions, the SVG path strings and vertical coordinates matched. Maximum horizontal change was 0.05 CSS px. The clipping lane at 1,920 px grew one pixel. At the 16 fallback stops horizontal differences were at most 0.01 CSS px.
+- I resized from 1,440 to 900, 1,024, 899, 390, 1,280, 1,920 and back to 1,440 CSS px at a height of 900 and pixel ratio of 1.5. The path disappeared below 900 and returned at desktop widths. Searching for HackUTA, then a query with no matches and then clearing search gave one, zero and 24 cards. Clearing restored the original height of 9,657 px in the dark run.
+- At 1,124 by 591 with reduced motion, the orrery now clears once and sets its two dimensions once. It used to clear 20 times, set dimensions four times and leave a partial or empty frame until Projects came into view. The sum of alpha values on first entry matched in each theme (9,541,117 dark, 5,804,199 light). Changing theme off screen triggered one repaint. With motion enabled the 17 warmup pieces remain.
+- The responsive picture still loads before hydration. The earlier video requested the full dark poster in addition to the picture in light desktop and dark tablet runs (111,086 bytes for the asset). The new version removed the extra video-initiated transfer in those checks. Some traces still contained a second image entry, including a zero-byte entry under load. There is no claim of a fixed byte saving on every request.
+- Verified the mobile WebM at 390 by 844 in light mode and the desktop source at 810 by 1,024 in dark mode and 1,440 by 900 in both themes. The video stopped outside the hero and resumed on return. One heading, no horizontal overflow and the light reduced-motion poster without video were checked.
+
+#### Stress test under high graphics load
+
+I began moving 2.35 screens over 2.6 seconds immediately on the test frame's load event. The pointer, rendering probes and startup work were active at the same time. The order was old dark, new dark, new light, old light.
+
+| Build and theme | Callbacks/s | Longest interval, ms | Over 50 ms |
+| --- | ---: | ---: | ---: |
+| Earlier dark | 3.3 | 1,095.6 | 9 |
+| New dark | 3.9 | 1,062.5 | 10 |
+| New light | 4.2 | 1,041.7 | 11 |
+| Earlier light | 3.3 | 1,333.2 | 9 |
+
+The severe startup pauses remain reproducible under load. Two WebGL context creations in the new light run alone took about 347 and 341 ms. A diagnostic without both shaders still reached a 291.7 ms gap. No visual layers were removed in the preview.
+
+With the site tabs closed, a Windows GPU engine counter still showed 90% utilization on a 3D engine. Ten browser-driven movements on the minimal same-height gradient control without site scripts gave 26 intervals over 50 ms and a 112.5 ms maximum. An earlier control run had no gaps over 34 ms. These observations do not identify the cause on a visitor's machine. They also prevent attributing the entire slowdown to the site. No other programs or system settings were changed. A physical wheel or trackpad recording with frame presentation and a performance trace from the affected browser are still needed to isolate the remaining stalls.
+
+#### Files, checks and preview
+
+- Updated `src/components/motion/ScrollPath.tsx`, added `scroll-curve.ts` and `scroll-curve.test.mts` alongside it, and updated `src/components/effects/Orrery.tsx`, `src/features/home/HeroVideoBackground.tsx`, `src/app/globals.css`, `docs/motion-system.md`, `docs/hero-assets.md` and this record.
+- Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` and `git diff main...HEAD --check`. All passed, including 43 tests. The browser viewport was reset and the test server stopped.
+- Published tracked build inputs from `git archive` with `vercel deploy . --target preview --force --non-interactive --meta perfCommit=0244e0d`. Vercel reported the [preview](https://personal-website-gsbvw8xt7-yuvraj-kashyaps-projects.vercel.app) ready and separate from production. Anonymous `curl.exe` received 302. Authenticated `vercel.cmd curl` requests returned 200 for both Home themes, Mail and stylesheets, 308 for the old Projects index and 206 for all three WebM ranges.
+- Each deployed Home response had the requested cookie theme, one H1 reading YUVRAJ KASHYAP, 24 project cards, eight experience entries, the responsive picture and the phone CSS fallback without an early video poster attribute. I did not push Git changes, merge the branch or deploy to production. `main` remains at `b10b2f9`.

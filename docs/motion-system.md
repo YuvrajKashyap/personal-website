@@ -296,6 +296,7 @@ Rules that still hold: every loop pauses off screen and when the tab is hidden, 
 
 The standalone interior pages were removed. Home is the public site, so the immersion work now lives there.
 
+- `ScrollPath.tsx` shares the cubic controls in `scroll-curve.ts` between the SVG and the traveler. Keep chapter points ordered vertically. Each layout gets one table of horizontal positions and cumulative lengths. Both CSS keyframe generation and the fallback use the table, so neither needs to measure the SVG during motion.
 - `src/components/effects/cosmos-scene.ts` and `CosmosBackdrop.tsx`: deep space behind every Home chapter. Three domain-warped nebula clouds are baked once into small canvases and moved by CSS transforms only; a separate canvas draws a three-depth starfield that twinkles, parallaxes with the scroll, stretches into streaks on fast scrolls, bends around the cursor, and drops an occasional meteor (dark theme only). Mounted once inside `.home-sections`; the stage is `position: fixed` and clipped to that container with `clip-path`.
 - Dark theme effects use nebula violet, indigo and orchid. Gold stays for UI accents. The spacetime fabric takes two line colors (`--spacetime-line`, `--spacetime-line-deep`) and shifts hue as lines sink into a well. Light theme keeps its ivory and oxblood palette.
 - `.home-chapter-ghost`: each chapter name set huge and hollow behind its content, drifting with a CSS scroll timeline where supported.
@@ -372,6 +373,7 @@ The standalone interior pages were removed. Home is the public site, so the imme
 
 ### Project cards and the solar system (2026-11-29)
 
+- In reduced motion, draw the complete orrery once, then redraw only after a size, pixel density, theme or motion setting change. Skip the normal offscreen warmup since each partial draw would clear the still frame. Keep the backing store when a resize notification repeats its current dimensions.
 - Cards at rest show their own cover at full strength (`.project-tile-cover`, 16:10 across the top), which melts into a solid panel behind the title and copy. Until 2026-12-25 the cover was a 26% wash under a dark gradient, and Yuvraj read it as cards that had not loaded. Stack labels always glow (gold in dark, laal in light); he asked for them to be lit without hover.
 - Phone cards stay folded while the page loads. They open by themselves only when scripts are off, or after 5 seconds without them (`project-card-open-fallback`).
 - Touch shows that same card. The full-card preview exists only for a mouse, so there is no in-view switching while scrolling.
