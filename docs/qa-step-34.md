@@ -467,7 +467,7 @@ A separate resize sequence caught a regression in the first preview. Native scro
 
 I repeated the production build, lint, typecheck, 31 Node tests and `node --check scripts/qa/verify-home-scroll.mjs`. The replacement preview used the same tracked inputs with `--meta perfCommit=0ff7960`. Both theme requests and the mail, redirect and video range checks passed again. These were authenticated web requests, with interactive QA performed against the corresponding local build. Physical devices, manual screen reader use and a separate WebKit run were outside the in-app checks.
 
-### Final preview at `50027ba`
+### Resize preview at `50027ba`
 
 Loading at 390 px and expanding to 1,440 px for the first time exposed another issue that also occurred on main. The moving dot could start its animation before the page had set its scroll range. The final change publishes that range as part of the path measurement, before the animation mounts. At 844 px tall the first expansion went from a 301 px vertical error to zero in both themes. Measurements at 900, 1,024 and 1,280 px stayed within 0.1 px of center. At 390 px in light mode I also checked 30 scroll jumps, restoring all 24 cards after filtering and expanding and collapsing a card.
 
@@ -485,3 +485,66 @@ The final 1,440 by 900 check repeated the paired sequence once, with one run per
 There were 58 scroll intervals over 34 ms on main and 27 on the preview. The count over 50 ms went from three to five and the maximum rose from 66.7 to 96 ms during local sweeps. Both runs completed without reported page errors. The branch improved typical pacing while occasional long stalls remain.
 
 The production build, lint, typecheck and 31 Node tests passed again. Vercel reported the deployment with `--meta perfCommit=50027ba` ready. Authenticated requests confirmed both theme cookies worked on Home with HTTP 200, one heading containing the name once, 24 project cards and the updated stylesheet. The mail page returned 200, the old projects route returned 308 and the desktop dark, desktop light and mobile WebM range requests returned 206. The preview remains sign-in protected. The live checks cover HTTP responses. The timing checks used the local production fixtures described above.
+
+### High-density scrolling at `30bc01c`
+
+The gravity well at the bottom of Home was still a bottleneck when the browser rendered more than one device pixel per CSS pixel. In an isolated test, a worker that returned empty frames made the page faster even with the same main-thread scroll code. Hiding the canvas or avoiding its final copy alone did little. I kept the animation, resolution, particles, shading, pointer and pulse. The worker groups the lines by shade in one traversal and requests a reusable CPU-backed surface just for the high-density grid. The browser chooses the backing implementation. At 1x it still draws the lines directly.
+
+Transferring a frame clears the worker's canvas. Only the fractional edges can carry pixels into the next frame. For a 1,425 by 576 CSS px canvas at 1.5x, the old restore copied 1,847,232 pixels per frame. The new one copies 3,001, about 615 times fewer. At an integral backing size it skips the restore entirely. This is one operation within a frame.
+
+The in-app comparison used local production builds at 1,440 by 900 with 1.5x pixel density. The order was baseline dark, branch dark, branch light, baseline light. Each run swept the entire page down and back twice in 4.5 s. After moving to the end for 660 ms, it covered the last 460 px twice in 4.5 s, the last 270 px once in 3 s, then the last 2,100 px twice in 3 s. Curves eased at each reversal. The first paired comparison against the preceding preview at `50027ba` had 118 gaps over 50 ms across the two shorter footer paths and four on the candidate. That trial preceded the 1x rounding guard. Its longest candidate gap was 308.3 ms.
+
+The table compares the rebuilt commit to `main` at `b10b2f9`. The counts include both themes. Intervals, callback rates and p95 use the same definitions as the earlier tables.
+
+| Phase | Callbacks/s main to branch | Mean p95 ms | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full reversals | 37.3 to 45.5 | 50.0 to 37.6 | 57 to 31 | 15 to 6 |
+| Footer | 29.0 to 46.0 | 62.4 to 29.2 | 106 to 9 | 62 to 5 |
+| Slow footer | 30.7 to 48.8 | 56.4 to 27.3 | 77 to 3 | 44 to 0 |
+| Enter and leave footer | 45.9 to 54.2 | 52.1 to 29.2 | 35 to 4 | 16 to 0 |
+
+Across those paths, 275 intervals over 34 ms fell to 47 and 137 over 50 ms fell to 11. The single longest gap increased from 116.7 to 149.7 ms. Actual gravity well frames copied onto the page during the two shorter paths increased from 451 to 563. Both runs reported zero page errors. Host load varied, and during earlier experiments under heavy memory pressure a light-mode reversal paused for about 4.7 seconds. I could not attribute that pause to a particular script. These small paired samples establish neither a hardware-independent rate nor a guarantee against stalls.
+
+### Visual checks and fallback paths
+
+- I compared 60 worker frames in both themes with six canvas sizes, including fractional dimensions and scales from 1x to 2x. The series included a still, scrolling, pointer motion and a pulse. Changing the frame restore alone left all 80,678,870 composited pixels identical. Compared with the previous preview, the new grid changed 93 pixels by more than 10 out of 255 in any RGB channel. The mean maximum channel difference was 0.059. Small antialiasing differences remain.
+- With native scroll timelines unavailable, a separate 4.8 s About sweep went from 15,504 selected layout getter calls on the previous preview to zero. The portrait, progress bar and path matched at 11 stops. Starting narrow and expanding, the traveler stayed centered at 900, 1,024, 1,280 and 1,440 px. A different probe during whole-page jumps traced a burst of document height reads to the existing PostHog client. The analytics configuration is unchanged.
+- All five planet glows reused painted surfaces at wide touch widths. The globe keeps its drag surface with animation enabled. A reduced-motion phone can scroll over the static globe. The light touch and dark reduced-motion fixtures at 390 by 844 each covered 30 jumps, search, restoring all 24 cards, and the touch disclosure.
+
+### First scroll and shader setup at `188ced8`
+
+The sky and video used ten synchronous shader status checks and five program link checks during desktop startup. The shared setup now submits all the programs for each context before reading link status. Failed compilation causes a failed link. The page keeps its existing poster, video and 2D sky fallbacks when setup fails. Partial resources are released on shader, program, texture or buffer allocation failure. Shader source and resolution are unchanged.
+
+I compared four local loads per build against `30bc01c` at 1,440 by 900 and 1.5x. The first group ran previous dark, revised dark, revised light, previous light. The second reversed the build order. Instrumentation wrapped WebGL calls and recorded long animation frames. Mean time in the status queries fell from 55.25 to 30.65 ms. Context creation still took 63.8 and 63.25 ms respectively. The longest attributed script in each startup averaged 210.5 ms before and 189 ms after. This small series includes instrumentation overhead. Individual loads varied, and setup can still block early interaction.
+
+The in-app WebGL comparison matched all 51,998,560 pixels of 24 sky and 24 hero lens frames against the previous preview, across both themes, three sizes and four pointer states. The lens comparison sampled the approved poster sources. A separate temporary mock covered 35 sky and nine video setup failures, context loss, drawing and cleanup. Two new repository tests check submission order, uniform lookup and the fallback on failed allocation or link.
+
+For the repeat against `main` I used the same four high-density scroll paths as above. Deployment was running concurrently with part of this test. No page errors were reported.
+
+| Phase | Callbacks/s main to branch | Mean p95 ms | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full reversals | 39.5 to 47.7 | 45.9 to 33.5 | 54 to 16 | 11 to 1 |
+| Footer | 29.8 to 49.9 | 58.4 to 29.1 | 94 to 6 | 61 to 1 |
+| Slow footer | 27.1 to 44.2 | 58.3 to 25.0 | 58 to 4 | 37 to 3 |
+| Enter and leave footer | 39.2 to 55.8 | 54.3 to 29.1 | 37 to 2 | 22 to 1 |
+
+In this run, 243 gaps over 34 ms fell to 28 and 131 over 50 ms fell to six. The longest gaps were 783 ms on main and 583.3 ms on the branch, both in light mode. This variability matters even though most callbacks arrived sooner.
+
+After the builds, deployments and HTTP checks finished, I repeated the same sequence. The long outliers did not repeat. The longest callback gap in this pass was 80.9 ms on main and 87.5 ms on the branch. The test does not establish the cause of the earlier pauses.
+
+| Phase | Callbacks/s main to branch | Mean p95 ms | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full reversals | 39.2 to 47.3 | 50.1 to 33.4 | 62 to 18 | 18 to 3 |
+| Footer | 30.3 to 49.5 | 58.3 to 25.2 | 103 to 6 | 57 to 1 |
+| Slow footer | 31.0 to 51.5 | 56.3 to 25.1 | 73 to 3 | 51 to 0 |
+| Enter and leave footer | 46.9 to 56.9 | 50.1 to 27.1 | 30 to 3 | 15 to 1 |
+
+This repeat had 268 gaps over 34 ms on main and 30 on the branch. Gaps over 50 ms went from 141 to five. Pooling both runs of the final code gives 272 to 11 over 50 ms, a 96% reduction across these particular paths. No page errors surfaced. In a separate dark desktop and light touch-width check the page height held across 30 jumps each. Each had a single name, no horizontal overflow, a playing hero after return to the top, working search, a working disclosure, restored focus and all 24 cards after clearing.
+
+### Follow-up files, checks and release boundary
+
+- In `src/components/effects/`, I changed `CelestialBody.tsx`, `SpacetimeField.tsx`, `spacetime-scene.ts`, `spacetime.worker.ts`, `lens-sky.ts` and `video-lens.ts`. I added `webgl-programs.ts` and `webgl-programs.test.mts`.
+- In `src/components/motion/`, I changed `ParallaxDrift.tsx`, `ScrollPath.tsx`, `ScrollProgressBar.tsx`, `SiteCursor.tsx`, `cursor-trail-worker-protocol.ts` and `cursor-trail.worker.ts`. The other changes are in `src/lib/motion/use-scroll-range.ts`, `src/features/home/ContactSignal.tsx`, `src/app/globals.css` and this record.
+- I ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Recurse -Filter *.test.mts).FullName` and `git diff --check`. The build, lint, types, script syntax, all 33 tests and whitespace checks passed. The in-app fixtures and mock experiments ran separately from the repository tests. I stopped the temporary servers and reset the browser viewport.
+- I used `git archive` with tracked build inputs and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=188ced8` after the earlier preview at `30bc01c`. Vercel reported both deployments ready. Authenticated `vercel.cmd curl` checks returned HTTP 200 on Home in both themes, a single name in the heading and 24 cards. The stylesheet contained the name glow and touch changes. Mail returned 200, the legacy projects index returned 308 and desktop dark, desktop light and mobile WebM byte ranges returned 206.
+- The [sign-in protected preview](https://personal-website-m8luicpzu-yuvraj-kashyaps-projects.vercel.app) uses `188ced8`. The live verification covers HTTP responses. The timing and visual comparisons used the local builds, without physical device testing. There was no Git push, merge or production release. Switching back to `main` at `b10b2f9` restores the original local version.
