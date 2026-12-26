@@ -3424,19 +3424,23 @@ html[data-theme="light"] .resume-download:focus-visible {
   color: var(--home-flow-border-strong);
 }
 
-.project-tile:is(:hover, :focus-visible) .project-tile-stack li {
-  color: var(--accent-strong, var(--accent));
-  text-shadow: 0 1px 8px rgb(5 6 10 / 0.9);
-}
+/* Hover colors are for a mouse only. They are made for the dark preview, which
+   touch does not have, and a tapped card stays in :hover on a phone. */
+@media (hover: hover) and (pointer: fine) {
+  .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+    color: var(--accent-strong, var(--accent));
+    text-shadow: 0 1px 8px rgb(5 6 10 / 0.9);
+  }
 
-/* Light theme's accent-strong is a dark maroon that vanishes against the
-   preview scrim; use a bright red that stays legible over the image. */
-html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
-  color: #ff7261;
-}
+  /* Light theme's accent-strong is a dark maroon that vanishes against the
+     preview scrim; use a bright red that stays legible over the image. */
+  html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+    color: #ff7261;
+  }
 
-.project-tile:is(:hover, :focus-visible) .project-tile-stack li + li::before {
-  color: rgb(233 228 214 / 0.55);
+  .project-tile:is(:hover, :focus-visible) .project-tile-stack li + li::before {
+    color: rgb(233 228 214 / 0.55);
+  }
 }
 
 .project-tile-thumb-copy strong {
@@ -3456,10 +3460,12 @@ html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-
   transform: translateY(var(--title-shift, 0));
 }
 
-/* Cream only once the dark preview is behind the title. */
-.project-tile:is(:hover, :focus-visible) .project-tile-thumb-copy strong {
-  color: #f8f4e9;
-  text-shadow: 0 1px 18px rgb(5 6 10 / 0.6);
+@media (hover: hover) and (pointer: fine) {
+  /* Cream only once the dark preview is behind the title. */
+  .project-tile:is(:hover, :focus-visible) .project-tile-thumb-copy strong {
+    color: #f8f4e9;
+    text-shadow: 0 1px 18px rgb(5 6 10 / 0.6);
+  }
 }
 
 /* Bracket corners that snap outward on hover */
@@ -7203,16 +7209,18 @@ html[data-theme="light"] .project-tile-stack li + li::before {
   color: rgb(185 28 28 / 0.45);
 }
 
-.project-tile:is(:hover, :focus-visible) .project-tile-stack li {
-  text-shadow:
-    0 0 16px rgb(240 201 106 / 0.6),
-    0 1px 8px rgb(5 6 10 / 0.95);
-}
+@media (hover: hover) and (pointer: fine) {
+  .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+    text-shadow:
+      0 0 16px rgb(240 201 106 / 0.6),
+      0 1px 8px rgb(5 6 10 / 0.95);
+  }
 
-html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
-  text-shadow:
-    0 0 14px rgb(255 114 97 / 0.5),
-    0 1px 8px rgb(5 6 10 / 0.95);
+  html[data-theme="light"] .project-tile:is(:hover, :focus-visible) .project-tile-stack li {
+    text-shadow:
+      0 0 14px rgb(255 114 97 / 0.5),
+      0 1px 8px rgb(5 6 10 / 0.95);
+  }
 }
 
 /* The cover keeps its top third open and goes solid behind the copy, so a
