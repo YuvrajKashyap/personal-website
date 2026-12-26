@@ -384,3 +384,104 @@ Pixel checks against `main` on a phone:
 - Role words: freezing the pulse at ten moments, the rest pose was identical (at most 1/255). The peak differed by at most 40/255 on about 2% of the row, at the glow's anti-aliased edges, and the in-between moments by at most 30/255.
 
 WebKit was available this time. Mid-read About screenshots in both themes showed no stray lines, and the home scroll script passed in WebKit. The load-error script, the home scroll script in Chromium, lint, typecheck and 31 Node tests (including four new ones for `focusStage`) passed. The machine had 60–70% background CPU load during timing, so single runs were noisy. Every comparison above was interleaved.
+
+## December 26, 2026 | Home rendering and scroll pacing
+
+The goal for `perf/smooth-rendering` is continuous movement on a slow wheel, fast fling, jump, and immediate reversal, with the same imagery, typography, hover, reveals, particle field, video and accessible alternatives. The name should have one visible copy, including when styling is delayed. Keep production at its existing revision until explicitly approved.
+
+### Baseline and method
+
+I compared production builds of Home against a clean checkout of `b10b2f9`. An earlier local Turbopack cache had CSS for a different heading structure and produced a doubled name. That stale build is excluded from timing measurements. Both sites ran in the Codex in-app browser using the generated HTML, CSS and JS, with the same local media and unoptimized source images for Next image requests. Timing instrumentation lived in a separate local fixture, outside the shipped app. No custom analytics events were added.
+
+The first desktop series used a 1440 by 900 frame at 1x. Four runs per theme alternated dark and light. After fonts and a 2.8 s warmup, each run swept the pointer for 3.2 s, scrolled through the first 1.75 viewports over 6.4 s, moved to the end in 3.2 s, went back in 1.6 s, reversed across the whole page twice over 4.8 s, then moved around six fixed positions for 3.2 s each. The fixture drove instant scroll positions from elapsed time. A frame below means a requestAnimationFrame interval, which measures browser scheduling and can differ from frames presented by the display. The tail column is the average of per-run p95 intervals. Counts are totals for that row, including all 24 windows per theme in the local sweeps.
+
+| Baseline | Phase | Callbacks/s | Tail ms | Longest ms | Over 34 ms | Over 50 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Dark | Hero pointer | 37.3 | 38.6 | 62.5 | 51 | 3 |
+| Dark | Slow | 43.8 | 36.5 | 70.9 | 91 | 6 |
+| Dark | Down | 43.3 | 40.7 | 95.8 | 61 | 8 |
+| Dark | Up | 46.3 | 41.7 | 70.8 | 25 | 6 |
+| Dark | Reversals | 39.7 | 44.8 | 208.1 | 125 | 21 |
+| Dark | Local sweeps | 56.0 | 29.7 | 104.2 | 89 | 13 |
+| Light | Hero pointer | 36.9 | 37.6 | 62.8 | 50 | 7 |
+| Light | Slow | 44.6 | 35.5 | 75.0 | 85 | 10 |
+| Light | Down | 45.2 | 39.6 | 66.7 | 51 | 8 |
+| Light | Up | 46.3 | 37.5 | 58.4 | 27 | 4 |
+| Light | Reversals | 39.6 | 44.8 | 87.5 | 116 | 25 |
+| Light | Local sweeps | 53.5 | 30.4 | 83.3 | 124 | 17 |
+
+### Preview commit `abc945d`
+
+I ran a fresh, interleaved series against the clean baseline with the method above. Each cycle used main dark, branch dark, branch light, main light. The paired results below use this series only. The earlier baseline had a materially different load on the host. Combining the two would overstate the gain.
+
+| Phase across both themes | Callbacks/s main to branch | Mean p95 ms | Over 34 ms | Over 50 ms | Longest gap ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hero pointer | 45.1 to 56.3 | 29.8 to 29.1 | 24 to 14 | 4 to 0 | 58.3 to 41.7 |
+| Slow | 55.5 to 64.9 | 26.7 to 24.5 | 26 to 15 | 0 to 3 | 41.7 to 54.1 |
+| Down | 56.9 to 62.2 | 28.7 to 25.1 | 9 to 2 | 0 to 0 | 45.9 to 45.7 |
+| Up | 57.8 to 61.6 | 29.2 to 27.1 | 8 to 4 | 0 to 0 | 45.8 to 41.7 |
+| Reversals | 53.0 to 58.3 | 33.3 to 28.7 | 59 to 25 | 3 to 5 | 54.3 to 83.3 |
+| Local sweeps | 67.2 to 70.8 | 23.8 to 21.8 | 43 to 33 | 3 to 3 | 75.2 to 70.7 |
+
+Scroll-only intervals over 34 ms fell from 145 to 79 over equal timed paths. The rarer intervals over 50 ms increased from 6 to 11. The runs showed no page errors or height drift. Timings include other work the browser and OS were doing. They do not support a claim of zero missed frames.
+
+### What changed and what I checked
+
+- The hero now has a single text node per name line. The glow sits on transparent shadows with prepainted blur sizes and the original breath and pointer timings. This approximates the old nested filters. I checked dim and bright states side by side in both themes. A candidate that animated the shadow radius was rejected after the return-to-top stress test.
+- A separate getter probe during 4.8 seconds of steady scrolling around About counted 44,232 reads of offset parents, horizontal and vertical offsets, client dimensions and scroll dimensions on main, and zero for those properties on the branch. The probe wraps DOM getters and adds overhead, so these runs were excluded from the timing table. Resize observers still measure the page. Scrolling still reads the scroll position.
+- At 13 stops from 0 to 4,500 px and back, the portrait offsets, navigation selection and ledger fill matched the original. The portrait now follows a native scroll timeline where available. Its zero-radius blur is released after the reveal. The animated trail occupied a 167 px lane instead of 1,425 px at desktop width. Six traveler positions matched. Search and contact placeholders held the initial page height steady at 9,657 px in dark mode, eliminating 645 px of growth during startup.
+- Across 68 paired WebGL frames at five sizes and both themes, one of 81,038,716 pixels differed, by at most one level out of 255. All 1,252,815 procedural star samples matched. A separate simulated 60 Hz jump away from the hero went from 60 offscreen lens draws to zero. The orrery warm-up replay went from 25,508 to 2,052 canvas operations in dark mode and 24,993 to 2,017 in light mode. These are counts of work, not FPS multipliers.
+- Project hover springs are created on first pointer entry. A test caught that restored cards could stay transparent in an intermediate build. Clearing a one-result search and a zero-result search now restores all 24 cards at full opacity. The preview still opens at the pointer entry point and matches the original tilt, glare and zoom at the test point. The existing home QA script now checks both layers of all cards after restoration.
+- The Vercel preview came from a tracked source archive of the app, its required assets and build inputs. No local environment file, performance probes or source footage were included. Vercel-authenticated HTTP checks verified both theme cookies, a single name in the heading, 24 cards, the new stylesheet, HTTP 200 on /mail, HTTP 308 on /projects and HTTP 206 on the three WebM sources. Anonymous requests still go to Vercel sign-in. The frame timing data comes from the local production builds.
+
+### Continuous sessions and narrow viewports
+
+The 390 by 844 series used the same timed paths, three runs per theme per build and a simulated coarse pointer in the local fixture. The desktop browser still ran at 1x. Mean callbacks per second went from 136.0 to 167.2 during slow scrolling, 143.3 to 153.0 downward, 133.0 to 141.4 upward and 105.7 to 120.4 on reversals. Total scroll gaps over 34 ms increased from 10 to 14, and those over 50 ms went from 1 to 2. This is a mixed result. It does not establish frame delivery or memory use on a physical phone.
+
+For the continuous test I kept each desktop build open in dark mode for 12 rounds with no reload between rounds, first the branch and then main. Each round included 10.2 s of slow movement through the first 1.75 screens, 6.15 s to the bottom, 5.8 s of reversals, a 1.35 s return fling and 4.8 s moving repeatedly across the first screen. I excluded a preliminary run that accidentally took the short path. Both full sessions stayed at 9,657 px tall without page errors.
+
+| Continuous phase | Callbacks/s main to branch | p95 ms main to branch | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Slow | 58.1 to 66.0 | 25.1 to 21.0 | 33 to 25 | 2 to 2 |
+| Cruise | 66.2 to 69.8 | 24.9 to 20.9 | 4 to 2 | 0 to 1 |
+| Reverse | 55.5 to 60.4 | 29.3 to 29.1 | 63 to 45 | 0 to 1 |
+| Fling | 59.5 to 63.0 | 29.2 to 29.0 | 11 to 9 | 1 to 0 |
+| First screen | 52.6 to 59.6 | 29.3 to 25.1 | 29 to 11 | 2 to 0 |
+
+Totals were 140 gaps over 34 ms in 19,887 intervals on main and 92 in 21,928 intervals on the branch. The longest gap rose from 62.5 to 70.7 ms. Browser long animation frame reporting did not attribute that spike to a specific script. The host was not isolated. There were no sustained stalls in either continuous session.
+
+### Files and commands for this pass
+
+- Shared styles in `src/app/globals.css`. Motion helpers in `src/lib/motion/` include `presets.ts` and `use-scroll-range.ts`.
+- In `src/components/`, the changes cover `brand/OrbitalMark.tsx`, `layout/SiteNavigation.tsx`, `effects/CosmosBackdrop.tsx`, `effects/Orrery.tsx`, `effects/lens-sky.ts`, `motion/Magnetic.tsx`, `motion/ScrollPath.tsx`, `motion/ScrollReadText.tsx` and `motion/SplitTextReveal.tsx`.
+- In `src/features/home/`, the changes cover `AboutPortrait.tsx`, `ContactSection.tsx`, `ContactSignalLazy.tsx`, `HeroDive.tsx`, `HeroLens.tsx`, `HeroNameHeadline.tsx`, `HeroVideoBackground.tsx`, `HomeSections.tsx`, `ProjectGrid.tsx`, `ResumeLedger.tsx` and `project-preview-motion.ts`.
+- QA changes are in `scripts/qa/verify-home-scroll.mjs` and this record. The standalone Playwright script was updated. Browser checks in this pass ran in the Codex in-app browser using separate fixtures.
+- I used `git switch -c perf/smooth-rendering`, `git archive`, `npm ci --offline --ignore-scripts --no-fund --no-audit` in the separate baseline workspace, `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Recurse -Filter *.test.mts).FullName`, `git diff --check` and local commits. The production build, lint, types and all 31 Node tests passed. Node warned about module type detection. No dependency versions changed.
+- For the preview I used `vercel project inspect`, `git archive`, `vercel deploy . --target preview --force --non-interactive --meta perfCommit=abc945d`, authenticated Vercel fetches and `vercel.cmd curl` with an explicit preview deployment. No Git push, production deployment or merge was performed.
+
+### Wide view and resize follow-up
+
+At 1,920 by 1,080, with the fixture scaled to fit the in-app browser, the 12 paired passes on `abc945d` showed 67 scroll intervals over 34 ms on main and 46 on the branch. Three intervals exceeded 50 ms on each. The slow pass rose from 59.2 to 66.2 callbacks per second, downward from 59.8 to 67.0, upward from 60.4 to 64.0 and reversals from 53.3 to 59.9. Pointer sweeps on the wide hero averaged 55.6 to 60.5 callbacks per second but increased from 5 to 14 intervals over 34 ms.
+
+A separate resize sequence caught a regression in the first preview. Native scroll animations could hold old keyframes even after the path geometry changed. `0ff7960` recreates the moving DOM layers when the keyframes change, retaining the scroll subscription and spring. The timing tables above predate this follow-up. The 1,440 to 320 to 390 to 768 to 899 to 900 to 1,024 to 1,280 to 1,920 to 1,440 px test then measured zero vertical error to one decimal place at every visible traveler position in each theme, with no horizontal overflow or missing cards. With scripting disabled, the dark desktop and light phone checks found one heading, two single name lines, the email link, all 24 project links and no active search.
+
+I repeated the production build, lint, typecheck, 31 Node tests and `node --check scripts/qa/verify-home-scroll.mjs`. The replacement preview used the same tracked inputs with `--meta perfCommit=0ff7960`. Both theme requests and the mail, redirect and video range checks passed again. These were authenticated web requests, with interactive QA performed against the corresponding local build. Physical devices, manual screen reader use and a separate WebKit run were outside the in-app checks.
+
+### Final preview at `50027ba`
+
+Loading at 390 px and expanding to 1,440 px for the first time exposed another issue that also occurred on main. The moving dot could start its animation before the page had set its scroll range. The final change publishes that range as part of the path measurement, before the animation mounts. At 844 px tall the first expansion went from a 301 px vertical error to zero in both themes. Measurements at 900, 1,024 and 1,280 px stayed within 0.1 px of center. At 390 px in light mode I also checked 30 scroll jumps, restoring all 24 cards after filtering and expanding and collapsing a card.
+
+The final 1,440 by 900 check repeated the paired sequence once, with one run per theme per build. The small sample is a check after the resize fixes. I kept it separate from the longer series.
+
+| Phase | Callbacks/s main to preview | Mean p95 ms | Over 34 ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hero pointer | 45.0 to 56.1 | 31.3 to 25.2 | 3 to 5 | 0 to 0 |
+| Slow | 55.5 to 65.4 | 27.2 to 23.0 | 9 to 6 | 1 to 2 |
+| Down | 55.4 to 63.1 | 29.3 to 25.0 | 5 to 0 | 0 to 0 |
+| Up | 57.7 to 59.4 | 29.2 to 27.2 | 3 to 2 | 0 to 1 |
+| Reversals | 50.5 to 57.8 | 33.5 to 29.2 | 20 to 12 | 0 to 1 |
+| Local sweeps | 66.7 to 70.5 | 24.0 to 21.9 | 21 to 7 | 2 to 1 |
+
+There were 58 scroll intervals over 34 ms on main and 27 on the preview. The count over 50 ms went from three to five and the maximum rose from 66.7 to 96 ms during local sweeps. Both runs completed without reported page errors. The branch improved typical pacing while occasional long stalls remain.
+
+The production build, lint, typecheck and 31 Node tests passed again. Vercel reported the deployment with `--meta perfCommit=50027ba` ready. Authenticated requests confirmed both theme cookies worked on Home with HTTP 200, one heading containing the name once, 24 project cards and the updated stylesheet. The mail page returned 200, the old projects route returned 308 and the desktop dark, desktop light and mobile WebM range requests returned 206. The preview remains sign-in protected. The live checks cover HTTP responses. The timing checks used the local production fixtures described above.
