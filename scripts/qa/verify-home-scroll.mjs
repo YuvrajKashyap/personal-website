@@ -304,6 +304,23 @@ try {
     await pointer.waitForFunction(() => window.initialLens);
     const lens = await pointer.evaluate(() => window.initialLens);
     assert.deepEqual(lens.size, lens.expected, "size the lens before creating its WebGL buffer");
+    // A <source> can change while the browser keeps playing the old file.
+    // Start with decoded footage and check both switches without a reload.
+    const checkHero = expected => pointer.waitForFunction(mode => {
+      const video = document.querySelector(`.home-hero-media-${mode} video`);
+      if (!video || video.readyState < 2 || !video.currentSrc) return false;
+      const file = mode === "light" ? "singularity-loop-light" : "singularity-loop";
+      const path = new URL(video.currentSrc).pathname;
+      return document.documentElement.dataset.theme === mode &&
+        document.querySelector(".home-sections")?.dataset.homeVariant === mode &&
+        document.querySelectorAll("h1").length === 1 &&
+        ["webm", "mp4"].some(ext => path === `/media/hero/${file}.${ext}`);
+    }, expected);
+    await checkHero(theme);
+    for (const next of [theme === "dark" ? "light" : "dark", theme]) {
+      await pointer.getByRole("button", { name: `Switch to ${next} mode` }).click();
+      await checkHero(next);
+    }
     // Jump into a settled role and reverse. Its 520 ms focus fade and
     // timeline pulse should resume while distant rows stay quiet.
     const roles = pointer.locator(".resume-entry");

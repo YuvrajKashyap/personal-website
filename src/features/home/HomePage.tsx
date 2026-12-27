@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ThemeMode } from "@/lib/theme/theme";
 import { getThemeSnapshot, subscribeToTheme } from "@/lib/theme/theme-store";
@@ -33,7 +33,11 @@ export function HomePage({
 
   return (
     <main className={`home-page home-page-${theme}`}>
-      {theme === "dark" ? darkHero : lightHero}
+      {/* Changing <source> alone leaves the previous video playing. Remount
+          the hero so its lens and scroll targets also match the new theme. */}
+      <Fragment key={theme}>
+        {theme === "dark" ? darkHero : lightHero}
+      </Fragment>
       <div className="home-sections" data-home-variant={theme}>
         {children}
       </div>
