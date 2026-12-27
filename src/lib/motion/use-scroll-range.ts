@@ -93,15 +93,17 @@ export function useScrollRange(
   range: ScrollRange,
   enabled: boolean,
   box: "rendered" | "layout" = "rendered",
+  output: RefObject<HTMLElement | null> = ref,
 ) {
   useEffect(() => {
     const element = ref.current;
-    if (!element || !enabled) return undefined;
+    const target = output.current;
+    if (!element || !target || !enabled) return undefined;
 
     const read = box === "layout" ? layoutBox : renderedBox;
     return observeRange(element, range, read, (from, to) => {
-      element.style.setProperty("--scroll-from", `${from.toFixed(2)}px`);
-      element.style.setProperty("--scroll-to", `${to.toFixed(2)}px`);
+      target.style.setProperty("--scroll-from", `${from.toFixed(2)}px`);
+      target.style.setProperty("--scroll-to", `${to.toFixed(2)}px`);
     });
-  }, [ref, range, enabled, box]);
+  }, [ref, range, enabled, box, output]);
 }

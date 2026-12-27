@@ -74,6 +74,26 @@ void main() {
 
 export type VideoLensSource = HTMLVideoElement | HTMLImageElement;
 
+function uploadFrame(gl: WebGLRenderingContext, source: VideoLensSource) {
+  // Chrome can spend an entire interaction converting a decoded WebP to an
+  // RGBA texture on the main thread. Let the canvas do the conversion at
+  // native resolution, once per poster. Video already has a fast upload path.
+  if (!("videoWidth" in source) && typeof OffscreenCanvas !== "undefined") {
+    try {
+      const surface = new OffscreenCanvas(source.naturalWidth, source.naturalHeight);
+      const context = surface.getContext("2d", { alpha: false });
+      if (context) {
+        context.drawImage(source, 0, 0);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, surface);
+        return;
+      }
+    } catch {
+      // The browser may support 2D offscreen drawing but not the WebGL copy.
+    }
+  }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+}
+
 export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const gl = canvas.getContext("webgl", {
     alpha: false,
@@ -178,8 +198,10 @@ export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSi
     resize(width: number, nextHeight: number, dpr: number) {
       height = nextHeight;
       stale = true;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const pixelsWide = Math.round(width * dpr);
+      const pixelsHigh = Math.round(height * dpr);
+      if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+      if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, width, height);
       gl.uniform1f(uDpr, dpr);
@@ -205,7 +227,7 @@ export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSi
       const stamp = "currentTime" in source ? videoStamp(source) : source.currentSrc;
       if (source !== uploadedSource || stamp !== uploadedStamp) {
         try {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          uploadFrame(gl, source);
         } catch {
           unwatch();
           uploadedSource = null;

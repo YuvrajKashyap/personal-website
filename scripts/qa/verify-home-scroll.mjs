@@ -36,6 +36,7 @@ try {
       const total = await cards.count();
       assert.ok(total > 1);
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+      assert.equal(await page.locator("h1").count(), 1);
 
       // Move multiple screens per frame, reversing through the entire archive.
       await page.evaluate(async () => {
@@ -120,6 +121,21 @@ try {
             const middle = document.documentElement.clientHeight / 2;
             return Math.abs(rect.top + rect.height / 2 - middle) < 2 &&
               Math.abs(trail.getBoundingClientRect().bottom - middle) < 2;
+          });
+          // The rail receives CSS offsets based on the ledger, whose height
+          // changes as role descriptions wrap at different widths.
+          await page.waitForFunction(() => {
+            const active = document.querySelector('.nav-capsule [aria-current="page"]');
+            if (active?.hash !== "#home-experience-preview") return false;
+            if (!CSS.supports("animation-timeline: view()")) return true;
+            const ledger = document.querySelector(".resume-ledger").getBoundingClientRect();
+            const rail = document.querySelector(".resume-rail");
+            const style = getComputedStyle(rail);
+            const from = parseFloat(style.getPropertyValue("--scroll-from"));
+            const to = parseFloat(style.getPropertyValue("--scroll-to"));
+            const height = document.documentElement.clientHeight;
+            return Math.abs(from - (ledger.top + scrollY - height * .85)) < 1 &&
+              Math.abs(to - (ledger.bottom + scrollY - height * .6)) < 1;
           });
         }
         await page.setViewportSize({ width: 390, height: 844 });

@@ -164,7 +164,9 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   // The rail and comet track the scroll exactly. Scroll timelines in
   // globals.css drive them over this same range; elsewhere these values do.
   const native = useScrollTimelineSupport();
-  useScrollRange(ref, ledgerScrollRange, native && !shouldReduceMotion);
+  // Measure the whole ledger, but only the rail's two children consume
+  // these offsets. Inheriting them through every role forces a restyle.
+  useScrollRange(ref, ledgerScrollRange, native && !shouldReduceMotion, "rendered", railRef);
   const cometY = useTransform(scrollYProgress, (value) => `${value * 100}%`);
 
   // Reading focus: roles inside the middle band of the viewport stay at full

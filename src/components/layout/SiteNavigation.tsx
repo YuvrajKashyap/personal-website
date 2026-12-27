@@ -204,13 +204,17 @@ export function SiteNavigation() {
       }
     };
 
-    scheduleMeasurement();
-
     if (pathname !== "/") {
+      scheduleMeasurement();
       return () => window.cancelAnimationFrame(measureFrame);
     }
 
-    const resizeObserver = new ResizeObserver(scheduleMeasurement);
+    // The first observation includes all four sections after layout.
+    // A separate mount frame would force layout and read them twice.
+    const resizeObserver = new ResizeObserver(() => {
+      window.cancelAnimationFrame(measureFrame);
+      measureSections();
+    });
 
     for (const section of getSections()) {
       resizeObserver.observe(section.element);
