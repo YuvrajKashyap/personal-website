@@ -1005,3 +1005,41 @@ Three of the four pairs had fewer gaps above 50 ms, but the first dark run was w
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test` across all 45 source tests and `git diff --check` passed. I extended the scroll QA script with row eligibility, filter and re-entry checks. I checked its syntax and exercised the behavior through the Chrome fixture. I did not run the standalone Playwright launcher. I restored the viewport, closed the separate test tab and stopped the loopback server.
 - `chrome-923e7b8.zip` contains 14 custom JSON recordings, two CSV files and a guide. I verified every ZIP entry against the original file. These files cannot be imported into the Chrome DevTools Performance panel. No recorder ships in the build.
 - `git archive` included only the tracked app, build configuration and assets. The only new path compared with the previous release archive was the entrance helper. `vercel deploy --target preview` created [the protected preview](https://personal-website-9xd9mwtj8-yuvraj-kashyaps-projects.vercel.app). Vercel reported READY and non-production. The anonymous request redirected for sign-in. Authenticated `vercel curl` returned 200 for both themes with one name, 24 cards and eight roles, 200 for mail and styles, 308 for the old Projects route and 206 for all three WebM ranges. The live CSS includes the spotlight and row rules. No Git push, merge or production promotion.
+
+### About text during fast scrolling at `453e669`
+
+I used a separate test tab in the same Chrome profile, with production builds served by the temporary loopback fixture. The recorder ran only inside that temporary fixture. The first diagnostic excluded different graphics passes in turn. During the overlap with the hero, cropping the sky lens to the visible area showed little change in animation callbacks. Restricting the underlying sky could leave a missing strip during a fast compositor scroll. No sky or hero changes from that experiment shipped.
+
+In a separate diagnostic a mutation observer counted the About text changes during ten full-page movements per theme. At 1,513 by 824 it recorded 12,366 changes in dark and 12,323 in light on `923e7b8`. Of those, 7,170 and 7,675 respectively were more than 128 CSS px outside the viewport. The paragraph has 71 words and the spring can lag behind a large scroll.
+
+#### Isolated return test
+
+Each theme ran five rounds of four rapid jumps across the paragraph and out of view. The same positions and holds applied to both builds. These attribute counts include changes on the word wrappers and their four painted layers.
+
+| About changes | Dark, previous | Dark, new | Light, previous | Light, new |
+| --- | ---: | ---: | ---: | ---: |
+| Total | 20,398 | 4,523 | 20,193 | 4,588 |
+| Beyond the margin | 16,370 | 0 | 16,199 | 0 |
+| Largest callback batch | 146 | 133 | 147 | 131 |
+
+The first implementation caught up during the scroll handler. The largest traced layout read during the five returns from below was 11 ms in dark and 10 ms in light. Running the catch-up after the remaining scroll listeners, before paint, cut those maxima to 2 and 1 ms respectively. The higher 95th percentile size of a mutation batch on return is why I also checked the full scroll times. Hidden work disappearing does not imply a proportional change in rendering speed.
+
+#### Full-page measurements
+
+Both comparisons used a 1,513 by 824 CSS px viewport with no tab visibility or dimension changes. Each build ran two cycles of five fast moves in each theme, including a deliberate reversal after crossing 1,500 px. The slower passes moved 280 px over 3.5 seconds at Hero, About, Projects and Contact. I counted only intervals between successive animation timestamps within a movement. These are scripted movement tests, with no measurements of physical wheel input or frames displayed by a monitor.
+
+| Pair and movement | Elapsed s before / after | Callbacks/s before / after | Gaps above 50 ms before / after | Maximum ms before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Previous preview, fast | 21.25 / 20.95 | 31.7 / 34.8 | 76 / 67 | 133.5 / 138.8 |
+| Previous preview, slow | 28.10 / 28.12 | 65.3 / 66.4 | 4 / 3 | 78.9 / 62.6 |
+| Main, fast | 25.55 / 20.86 | 7.9 / 34.3 | 135 / 68 | 483.5 / 125.1 |
+| Main, slow | 28.64 / 28.08 | 21.2 / 67.0 | 112 / 4 | 408.2 / 122.3 |
+
+Order in each group was baseline dark, new dark, new light, baseline light. All 80 fast movements reached their requested position within one CSS pixel. The fixture set the target after fonts and a settling period. Main dark continued growing after that, so its descent target was 8,292 px compared with 8,740 on the branch. The previous preview matched the new targets in both themes. Each group used one run per build per theme. The previous preview comparison improved the counts modestly with a slightly worse maximum fast gap. Normal variability, the remaining stalls and the plain-page results in the preceding section rule out claiming flawless performance or a reliable site-wide multiplier.
+
+#### Visual checks, release and files
+
+- `src/components/motion/ScrollReadText.tsx` and `src/app/globals.css` keep the previous sweep timing, color, blur layers, spring and reduced-motion copy. At 390 by 844 and 1,513 by 824 in both themes I sampled 21 positions per run. The opacity of all four layers was within 0.00001 of the original formula at each measured word displacement, and the focus order was monotone. These are computed styles, not a pixel comparison.
+- At widths 390, 810, 1,024, 1,280 and 1,920 in each theme, the beginning was sharp, the middle glowing and the end dim at mid-sweep. After four seconds offscreen, the fixture returned with the spring target unchanged and checked after two animation callbacks. All 71 base copies were sharp in each layout. There was no horizontal overflow, with one H1, 24 cards and eight roles. With the application scripts blocked after the fixture started, all 71 base copies were readable. Simulating the JavaScript reduced-motion query kept plain paragraphs, no word layers, no video and the correct accessible name. Physical phones and OS-level reduced motion remain unverified in this pass.
+- The production build, lint, type checking and all 45 Node tests passed. The added midpoint and settled-return checks in `scripts/qa/verify-home-scroll.mjs` passed syntax and ESLint checks. I ran the corresponding browser checks in the Chrome fixture. I did not run the standalone Playwright launcher. The ZIP `chrome-453e669.zip` contains eight scroll runs recorded without the mutation observer, three CSV files and a guide. I verified all 12 entries against the local originals. The JSON files are custom recordings and cannot be loaded as full DevTools traces.
+- Commands included `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` with the source test files, `node --check scripts/qa/verify-home-scroll.mjs`, `git diff --check`, `git archive`, `vercel deploy --target preview` and `vercel curl`. The [preview](https://personal-website-3nhj9ahau-yuvraj-kashyaps-projects.vercel.app) used the same 474 archive paths as the prior build. Vercel reported READY outside production. Sign-in protection returned 302 anonymously. Authorized requests returned 200 on both themes and mail, 308 for the legacy Projects route, 206 for all three WebM ranges and 200 for CSS containing the new word states. Both themes returned one name, all projects and all roles. I reset the viewport, closed the recording tab and stopped the loopback server. No Git push, merge or production promotion.

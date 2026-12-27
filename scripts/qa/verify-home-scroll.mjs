@@ -81,6 +81,19 @@ try {
             opacity(words[words.length - 1], "base") === 0 &&
             opacity(words[words.length - 1], "soft") > 0;
         });
+        // Finish the spring out of view. The target is still 1 on return,
+        // so no new spring update can rescue stale styles on the last word.
+        const caughtUp = await page.locator(".scroll-read-text").evaluate(async text => {
+          const top = text.getBoundingClientRect().top + scrollY;
+          scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+          await new Promise(resolve => setTimeout(resolve, 4000));
+          scrollTo({ top: top - document.documentElement.clientHeight * .15, behavior: "instant" });
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const bases = text.querySelectorAll(".scroll-read-word-base");
+          return Array.from(bases).every(base => Number(getComputedStyle(base).opacity) > .99);
+        });
+        assert.ok(caughtUp, "About is sharp when returning after the spring has settled");
       }
       await cards.first().scrollIntoViewIfNeeded();
       await cardsVisible();
