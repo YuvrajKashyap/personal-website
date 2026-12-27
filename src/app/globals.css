@@ -1006,6 +1006,16 @@ html:not([data-motion-ready]) .contact-email-fallback {
   text-align: center;
 }
 
+/* At scrollY 0 Chrome can stall repeatedly when the hero covers the entire
+   viewport. Expose one row of the page background above it, keeping the
+   video, lens coordinates and scroll timeline at their original size. */
+@media (any-pointer: fine) {
+  .home-hero,
+  .home-light-hero {
+    clip-path: inset(1px 0 0);
+  }
+}
+
 .home-hero {
   position: relative;
   isolation: isolate;
