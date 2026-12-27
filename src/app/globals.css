@@ -2895,15 +2895,21 @@ html[data-motion-ready] .scroll-read-word:not([data-read]) .scroll-read-word-bas
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .resume-ledger[data-unseal="hidden"] :is(.resume-node, .resume-entry-when, .resume-entry-body) {
+  .resume-ledger[data-replay] .resume-entry {
+    --role-delay: 140ms;
+  }
+
+  .resume-ledger:not([data-replay])[data-unseal="hidden"] :is(.resume-node, .resume-entry-when, .resume-entry-body) {
     opacity: 0;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-node {
+  .resume-ledger:not([data-replay])[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-node,
+  .resume-entry[data-reveal="enter"] .resume-node {
     animation: role-node var(--role-pop, 600ms ease) var(--role-delay) backwards;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-when {
+  .resume-ledger:not([data-replay])[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-when,
+  .resume-entry[data-reveal="enter"] .resume-entry-when {
     animation: role-date 850ms var(--unseal-ease) calc(var(--role-delay) + 160ms) backwards;
   }
 
@@ -2912,13 +2918,22 @@ html[data-motion-ready] .scroll-read-word:not([data-read]) .scroll-read-word-bas
     --wipe-delay: calc(var(--role-delay) + 320ms);
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-body {
+  .resume-ledger:not([data-replay])[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-body,
+  .resume-entry[data-reveal="enter"] .resume-entry-body {
     animation:
       role-wipe 1150ms var(--unseal-ease) var(--wipe-delay) backwards,
       role-appear 750ms var(--unseal-ease) var(--wipe-delay) backwards;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-skills li {
+  .resume-entry[data-reveal="enter"]:not([data-skills]) .resume-entry-skills {
+    opacity: 0;
+  }
+
+  .resume-entry[data-skills] .resume-entry-skills li {
+    animation: role-skill var(--chip-pop, 600ms ease) var(--skill-delay) backwards;
+  }
+
+  .resume-ledger:not([data-replay])[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-skills li {
     animation: role-skill var(--chip-pop, 600ms ease) calc(var(--wipe-delay) + 700ms + var(--skill-delay)) backwards;
   }
 
@@ -3409,19 +3424,20 @@ html[data-theme="light"] .resume-download:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html[data-motion-ready] [data-section-reveal-active="false"] .project-grid:not([data-dealt]) .project-entrance {
+  html[data-motion-ready] [data-section-reveal-active="false"] .project-grid:not([data-replay]):not([data-dealt]) .project-entrance {
     opacity: 0;
   }
 
-  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-dealt]) > :not([data-skip-entrance]) .project-entrance,
-  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid[data-filtered]:not([data-dealt]) .project-entrance {
+  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-replay]):not([data-dealt]) > :not([data-skip-entrance]) .project-entrance,
+  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-replay])[data-filtered]:not([data-dealt]) .project-entrance,
+  .project-grid[data-replay] > [data-reveal="enter"] .project-entrance {
     transform-origin: 50% 100%;
     animation:
       project-deal 850ms var(--deal-ease) var(--deal-delay, var(--card-delay)) backwards,
       project-appear 500ms var(--deal-ease) var(--deal-delay, var(--card-delay)) backwards;
   }
 
-  .project-grid[data-filtered] {
+  .project-grid:not([data-replay])[data-filtered] {
     --deal-delay: 0ms;
   }
 
@@ -4036,18 +4052,22 @@ html[data-theme="light"] .resume-download:focus-visible {
   }
 }
 
-.split-text-flip {
+/* The hinge is only needed while a desktop heading flips. */
+.split-text-flip:not([data-replay]),
+.split-text-flip[data-reveal="enter"] {
   perspective: 700px;
 }
 
-.split-text-flip .split-text-char {
+.split-text-flip:not([data-replay]) .split-text-char,
+.split-text-flip[data-reveal="enter"] .split-text-char {
   transform-origin: 50% 100%;
   backface-visibility: hidden;
 }
 
 /* When flip chars are wrapped for the hover wave, the wrapper supplies the
    perspective so the 3D hinge still reads. */
-.split-text-flip .hover-wave-char {
+.split-text-flip:not([data-replay]) .hover-wave-char,
+.split-text-flip[data-reveal="enter"] .hover-wave-char {
   perspective: 700px;
 }
 

@@ -18,6 +18,13 @@ function subscribe(onChange: () => void) {
 const matches = () => getMedia().matches;
 const serverSnapshot = () => false;
 
+// Opt in after hydration. Phones never switch to the desktop entrance rules.
+const canReplay = () => !matches() && typeof IntersectionObserver !== "undefined";
+
+export function useDesktopReplay() {
+  return useSyncExternalStore(subscribe, canReplay, serverSnapshot);
+}
+
 export function usePhoneVisuals() {
   return useSyncExternalStore(subscribe, matches, serverSnapshot);
 }

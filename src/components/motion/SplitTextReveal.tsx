@@ -4,6 +4,8 @@ import { createGeneratorEasing, generateLinearEasing, spring } from "motion/reac
 import { useEffect, useRef, type CSSProperties } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useDesktopReplay } from "@/lib/motion/phone-visuals";
+import { observeHeading } from "@/lib/motion/viewport-replay";
 import { SECTION_REVEAL_MARGIN } from "@/components/motion/SectionRevealContext";
 
 type SplitTextRevealProps = Readonly<{
@@ -54,6 +56,7 @@ export function SplitTextReveal({
   className,
 }: SplitTextRevealProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const replay = useDesktopReplay();
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const title = ref.current;
@@ -62,6 +65,21 @@ export function SplitTextReveal({
     // Enter with the chapter, but don't replay a heading several screens
     // above the reader when they scroll back from the next chapter.
     const chapter = title.closest("[data-section-reveal-active]");
+    if (chapter && replay) {
+      const stop = observeHeading(title);
+      const chars = title.querySelectorAll<HTMLElement>(".split-text-char");
+      const finalChar = chars[chars.length - 1];
+      const settle = (event: AnimationEvent) => {
+        if (event.animationName === "letter-flip" && title.dataset.reveal === "enter") {
+          title.dataset.reveal = "shown";
+        }
+      };
+      finalChar?.addEventListener("animationend", settle);
+      return () => {
+        finalChar?.removeEventListener("animationend", settle);
+        stop?.();
+      };
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
@@ -86,7 +104,7 @@ export function SplitTextReveal({
       observer.disconnect();
       reset.disconnect();
     };
-  }, [shouldReduceMotion]);
+  }, [shouldReduceMotion, replay]);
 
   if (shouldReduceMotion) {
     return <span className={className}>{text}</span>;
@@ -95,6 +113,7 @@ export function SplitTextReveal({
   return (
     <span
       ref={ref}
+      data-replay={replay ? "" : undefined}
       className={`split-text split-text-${variant}${hoverWave ? " hover-wave" : ""}${className ? ` ${className}` : ""}`}
       style={springs[variant]}
       aria-label={text}

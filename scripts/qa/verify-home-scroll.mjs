@@ -328,15 +328,37 @@ try {
     // Crossing the phone breakpoint must also clear queued desktop exits.
     await pointer.setViewportSize({ width: 390, height: 844 });
     await pointer.waitForFunction(() => matchMedia("(max-width: 767px)").matches &&
-      !document.querySelector(".resume-entry[data-away]"));
+      !document.querySelector(".resume-entry[data-away], [data-replay]"));
     await pointer.setViewportSize({ width: 1009, height: 576 });
     await pointer.waitForSelector(".resume-entry[data-away]", { state: "attached" });
+
+    // Approach a stationary row from both sides. The transform belongs
+    // to its children, so it can't move the trigger out of the viewport.
+    for (const selector of [
+      ".home-experience-title .split-text",
+      ".resume-entry:nth-of-type(4)",
+      ".home-projects-chapter .split-text",
+      ".project-grid > div:nth-child(9)",
+    ]) {
+      const item = pointer.locator(selector);
+      for (const down of [true, false]) {
+        const move = distance => item.evaluate((el, { down, distance }) => {
+          const box = el.getBoundingClientRect();
+          const top = down ? box.top - innerHeight - distance : box.bottom + distance;
+          scrollBy({ top, behavior: "instant" });
+        }, { down, distance });
+        await move(150);
+        await pointer.waitForSelector(`${selector}[data-reveal="away"]`, { state: "attached" });
+        await move(40);
+        await pointer.waitForSelector(`${selector}[data-reveal="enter"]`, { state: "attached" });
+      }
+    }
 
     // Enter a card and scroll before Motion's read phase. The iris must
     // open where the pointer first touched the card, even after it moves.
     const card = pointer.locator(".project-card").first();
     await card.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
-    await pointer.waitForSelector(".project-grid[data-dealt]");
+    await pointer.waitForSelector('.project-grid[data-replay] > [data-reveal="shown"]:first-child');
     const origin = await card.evaluate(element => {
       const { left, top, width, height } = element.getBoundingClientRect();
       const x = Math.round(left + width * .28);

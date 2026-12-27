@@ -15,6 +15,8 @@ import {
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { useDesktopReplay } from "@/lib/motion/phone-visuals";
+import { observeCard } from "@/lib/motion/viewport-replay";
 import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { createPreviewMotion } from "@/features/home/project-preview-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
@@ -304,6 +306,7 @@ function ProjectTile({
   order,
   finePointer,
   shouldReduceMotion,
+  replay,
   ref,
 }: Readonly<{
   project: ProjectTileData;
@@ -311,6 +314,7 @@ function ProjectTile({
   order: readonly ProjectTileData[];
   finePointer: boolean;
   shouldReduceMotion: boolean;
+  replay: boolean;
   ref?: Ref<HTMLDivElement>;
 }>) {
   const present = useIsPresent();
@@ -334,8 +338,9 @@ function ProjectTile({
     >
       {/* Filtering owns the outer transform. The entrance never moves that box. */}
       <div
+        ref={replay && present ? observeCard : undefined}
         className="project-entrance"
-        style={{ "--card-delay": `${40 + index * 50}ms` } as CSSProperties}
+        style={replay ? undefined : { "--card-delay": `${40 + index * 50}ms` } as CSSProperties}
       >
         <ProjectTileBody project={project} finePointer={finePointer} shouldReduceMotion={shouldReduceMotion} />
       </div>
@@ -359,7 +364,9 @@ function buildHaystack(project: ProjectTileData) {
 export function ProjectGrid({ projects }: ProjectGridProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
   const finePointer = useFinePointer();
-  const grid = useProjectEntrance(shouldReduceMotion);
+  const desktop = useDesktopReplay();
+  const replay = desktop && !shouldReduceMotion;
+  const grid = useProjectEntrance(shouldReduceMotion || replay);
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -439,7 +446,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
 
       <div
         ref={grid}
-        className="project-grid"
+        data-replay={replay ? "" : undefined} className="project-grid"
         style={{ "--deal-ease": `cubic-bezier(${gravitationalEase.join(",")})` } as CSSProperties}
       >
         <AnimatePresence mode="popLayout" initial={false}>
@@ -449,6 +456,7 @@ export function ProjectGrid({ projects }: ProjectGridProps) {
               project={project}
               index={index}
               order={filtered}
+              replay={replay}
               finePointer={finePointer}
               shouldReduceMotion={shouldReduceMotion}
             />

@@ -14,7 +14,8 @@ import {
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type RefObject } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
-import { PHONE_VISUALS_QUERY } from "@/lib/motion/phone-visuals";
+import { observeRole } from "@/lib/motion/viewport-replay";
+import { PHONE_VISUALS_QUERY, useDesktopReplay } from "@/lib/motion/phone-visuals";
 import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
@@ -192,6 +193,8 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLSpanElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
+  const desktop = useDesktopReplay();
+  const replay = desktop && !shouldReduceMotion;
   const scrollYProgress = useRangeProgress(ref, ledgerScrollRange, !shouldReduceMotion);
   const positions = useMotionValue<number[]>([]);
   useEffect(() => {
@@ -271,12 +274,14 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   }, [shouldReduceMotion, roles]);
 
   return (
-    <div ref={ref} className="resume-ledger" style={timing}>
-      <LedgerReveal
-        ledgerRef={ref}
-        scrollYProgress={scrollYProgress}
-        shouldReduceMotion={shouldReduceMotion}
-      />
+    <div ref={ref} className="resume-ledger" data-replay={replay ? "" : undefined} style={timing}>
+      {!replay && (
+        <LedgerReveal
+          ledgerRef={ref}
+          scrollYProgress={scrollYProgress}
+          shouldReduceMotion={shouldReduceMotion}
+        />
+      )}
       <span ref={railRef} className="resume-rail" aria-hidden="true">
         <motion.span
           className="resume-rail-fill"
@@ -295,8 +300,9 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
       {roles.map((entry, index) => (
         <article
           key={entry.id}
+          ref={replay ? observeRole : undefined}
           className="resume-entry"
-          style={{ "--role-delay": `${140 + index * 280}ms` } as CSSProperties}
+          style={replay ? undefined : { "--role-delay": `${140 + index * 280}ms` } as CSSProperties}
         >
           <LedgerNode
             current={entry.current}
