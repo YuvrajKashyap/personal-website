@@ -3023,7 +3023,9 @@ html[data-motion-ready] .scroll-read-word:not([data-read]) .scroll-read-word-bas
 }
 
 [data-section-reveal-active="false"] .resume-node-pulse,
-[data-section-reveal-active="false"] .resume-node-orbit {
+[data-section-reveal-active="false"] .resume-node-orbit,
+.resume-entry[data-away] .resume-node-pulse,
+.resume-entry[data-away] .resume-node-orbit {
   animation-play-state: paused;
 }
 
@@ -6892,6 +6894,10 @@ html[data-theme="light"] .page-backdrop-gradient {
 
 .resume-ledger[data-focus-ready="true"] .resume-entry[data-focus="true"] {
   opacity: 1;
+}
+
+.resume-ledger[data-focus-ready="true"] .resume-entry[data-away] {
+  transition: none;
 }
 
 /* Tiles turn to smoked glass so the sky reads through them. */

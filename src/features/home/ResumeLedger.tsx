@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type RefObject } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { PHONE_VISUALS_QUERY } from "@/lib/motion/phone-visuals";
 import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
@@ -240,7 +241,30 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
     entries.forEach((entry) => observer.observe(entry));
     ledger.dataset.focusReady = "true";
 
+    // A role can cross the entire screen before its 520 ms fade ends.
+    // Let distant rows settle immediately and pause their satellite and
+    // pulse. Leave room for the node glow and the body's negative margins.
+    const phone = window.matchMedia(PHONE_VISUALS_QUERY);
+    const proximity = new IntersectionObserver((records) => {
+      for (const record of records) {
+        record.target.toggleAttribute("data-away", !record.isIntersecting);
+      }
+    }, { rootMargin: "56px 0px" });
+    const resetProximity = () => {
+      proximity.disconnect();
+      proximity.takeRecords();
+      entries.forEach((entry) => entry.removeAttribute("data-away"));
+    };
+    const syncProximity = () => {
+      if (phone.matches) resetProximity();
+      else entries.forEach((entry) => proximity.observe(entry));
+    };
+    syncProximity();
+    phone.addEventListener("change", syncProximity);
+
     return () => {
+      phone.removeEventListener("change", syncProximity);
+      resetProximity();
       observer.disconnect();
       delete ledger.dataset.focusReady;
     };

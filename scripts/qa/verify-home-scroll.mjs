@@ -37,6 +37,7 @@ try {
       assert.ok(total > 1);
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.equal(await page.locator("h1").count(), 1);
+      assert.equal(await page.locator(".resume-entry[data-away]").count(), 0);
 
       // The deal finishes at half a viewport, the role cascade at a
       // quarter of the rail. No skipped row may reach the viewport first.
@@ -277,14 +278,45 @@ try {
     }
     await context.close();
 
-    // Enter a card and scroll before Motion's read phase. The iris must
-    // open where the pointer first touched the card, even after it moves.
-    const desktop = await browser.newContext({ viewport: { width: 1009, height: 576 } });
+    const desktop = await browser.newContext({
+      viewport: { width: 1009, height: 576 },
+      reducedMotion: "no-preference",
+    });
     await desktop.addCookies([{ name: "yk-theme", value: theme, url: base }]);
     const pointer = await desktop.newPage();
     pointer.on("pageerror", error => errors.push(error.message));
     await pointer.goto(base, { waitUntil: "domcontentloaded" });
     await pointer.waitForSelector(".project-tile-preview", { state: "attached" });
+    // Jump into a settled role and reverse. Its 520 ms focus fade and
+    // timeline pulse should resume while distant rows stay quiet.
+    const roles = pointer.locator(".resume-entry");
+    const count = await roles.count();
+    assert.ok(count > 4);
+    for (const index of [count - 1, 2, 4, count - 1]) {
+      await roles.nth(index).evaluate(role =>
+        role.scrollIntoView({ block: "center", behavior: "instant" }));
+      await pointer.waitForFunction(index => {
+        const rows = document.querySelectorAll(".resume-entry");
+        const current = rows[index];
+        const first = rows[0];
+        const pulse = row => getComputedStyle(row.querySelector(".resume-node-pulse")).animationPlayState;
+        const away = first.getBoundingClientRect().bottom < -56;
+        return current.dataset.focus === "true" && !current.hasAttribute("data-away") &&
+          Number(getComputedStyle(current).opacity) === 1 && pulse(current) === "running" &&
+          getComputedStyle(current).transitionDuration === "0.52s" &&
+          first.hasAttribute("data-away") === away && pulse(first) === (away ? "paused" : "running") &&
+          getComputedStyle(first).transitionDuration === (away ? "0s" : "0.52s");
+      }, index);
+    }
+    // Crossing the phone breakpoint must also clear queued desktop exits.
+    await pointer.setViewportSize({ width: 390, height: 844 });
+    await pointer.waitForFunction(() => matchMedia("(max-width: 767px)").matches &&
+      !document.querySelector(".resume-entry[data-away]"));
+    await pointer.setViewportSize({ width: 1009, height: 576 });
+    await pointer.waitForSelector(".resume-entry[data-away]", { state: "attached" });
+
+    // Enter a card and scroll before Motion's read phase. The iris must
+    // open where the pointer first touched the card, even after it moves.
     const card = pointer.locator(".project-card").first();
     await card.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await pointer.waitForSelector(".project-grid[data-dealt]");
