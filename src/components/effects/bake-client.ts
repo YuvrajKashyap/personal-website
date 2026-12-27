@@ -11,6 +11,7 @@ import {
   runBake,
   type BakeJob,
   type BakeResult,
+  type WorldJob,
 } from "@/components/effects/bake-jobs";
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: unknown) => void };
@@ -64,12 +65,23 @@ export function peekBake<J extends BakeJob>(job: J): BakeResult<J> | undefined {
   return results.get(bakeKey(job)) as BakeResult<J> | undefined;
 }
 
+// Both palettes use the same sphere. Keep the second bake's own surface,
+// lighting and pixels, but reuse the four read-only geometry tables. The
+// pixel worker transfers private copies, so these buffers stay on the page.
+function shareGeometry<J extends BakeJob>(job: J, result: BakeResult<J>): BakeResult<J> {
+  if (job.type !== "world") return result;
+  const other = peekBake<WorldJob>({ ...job, theme: job.theme === "dark" ? "light" : "dark" });
+  if (!other) return result;
+  const { pixel, row, longitude, rim } = other;
+  return { ...result, pixel, row, longitude, rim };
+}
+
 /** The result now: cached, or baked synchronously on the main thread. */
 export function takeBake<J extends BakeJob>(job: J): BakeResult<J> {
   const key = bakeKey(job);
   const cached = results.get(key);
   if (cached !== undefined) return cached as BakeResult<J>;
-  const result = runBake(job);
+  const result = shareGeometry(job, runBake(job));
   results.set(key, result);
   return result;
 }
@@ -95,7 +107,7 @@ export function requestBake<J extends BakeJob>(job: J): Promise<BakeResult<J>> {
   ).then(
     (result) => {
       // A synchronous take may have landed first; keep that one.
-      if (!results.has(key)) results.set(key, result);
+      if (!results.has(key)) results.set(key, shareGeometry(job, result));
       inflight.delete(key);
       return results.get(key) as BakeResult<J>;
     },

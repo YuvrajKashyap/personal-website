@@ -15,7 +15,65 @@ assert("registerHooks" in modules && typeof modules.registerHooks === "function"
 const hooks = modules.registerHooks({ resolve });
 const scene = await import(new URL("./celestial-scene.ts", import.meta.url).href) as typeof import("./celestial-scene");
 const { runBake, bakeTransfers } = await import(new URL("./bake-jobs.ts", import.meta.url).href) as typeof import("./bake-jobs");
+const { peekBake, requestBake, takeBake } = await import(new URL("./bake-client.ts", import.meta.url).href) as typeof import("./bake-client");
 hooks.deregister();
+
+const geometry = ["pixel", "row", "longitude", "rim"] as const;
+
+test("the two cached palettes share only the sphere geometry for all five Home worlds", () => {
+  let sharedBytes = 0;
+  for (const [kind, size, radius] of [
+    ["giant", 380, 0.4737], ["moon", 220, 0.47], ["ice", 260, 0.47],
+    ["ember", 220, 0.47], ["jade", 320, 0.47],
+  ] as const) {
+    const dark = { type: "world", kind, theme: "dark", size, radius } as const;
+    const light = { ...dark, theme: "light" } as const;
+    const first = takeBake(dark);
+    const second = takeBake(light);
+    assert.deepEqual(second, runBake(light));
+    assert.equal(peekBake(dark), first);
+    assert.equal(takeBake(light), second);
+    for (const field of geometry) {
+      assert.ok(first[field] === second[field], `${kind} should share ${field}`);
+      sharedBytes += first[field].byteLength;
+    }
+    for (const field of ["map", "data", "light"] as const) {
+      assert.ok(first[field].buffer !== second[field].buffer);
+    }
+  }
+  assert.equal(sharedBytes, 4_690_560);
+});
+
+test("a change of world, size or radius keeps the geometry separate", () => {
+  const job = { type: "world", kind: "moon", theme: "light", size: 32, radius: 0.47 } as const;
+  const first = takeBake(job);
+  for (const change of [{ kind: "ember" }, { size: 33 }, { radius: 0.45 }] as const) {
+    const second = takeBake({ ...job, ...change, theme: "dark" });
+    for (const field of geometry) assert.ok(first[field] !== second[field]);
+  }
+});
+
+test("without a worker a pending bake reuses the other palette and respects a synchronous take", async (t) => {
+  // Node has no browser Worker. Supply the timer used by the main-thread fallback.
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+  const job = { type: "world", kind: "ice", theme: "dark", size: 48, radius: 0.47 } as const;
+  const pending = requestBake(job);
+  const light = takeBake({ ...job, theme: "light" });
+  const dark = await pending;
+  assert.deepEqual(dark, runBake(job));
+  for (const field of geometry) assert.ok(light[field] === dark[field]);
+  assert.equal(peekBake(job), dark);
+
+  const next = { ...job, size: 49 };
+  const waiting = requestBake(next);
+  const taken = takeBake(next);
+  assert.equal(await waiting, taken);
+});
 
 test("row sampling matches individual noise samples across lattice and wrap boundaries", () => {
   for (const [seed, span, scale, offset] of [[31, 5.2, 1, 3], [31, 5.2, 3, 40], [7, 3.4, 1, 3]]) {
