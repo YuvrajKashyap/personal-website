@@ -436,3 +436,9 @@ A third replay trial applied the original keyframes at both edges within 88 px a
 Keep the phone well's original ungrouped paths, 2D presentation on phone mounts, star resolution, update cadence, colors and motion. The shared texture math must return the same RGBA bytes for the same time and palette. A desktop well may take the finished worker bitmap directly. Test stale bitmap disposal, local recovery, reduced motion and browser pixel parity before changing its delivery path.
 
 A fourth desktop replay trial used a rounded clipping window and opposing translations for the role wipe. It reduced some of the cost but still slowed card and role passes. Retain the existing entrances on phones and desktop. Keep full bidirectional replay pending a comparison that meets the performance requirement. See the footer frame delivery section in `docs/qa-step-34.md`.
+
+### First pointer and the desktop scroll path
+
+Start the hero WebGL lens at its measured size on the first resize notification. Preserve the existing fine-pointer, hover and motion gates and the full video or poster resolution. Avoid resetting either backing store when its pixel dimensions match. Keep the SVG strip cache conditional on a fine pointer with hover, normal motion and at least 900 px. In particular, a touch phone in landscape keeps the original rendering behavior.
+
+In the fifth replay trial, native animation triggers replayed the headings, roles and cards at both edges but reduced Chrome throughput and left content temporarily invisible on direct jumps. The sixth trial saved some work on idle previews with an observer limited to 88 px around the viewport. It still reduced callback throughput in both directions. Neither met the no-regression requirement. Keep the original entrance timing and immediate readable jump behavior. See the desktop hero and scroll path measurements in `docs/qa-step-34.md`.
