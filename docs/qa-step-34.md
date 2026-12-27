@@ -1109,3 +1109,47 @@ The dark hero showed one name in the test tab. At this particularly short window
 - I updated `src/lib/motion/presets.ts`, `src/features/home/ContactSection.tsx`, `src/app/globals.css`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this file. The scroll script adds assertions after abrupt returns to the hero and Contact, and verifies that the gradient is clipped, non-interactive and full width. I ran the equivalent checks in the Chrome fixture. I did not launch the standalone Playwright browsers.
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 45 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I checked the 474 paths from `git archive` against the previous release and used `vercel deploy --target preview` for [the protected preview](https://personal-website-qrtipcdn4-yuvraj-kashyaps-projects.vercel.app). Vercel reported READY outside production. Anonymous requests redirected to sign-in. Authenticated `vercel curl` returned 200 for both themes, the CSS and mail, 206 for all three WebM ranges and 308 for the legacy Projects route. Both Home responses contained one name, eight entries, 24 cards and the updated transform styles. I verified the final breakpoint and clip on the live navigation pseudo-element rule. No Git push, merge or production promotion.
 - `chrome-c78ddf1.zip` contains 12 smooth scroll recordings, two gradient diagnostics, eight wheel recordings, five CSV tables, a guide and a standalone HTML viewer. I checked all 84 combinations of movement, theme and test group, changed the filters in the in-app browser and verified all 29 ZIP entries against their originals. These are custom JSON recordings. No recording code ships on Vercel. I reset the viewport override, closed only the test tabs and stopped both temporary loopback servers.
+
+### Chrome pointer work and wheel comparisons at `bc24b2f`
+
+I recorded both production builds in one separate Chrome tab at its normal 1,009 × 576 CSS px and 1.5× scale. The temporary server and timing script ran outside the repository. The deployment contains no recording code. The original `main` is `b10b2f9` and the preceding preview is `c78ddf1`.
+
+#### Wheel and pointer diagnostics
+
+- Eleven large wheel steps on a plain page of matching height produced a longest callback gap of 16.8 ms. On the preceding preview the peak was 200.7 ms, and the rendered page with its application scripts blocked still had a 124.8 ms peak. Changing the amount of visible artwork and the scroll animations changed the results. No one control explained all of the remaining pauses.
+- I moved the wheel and scroll timestamps ahead of the recorder's own position read. Some input events arrived at the page long after their Chrome timestamps. The median for the large inputs on the new preview ranged from 170 to 174 ms from event timestamp to wheel listener. Automated input spacing varies with load. This does not measure a physical mouse or trackpad.
+- A diagnostic run caught synchronous card and role bounds reads taking up to 17.2 and 22.6 ms under the stationary pointer. The new version holds the entry point in document coordinates and uses the latest viewport position for tilt. Motion reads the bounds before writing styles. A moving gradient preserves the same 340 px circle and 60% falloff. The role spotlight samples its last position independently.
+- I sent eight bursts of 64 synthetic moves to each effect in each theme. Each effect went from 512 bounds reads to eight, with no synchronous bounds reads in the two move handlers. The spotlight went from 512 style changes to eight. The project glare stayed at eight. Across those bursts the pointer dispatch time for the card was 59.9 → 39.6 ms in dark and 79.8 → 42.7 ms in light. The role body took 158.8 → 62.5 ms and 188.6 → 51.8 ms respectively. These are synthetic event timings for a stress case.
+- Synthetic pointer entry needs document coordinates to reproduce native events after scrolling. I confirmed this separately with Chrome mouse input. A 40 px scroll immediately upon entry produced the same circle origin (27.9988%, 36.1344%), image transform and glare opacity on both dark builds. Both themes settled to the expected tilt and reverted to a closed circle after a quick pass. The largest measured glare center difference was below 0.05% of the box size using rounded dimensions.
+- Five additional wheel runs tested skipping offscreen content or isolating card painting. None offered a consistent improvement across large movements. The clip, sky, navigation, text and layer experiments stayed in the temporary fixture. A 609 ms gap with an extra layer and an 838 ms gap on the next unmodified control both included long delays before rendering. These were separate from the final matched series.
+
+I repeated 11 large and 18 small wheel inputs per theme on each preview. All 116 inputs produced corresponding scroll events and all eight runs returned to the top.
+
+| Input | Median time from wheel listener to scroll listener, ms, preceding / new | Longest callback gap, ms, preceding / new |
+| --- | ---: | ---: |
+| Large, dark | 34.7 / 28.1 | 220.8 / 153.9 |
+| Large, light | 26.7 / 43.9 | 159.1 / 137.6 |
+| Small, dark | 22.1 / 5.0 | 116.8 / 158.3 |
+| Small, light | 9.1 / 6.0 | 162.4 / 137.3 |
+
+The wheel results were mixed. The change removes avoidable synchronous work while pointing at a project or role. It did not consistently improve whole-page wheel timing relative to the preceding preview.
+
+#### Original build and preview on the same machine
+
+The final matched sequence ran preview dark, original dark, original light and preview light. Each received ten browser smooth movements and four slower 280 px passes at about 80 px/s. All 40 fast movements reached their requested positions within one CSS pixel. The original's page height grew by 448 px after computing the two initial destinations, so its descent targets were shorter. The tab stayed visible at the same size and reported no page errors.
+
+| Movement across both themes | Callbacks/s, original / preview | Gaps >50 ms | Gaps >100 ms | Gaps >200 ms | Peak interval, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast and reversals | 7.4 / 41.9 | 139 / 40 | 100 / 9 | 52 / 2 | 783.3 / 249.3 |
+| Slow | 16.7 / 72.7 | 141 / 11 | 89 / 0 | 39 / 0 | 437.5 / 91.7 |
+
+Each rate divides all intervals within the named movements by their combined duration. The two remaining gaps over 200 ms on the preview happened during the second dark reversal and the first short light scroll. The dark slow run peaked at 37.3 ms. All 11 gaps over 50 ms on the slow preview occurred in light mode. Chrome animation callback timing cannot establish the actual frame rate on the monitor.
+
+Windows reported only 6 MiB of available memory in one sample during the original light run. System paging peaked above 3,700 page reads/s on that run. The preview light run had at least 631 MiB available in the samples. The 221 ms dark reversal on the preview coincided with a sample of 662 MiB available and 39 page reads/s. These machine-wide measures capture different system loads and cannot assign a pause to any one process. The measurements do not establish a universal speed multiplier, a 100× overall improvement or zero frame skips.
+
+#### Validation and release
+
+- Changed `src/features/home/ProjectGrid.tsx`, `src/features/home/project-preview-motion.ts`, `src/features/home/ResumeLedger.tsx`, `src/app/globals.css`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record. The desktop regression case covers pointer entry during scroll and resetting the reveal on leave.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 45 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I ran the pointer scenarios through the approved Chrome tab. I did not run the standalone Playwright suite, a physical trackpad or a full DevTools trace.
+- I used `git archive` and compared the 474 entries to the previous preview. `vercel deploy . --target preview --force --non-interactive --meta perfCommit=bc24b2f` created [the protected preview](https://personal-website-1k20k88si-yuvraj-kashyaps-projects.vercel.app). Vercel reported ready with no production target. Authenticated `vercel curl` returned 200 for both themes, one heading containing the name once, 24 cards, eight roles and the new gradient CSS. Mail returned 200, Projects 308 and all three WebM range requests 206. Anonymous access redirected with 302. I did not push, merge or promote.
+- The local archive `chrome-bc24b2f.zip` includes 22 Chrome measurements, five CSVs, the guide and the interactive viewer. I verified all 29 archived files against their originals, exercised all 28 combinations of theme and movement, and checked the viewer controls in the in-app browser. I closed the separate test tabs and stopped the temporary servers.
