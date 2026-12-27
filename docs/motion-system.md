@@ -404,3 +404,9 @@ The standalone interior pages were removed. Home is the public site, so the imme
 Keep the reading spring on the same scroll range even when the paragraph is outside the viewport. `ScrollReadText` tracks the last painted position separately. It resumes within 128 CSS px of the viewport and catches up before paint on return, even if the spring settled offscreen. A resize also checks visibility.
 
 Only the words crossing the six-word sweep need intermediate inline values. `data-read` supplies the resting pose when a jump crosses a word in one frame. `data-moving` selects the word and its four layers for the existing one-word buffer. Keep the base copy readable until `data-motion-ready` is present, and retain the plain paragraph for reduced motion.
+
+### Chrome, the compact header and reveal transforms
+
+The fixed gradient belongs to the compact navigation below 1,280 CSS px. The exact complement of the desktop breakpoint matters at fractional widths. Keep the gradient at full width and 6.75rem tall with the original stops, pointer behavior and 320 ms fade. The 1 px rounded clip on `.site-navigation::before` prevented repeated long pauses on a high-density Chrome display. Moving the gradient into an absolutely positioned layer or trimming its bottom did not work. Check the menu and the gradient at the same time after resizing.
+
+Use complete `translateY(...)` transforms for the eased fade-up, CTA, blur and Contact text reveals. Motion can hand these to the browser along with opacity. Release the transform with `transitionEnd` so the settled text has no extra stacking context. Keep the original numerical position and scale on the social springs. A spring can reverse mid-flight, and treating its compound transform as a single string changes how Motion interprets a resting scale. Keep the explicit reduced-motion path.

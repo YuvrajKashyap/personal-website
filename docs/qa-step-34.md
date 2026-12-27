@@ -1043,3 +1043,69 @@ Order in each group was baseline dark, new dark, new light, baseline light. All 
 - At widths 390, 810, 1,024, 1,280 and 1,920 in each theme, the beginning was sharp, the middle glowing and the end dim at mid-sweep. After four seconds offscreen, the fixture returned with the spring target unchanged and checked after two animation callbacks. All 71 base copies were sharp in each layout. There was no horizontal overflow, with one H1, 24 cards and eight roles. With the application scripts blocked after the fixture started, all 71 base copies were readable. Simulating the JavaScript reduced-motion query kept plain paragraphs, no word layers, no video and the correct accessible name. Physical phones and OS-level reduced motion remain unverified in this pass.
 - The production build, lint, type checking and all 45 Node tests passed. The added midpoint and settled-return checks in `scripts/qa/verify-home-scroll.mjs` passed syntax and ESLint checks. I ran the corresponding browser checks in the Chrome fixture. I did not run the standalone Playwright launcher. The ZIP `chrome-453e669.zip` contains eight scroll runs recorded without the mutation observer, three CSV files and a guide. I verified all 12 entries against the local originals. The JSON files are custom recordings and cannot be loaded as full DevTools traces.
 - Commands included `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` with the source test files, `node --check scripts/qa/verify-home-scroll.mjs`, `git diff --check`, `git archive`, `vercel deploy --target preview` and `vercel curl`. The [preview](https://personal-website-3nhj9ahau-yuvraj-kashyaps-projects.vercel.app) used the same 474 archive paths as the prior build. Vercel reported READY outside production. Sign-in protection returned 302 anonymously. Authorized requests returned 200 on both themes and mail, 308 for the legacy Projects route, 206 for all three WebM ranges and 200 for CSS containing the new word states. Both themes returned one name, all projects and all roles. I reset the viewport, closed the recording tab and stopped the loopback server. No Git push, merge or production promotion.
+
+### Compact header stalls and reveal timing at `1540116` and `c78ddf1`
+
+#### Which change made the difference
+
+I recorded the original site and the branch in a separate Chrome tab. With the temporary viewport override removed, Chrome reported **1,009 by 576 CSS px at 1.5×** on navigation. The compact controls were visible. The same test with a 1,513 by 824 override at approximately 1× uses the wide navigation. These are two different layouts. The results cannot isolate pixel density alone.
+
+The intermediate build already had the new reveal transforms. At the smaller size it still spent 250 to 300 ms on repeated tasks through dark Projects. Many of those pauses had no attributed script in the Long Animation Frames API. Hiding the sky, video, canvases, project grid or chapter text individually, or temporarily pausing application animation callbacks, left it at about seven callbacks per second. Hiding the navigation in the test fixture restored 62. Removing its background blur did not help.
+
+I then changed just the gradient behind the compact controls. The following trials used the same document and scroll region, returning to the original rule between variants. The controls and artwork remain in the release.
+
+| Chrome diagnostic | Animation callbacks/s | Maximum interval, ms |
+| --- | ---: | ---: |
+| Dark Projects, original full-width rectangle on three passes | 7 to 8 | 283 to 307 |
+| Same, anchored to the navigation with absolute positioning | 8 | 267 to 271 |
+| Same, one pixel off the bottom | 8 | 263 |
+| Same, 1 px rounded clip | 68 | 25 |
+| Light Hero, original on three passes | 4 to 5 | 434 to 546 |
+| Same, 1 px rounded clip on two passes | 43 to 52 | 42 to 46 |
+
+The rounded clip on `.site-navigation::before` keeps the same position, height, stops, colors, pointer behavior and fade. The results reproduce the trigger without identifying a browser-internal cause. I also found that a nominal 1,279 px window could have a width of 1,279.33 px. The old 1,279 px maximum dropped the gradient before the menu switched. `c78ddf1` applies it at all widths below 1,280 px.
+
+#### Reveal checks
+
+I changed the eased translations to complete transforms that Motion can run with the browser's Web Animations API. The first trial left identity transforms on settled elements. The final variants explicitly release those transforms at the end. Existing spring-driven positions and scales, timing, reduced motion, the poster and the lettering remain intact.
+
+In a separate repeated interruption test at 1,513 by 824, attribute changes on the selected hero, chapter and Contact wrappers fell from 1,190 to 125 in dark and 1,243 to 131 in light compared with `453e669`. The probe saw the native 720 and 750 ms text transforms. All 200 endpoint samples per theme matched on opacity, vertical position, scale and filter. All 110 visible resting samples per theme had no transform left. These are style comparisons, not pixel comparisons. Compared with the previous preview, before the compact header edit, the fast callback rate was 36.2 then 37.7/s and the slow rate was 67.2 then 69.0/s. The wrapper savings alone had a small effect on whole-page timing.
+
+#### Whole-page recordings
+
+The temporary fixture served local production build files, using one authorized Chrome tab. The protected preview was verified separately. Each run includes ten fast movements with two deliberate reversals after reaching 1,500 px and four 3.5 s passes covering 280 px each at Hero, About, Projects and Contact. Rates count successive animation callback intervals within the same movement. Gaps exclude time between movements. Browser and machine activity varied during testing, including a preview upload during the desktop group.
+
+The first high-density comparison used the header change at `1540116`. The final two groups used `c78ddf1`. The order for the first group and the desktop group was original dark, branch dark, branch light, original light. For the final high-density group I reversed the order within each theme.
+
+| Comparison and motion | Elapsed s, main / branch | Callbacks/s, main / branch | Gaps over 50 ms, main / branch | Maximum ms, main / branch |
+| --- | ---: | ---: | ---: | ---: |
+| First 1.5×, fast | 25.46 / 21.16 | 8.0 / 36.8 | 130 / 60 | 566.1 / 133.4 |
+| First 1.5×, slow | 28.65 / 28.07 | 17.2 / 70.9 | 131 / 1 | 516.4 / 92.0 |
+| Desktop 1×, fast | 26.87 / 21.27 | 7.9 / 34.5 | 146 / 59 | 529.0 / 150.0 |
+| Desktop 1×, slow | 28.69 / 28.09 | 20.8 / 66.6 | 110 / 6 | 391.4 / 116.5 |
+| Final 1.5×, fast | 24.94 / 20.68 | 8.0 / 38.7 | 131 / 51 | 608.2 / 128.4 |
+| Final 1.5×, slow | 28.74 / 28.06 | 17.8 / 70.8 | 136 / 3 | 448.6 / 66.7 |
+
+All 120 fast movements reached the requested position within one CSS pixel. Main dark grew after the target was set in the desktop and first high-density runs. It traveled 448 px less in those full descents. The final high-density group matched both targets. Reversal distances varied with the first observed position at or above 1,500 px. In that final high-density group, gaps above 200 ms fell from 74 to zero. The 95th percentile gap during fast motion was still 54.1 ms, down from 379.2 ms. Long tasks beginning during the measured movements totaled 47,498 ms before and 638 ms after. The elapsed time in those tasks is a separate metric from callback frequency.
+
+#### Automated wheel input
+
+I then used the browser's scroll action in the same separate Chrome tab at 1,009 by 576. It generated wheel events that the browser reported as trusted. Both versions reached the same 58 positions including the bottom in each theme and a return to the top. The smaller steps sent nine movements of 57.6 px in each direction. The large inputs used 11 movements from one to eight screens. Each sample starts at the first wheel event and ends at the last scroll event. Input cadence and elapsed time varied with browser responsiveness. These measurements include automation overhead.
+
+| Wheel steps, theme | Median wheel to scroll listener, ms, main / branch | Longest callback gap, ms, main / branch | Gaps over 200 ms, main / branch |
+| --- | ---: | ---: | ---: |
+| Large, dark | 233.4 / 70.9 | 487.3 / 213.0 | 19 / 2 |
+| Large, light | 81.8 / 24.9 | 625.0 / 212.3 | 7 / 1 |
+| Small, dark | 62.0 / 30.8 | 654.1 / 145.9 | 10 / 0 |
+| Small, light | 30.9 / 10.8 | 544.5 / 158.2 | 34 / 0 |
+
+The longest gaps are still visible risks. These are page measurements. A physical trackpad, the monitor's actual frame presentation and a full DevTools trace were unavailable. The results do not establish zero skipped frames or a 100× overall gain.
+
+The dark hero showed one name in the test tab. At this particularly short window height the existing Scroll cue overlaps the first AI link. I confirmed the overlapping bounding boxes on main and kept that layout unchanged in this performance pass. A separate layout pass could reposition the cue at short heights.
+
+#### Validation and preview
+
+- At 390, 810, 1,024, 1,279, 1,280 and 1,920 CSS px in both themes, the compact gradient was present only with the compact controls and covered the viewport when scrolled. It stayed transparent to pointer events. All 12 layouts were free of horizontal overflow with one heading, eight roles and 24 projects. The two wider layouts showed five navigation links. Repeated phone and native-size reversals left the hero, portrait, credentials, project title and contact lines fully visible with no transform at rest. The compact menu opened with five links and closed, updating `aria-expanded`. Simulating the reduced-motion JavaScript query left the text visible and removed the video in both themes. This pass did not include a physical phone or OS-level setting change.
+- I updated `src/lib/motion/presets.ts`, `src/features/home/ContactSection.tsx`, `src/app/globals.css`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this file. The scroll script adds assertions after abrupt returns to the hero and Contact, and verifies that the gradient is clipped, non-interactive and full width. I ran the equivalent checks in the Chrome fixture. I did not launch the standalone Playwright browsers.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 45 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I checked the 474 paths from `git archive` against the previous release and used `vercel deploy --target preview` for [the protected preview](https://personal-website-qrtipcdn4-yuvraj-kashyaps-projects.vercel.app). Vercel reported READY outside production. Anonymous requests redirected to sign-in. Authenticated `vercel curl` returned 200 for both themes, the CSS and mail, 206 for all three WebM ranges and 308 for the legacy Projects route. Both Home responses contained one name, eight entries, 24 cards and the updated transform styles. I verified the final breakpoint and clip on the live navigation pseudo-element rule. No Git push, merge or production promotion.
+- `chrome-c78ddf1.zip` contains 12 smooth scroll recordings, two gradient diagnostics, eight wheel recordings, five CSV tables, a guide and a standalone HTML viewer. I checked all 84 combinations of movement, theme and test group, changed the filters in the in-app browser and verified all 29 ZIP entries against their originals. These are custom JSON recordings. No recording code ships on Vercel. I reset the viewport override, closed only the test tabs and stopped both temporary loopback servers.
