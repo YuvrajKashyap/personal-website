@@ -7319,7 +7319,7 @@ html[data-theme="light"] .celestial-comet {
 /* Phone and tablet header: page text used to slide straight under the
    floating controls and tangle with them. Once the page has scrolled, a soft
    veil rises behind the header so the controls always sit on calm ground. */
-@media (max-width: 1279px) {
+@media (width < 1280px) {
   /* On the navigation, not the header: the header scrolls away with the
      page while the navigation is the part that stays pinned. */
   .site-navigation::before {
