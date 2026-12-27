@@ -916,3 +916,54 @@ I also repeated the original 330 ms timer on the new build. Both themes reached 
 - Exported the same 473 entries with `git archive` and ran `vercel deploy . --target preview --force --non-interactive --meta perfCommit=7ec45ba`. Vercel marked the [preview](https://personal-website-7vjj7f68f-yuvraj-kashyaps-projects.vercel.app) ready outside production. Anonymous `curl.exe` received 302. Authenticated `vercel.cmd curl` returned 200 for both Home themes, Mail and CSS, 308 for Projects and 206 for three video ranges. Verified the deployed hero and cursor CSS, theme markers, one name heading, 24 cards and eight roles. No push, merge or production release. The earlier preview remains available and `main` is still at `b10b2f9`.
 
 The downloadable archive `chrome-scroll-performance-7ec45ba.zip` includes the six settled runs and four immediate startup runs, a combined CSV and a guide. I checked the ten recordings for a stable visible tab, the expected CSS and no recorded page errors, then verified all 12 ZIP entries against the local files.
+
+### Startup layout and hero upload at `65c33d5`
+
+This pass used a separate Chrome tab with the same 1,513 by 824 desktop viewport as the previous test. I served the production builds directly from temporary loopback fixtures, outside the repository. This isolates the app from Vercel's sign-in page. I measured animation callback intervals, short and long layout reads, section positions, poster upload calls and scroll events. These tools cannot measure physical frame delivery or reproduce the inertia of a real trackpad.
+
+#### Which work changed
+
+- The first read of a magnetic link after the Experience measurement took 20 to 44 ms in prior traces. Forcing layout directly after each resize callback moved that cost to the ledger's CSS writes. They made every role inherit the scroll offsets. Three checks after writing them on the ledger took 57.9, 18.2 and 18.2 ms. Publishing them only to the rail took 1.0, 1.5 and 2.8 ms at exactly the same offsets. Navigation also gets section positions from its first resize notification, avoiding a redundant frame on mount.
+- I compared direct WebP uploads to copying the full-size poster through a temporary canvas. When the video was held back, a warm offscreen path took under a millisecond in several samples. Immediate scrolling was more expensive. Compared with the original image upload, reading back both 1,920 by 1,080 textures in Chrome showed a maximum channel difference of 2 out of 255. Mean absolute differences across all four channels were 0.112 in dark and 0.089 in light. Rounding can differ, so this is not pixel-identical. No source media or video effect changed. The temporary canvas is only used for uploading an uncached still. Video continues to upload directly.
+- Changing the universal cursor selector to explicit targets did not reliably reduce the root style cost. The cursor activation and fallback behavior are unchanged.
+
+#### Twelve immediate starts
+
+Each run started scrolling at window load, moving 2.35 screens in 2.6 s with the pointer entering the hero. The fixture timed layout reads over 0.6 ms and the graphics calls. The old and new builds alternated within pairs with the order reversed in the middle. There were three runs in each theme for each build. All twelve stayed visible with a fixed viewport and no recorded page errors.
+
+| Metric | Previous preview `7ec45ba` | New preview `65c33d5` |
+| --- | ---: | ---: |
+| Median first poster upload including measured staging calls, ms | 86.8 | 41.2 |
+| Median initial magnetic wrapper reads in the resize observer, ms | 46.3 | 1.4 |
+| Median longest callback interval per run, ms | 470.9 | 433.2 |
+| Mean total time beyond 34 ms per interval, summed per run, ms | 1,099 | 1,002 |
+| Total intervals over 50 ms | 68 | 70 |
+
+The two targeted costs fell. The aggregate startup threshold count rose slightly. Recalculation during hydration, graphics startup and early input can still coincide.
+
+#### Original site against this branch
+
+The loopback fixture served the retained production output of `main` at `b10b2f9` and the new build. The order was main dark, new dark, new light and main light. Each run had one visible tab and no viewport change. On main the document grew between load and readiness. Once the fonts and layout settled, both builds had the same page height in each theme. The original heading included multiple copies of the name. Both new themes showed one copy and retained all 24 cards and eight roles.
+
+Each theme had ten fast movements with native smooth scrolling, including two reversals after at least 1,500 px of actual travel. All 40 destinations across the two builds were reached. Reversal distance depends on how far Chrome travels between events. Each slow reading test moved 280 px in 3.5 s at Hero, About, Projects and Contact. Timings count successive callbacks within a phase. There was one full comparison per theme and build.
+
+| Movement | Callbacks/s on main | Callbacks/s on branch | Gaps over 50 ms on main | Gaps over 50 ms on branch | Worst gap in ms on main | Worst gap in ms on branch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dark fast | 9.3 | 47.8 | 68 | 17 | 320.9 | 116.6 |
+| Dark slow | 20.5 | 80.0 | 52 | 2 | 395.8 | 121.0 |
+| Light fast | 8.0 | 42.1 | 64 | 25 | 583.3 | 187.4 |
+| Light slow | 21.6 | 80.1 | 56 | 3 | 599.7 | 87.6 |
+
+Across themes the fast windows totaled 25.8 s on main and 20.9 s on the branch. Slow windows totaled 28.8 and 28.1 s. Counts over 50 ms fell by 68% on fast movements and 95% on slow ones. For slow movement the total time in excess of 34 ms per callback interval decreased from 15.60 s to 0.22 s. The biggest individual rate change in dark was at Contact, from 6.5 to 109.2 callbacks/s.
+
+#### Repeatability and limits
+
+I also ran 60 fast movements per build against the previous `7ec45ba` preview, with alternating order and both themes. Every target was reached. In 62.8 s before and 63.9 s after, over-50 ms intervals went from 157 to 153. Callback rates went from 43.7 to 42.1/s. The maximum gap grew from 325 to 488 ms. The 488 ms gap on the way back to the hero coincided with a 472 ms long task that had no clear attribution. In this pair's separate slow tests, over-50 ms gaps went from three to five. The clear gains in the main comparison reflect the full branch. The latest edits specifically address startup costs. These tests do not establish a further settled-scroll improvement over `7ec45ba`, a site-wide speed multiplier or a zero-skip guarantee.
+
+#### Correctness and preview
+
+- In both themes I crossed each navigation threshold from 5 px before to 5 px after. Every active link matched. The animated rail and comet matched the expected scroll percentage at eight stops per theme. The new navigation and CSS range check also passed at widths 390, 899, 900, 1,024, 1,280, 1,440, 1,513 and 1,920. There was one H1 and no horizontal overflow. At widths with the path visible, the traveler's midpoint stayed within 0.1 CSS px of the viewport center. In JS simulations of reduced motion and coarse pointer input, the custom cursor and WebGL lens stayed off. This was desktop Chrome, without a physical phone or screen reader.
+- In normal and simulated failure tests the lens followed the poster and then the video. With no 2D offscreen context and separately with a thrown upload exception, Chrome used the direct image path. I restored the viewport, closed my test tab and stopped the two loopback servers.
+- Changed `src/components/effects/video-lens.ts`, `src/components/layout/SiteNavigation.tsx`, `src/features/home/ResumeLedger.tsx`, `src/lib/motion/use-scroll-range.ts`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this document. Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` (45 passed), `node --check scripts/qa/verify-home-scroll.mjs`, `git diff --cached --check` and `git diff main...HEAD --check`. I exercised the new browser assertions through the temporary Chrome fixture. I did not run the standalone Playwright launcher.
+- Temporary scripts in `trace32` served the builds, measured scroll timings and assembled the local archive. `chrome-65c33d5.zip` includes 28 custom JSON recordings, a 36-row CSV and a guide. I checked every file against its source after compression. No fixture, recording code or private data was added to the deployment.
+- Used `git archive` with the same 473 tracked entries and `vercel deploy . --target preview --force --non-interactive --meta perfCommit=65c33d5`. Vercel marked the [preview](https://personal-website-mq3nhc88g-yuvraj-kashyaps-projects.vercel.app) ready outside production. Anonymous `curl.exe` got 302. Authenticated `vercel.cmd curl` got 200 for both themes, Mail and CSS, 308 for Projects and 206 for all three WebM range checks. Both Home responses included one correctly named H1, 24 cards and eight roles. Verified the deployed cursor and hero rules. No Git push, production deployment or merge. The prior preview is still available and `main` remains at `b10b2f9`.
