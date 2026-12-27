@@ -28,7 +28,17 @@ type ProjectGridProps = Readonly<{
 
 // Browsers keep these files for a day. Change this when a preview is replaced
 // under the same name, or returning visitors keep seeing the old one.
-const PREVIEW_VERSION = "2026-12-25";
+const PREVIEW_VERSION = "2026-12-27-7";
+
+// Keep edge details like tracked objects and device screens visible on hover.
+const FULL_FRAME_PREVIEWS = new Set([
+  "aletheia",
+  "atlas",
+  "legacydiff",
+  "vision-lock",
+  "jarvis",
+  "worldstate",
+]);
 
 const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 const PROJECT_HOVER_QUALIFICATION_MS = 800;
@@ -281,6 +291,7 @@ const ProjectTileBody = memo(function ProjectTileBody({
   return (
     <div
       className="project-card"
+      data-preview-fit={FULL_FRAME_PREVIEWS.has(project.slug) ? "contain" : undefined}
       data-expanded={expanded || undefined}
       onPointerEnter={shouldReduceMotion ? undefined : onPointerEnter}
       onPointerLeave={shouldReduceMotion ? undefined : onPointerLeave}

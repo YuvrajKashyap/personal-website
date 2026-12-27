@@ -3568,7 +3568,9 @@ html[data-theme="light"] .resume-download:focus-visible {
 .project-tile-thumb-copy {
   position: relative;
   z-index: 1;
-  padding: 3.5rem 1.1rem 1.1rem;
+  /* Reserve the same image area for demos and fading covers in a mixed row. */
+  margin-top: var(--cover-height);
+  padding: 0.85rem 1.1rem 1.1rem;
 }
 
 .project-tile-summary {
@@ -7582,7 +7584,7 @@ html[data-theme="light"] .project-tile-thumb {
 }
 
 .project-tile-thumb-copy::before {
-  top: -0.75rem;
+  top: -3.4rem;
   background: linear-gradient(
     180deg,
     rgb(var(--panel) / 0),
@@ -7645,6 +7647,42 @@ html[data-theme="light"] .project-tile-stack li + li::before {
     rgb(5 6 10 / 0.84) 54%,
     rgb(5 6 10 / 0.97) 100%
   );
+}
+
+/* Keep the edge labels on the full-frame demos clear in both states. */
+.project-card[data-preview-fit="contain"] .project-tile-thumb::after {
+  background: linear-gradient(
+    transparent calc(var(--cover-height) - 0.65rem),
+    rgb(var(--panel)) var(--cover-height)
+  );
+}
+
+.project-card[data-preview-fit="contain"] .project-tile-thumb-copy::before {
+  content: none;
+}
+
+.project-card[data-preview-fit="contain"] .project-tile-preview img {
+  inset: 0;
+  width: 100%;
+  height: var(--cover-height);
+  object-fit: contain;
+  transform: none;
+}
+
+.project-card[data-preview-fit="contain"] .project-tile-preview-scrim {
+  background: linear-gradient(
+    transparent calc(var(--cover-height) - 0.65rem),
+    rgb(5 6 10) var(--cover-height)
+  );
+}
+
+.project-card[data-preview-fit="contain"] .project-tile-open {
+  top: auto;
+  bottom: 2.75rem;
+}
+
+html[data-theme="light"] .project-card[data-preview-fit="contain"] .project-tile-open {
+  color: #ffb4a8;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -7834,6 +7872,19 @@ html[data-theme="light"] .project-tile-extension-foot {
     border-color: rgb(255 114 97 / 0.6);
     background: rgb(20 10 9 / 0.8);
     color: #ffb4a8;
+  }
+
+  /* Keep the disclosure beside the title even when the description opens. */
+  .project-card[data-preview-fit="contain"] {
+    container-type: inline-size;
+  }
+
+  html[data-motion-ready] .project-card[data-preview-fit="contain"] .project-card-toggle {
+    top: calc(62.5cqw + 0.15rem);
+  }
+
+  .project-card[data-preview-fit="contain"] .project-tile-open {
+    display: none;
   }
 
   /* The pill takes the top right corner, so that bracket steps aside. */

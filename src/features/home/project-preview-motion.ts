@@ -11,6 +11,7 @@ export function createPreviewMotion(card: HTMLElement) {
   const image = preview?.querySelector("img");
   const glare = card.querySelector<HTMLElement>(".project-tile-glare");
   if (!inner || !preview || !image || !glare) return;
+  const fullFrame = card.dataset.previewFit === "contain";
 
   const hover = springValue<number>(0, { stiffness: 150, damping: 25 });
   const shiftX = springValue<number>(0, TILT_SPRING);
@@ -27,7 +28,9 @@ export function createPreviewMotion(card: HTMLElement) {
     const amount = Math.max(0, Math.min(1, hover.get()));
     // 175% clears the far corner even when entering at the opposite edge.
     preview.style.clipPath = `circle(${175 * amount}% at ${origin})`;
-    image.style.transform = `perspective(900px) translateX(${shiftX.get()}px) translateY(${shiftY.get()}px) scale(${1.18 - 0.12 * amount}) rotateX(${rotateX.get()}deg) rotateY(${rotateY.get()}deg)`;
+    if (!fullFrame) {
+      image.style.transform = `perspective(900px) translateX(${shiftX.get()}px) translateY(${shiftY.get()}px) scale(${1.18 - 0.12 * amount}) rotateX(${rotateX.get()}deg) rotateY(${rotateY.get()}deg)`;
+    }
     if (glarePosition !== undefined) {
       glare.style.transform = glarePosition;
       glarePosition = undefined;
@@ -40,6 +43,10 @@ export function createPreviewMotion(card: HTMLElement) {
     glarePosition = x === 0.5 && y === 0.5
       ? ""
       : `translate3d(${x * 100 - 50}%, ${y * 100 - 50}%, 0)`;
+    if (fullFrame) {
+      schedule();
+      return;
+    }
     const horizontal = Math.max(-1, Math.min(1, 2 * x - 1));
     const vertical = Math.max(-1, Math.min(1, 2 * y - 1));
     shiftX.set(-9 * horizontal);
