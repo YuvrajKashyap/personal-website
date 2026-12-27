@@ -1153,3 +1153,51 @@ Windows reported only 6 MiB of available memory in one sample during the origina
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 45 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I ran the pointer scenarios through the approved Chrome tab. I did not run the standalone Playwright suite, a physical trackpad or a full DevTools trace.
 - I used `git archive` and compared the 474 entries to the previous preview. `vercel deploy . --target preview --force --non-interactive --meta perfCommit=bc24b2f` created [the protected preview](https://personal-website-1k20k88si-yuvraj-kashyaps-projects.vercel.app). Vercel reported ready with no production target. Authenticated `vercel curl` returned 200 for both themes, one heading containing the name once, 24 cards, eight roles and the new gradient CSS. Mail returned 200, Projects 308 and all three WebM range requests 206. Anonymous access redirected with 302. I did not push, merge or promote.
 - The local archive `chrome-bc24b2f.zip` includes 22 Chrome measurements, five CSVs, the guide and the interactive viewer. I verified all 29 archived files against their originals, exercised all 28 combinations of theme and movement, and checked the viewer controls in the in-app browser. I closed the separate test tabs and stopped the temporary servers.
+
+### Planet buffers and compact navigation at `6dfcdf7` and `f796b9a`
+
+#### Selected changes
+
+- `src/components/effects/bake-client.ts` shares the read-only pixel offset, texture row, longitude and rim tables when two completed bakes have identical world, size and radius. Each theme keeps its own color map, output pixels and lighting. This reuses the existing cache. The worker receives private copies as before.
+- The five production world sizes and both themes retained 18,948,160 bytes in distinct planet buffers before sharing and 14,257,600 afterward. That saves 4,690,560 bytes (4.47 MiB, 24.75%) when both themes are cached. This counts the buffers for these five worlds alone. It does not measure total browser memory, initial work or peak allocation.
+- `src/components/effects/celestial-scene.test.mts` checks each palette against an independent bake, identity of the four shared arrays, isolation when the size, radius or world changes, main-thread fallback, and a synchronous result arriving during an asynchronous request. A separate worker simulation compared 4,112,000 RGBA pixels across both palettes and five turns per world. In Chrome at 1,009 × 550, each starting palette switched twice. All five canvases returned to their original solid pixel counts and mean RGB values. The heading stayed singular.
+- `src/components/layout/SiteNavigation.tsx` mounts the two shared indicators only with the visible desktop navigation once hydrated. Links, active section state and menu controls remain intact. At 1,009 px Chrome measured the hidden active pill 54 times in each complete scroll run of `bc24b2f` and zero times after the change. One initial measurement during hydration was outside the movement window. The hidden bounds reads themselves took about 1 ms per run, insufficient to explain the long stalls.
+- I updated `docs/motion-system.md` and `scripts/qa/verify-home-scroll.mjs`. The regression checks cover continuous clipping and the identical curve for the dashed and illuminated paths, plus the desktop indicator when the links are visible. I tested widths 390, 810, 899, 900, 1,024, 1,279, 1,280, 1,440 and 1,920 CSS px in both themes. The active link followed Experience at every width. The path appeared at 900 and the active highlight at 1,280. The heading appeared once with no horizontal overflow in all 18 checks. The simulated reduced-motion path had no traveler or illuminated segments. With native scroll timelines disabled for the fixture, the horizontal error at three sampled positions was at most 0.02 CSS px, and the traveler and light edge both met the center vertically.
+
+#### Experiments left out
+
+- Hiding the complete path improved a short trial. Keeping it visible while replacing the 26 dashed sections with two yielded 49.4 callbacks/s vs 49.3 in the comparison and 42 gaps over 50 ms vs 34. Grouping the illuminated strips as well yielded 50.4 vs 49.9 and 47 such gaps vs 40. The larger groups also changed the glow around some joins in an isolated SVG raster test. I restored the original SVG and CSS. No animation, line, artwork or navigation control was removed.
+- Later passes isolating the sky and grouping the About text stayed around 50–51 callbacks/s against a 50 baseline. I excluded these changes too. A resize interrupted a temporary test that replaced SVG nodes directly, and a separate temporary script ran into an absent clip rectangle. Both trials were discarded and rerun with a corrected fixture. The final build passed the resize checks without modifying live SVG markup.
+
+#### Repeats against the preceding preview
+
+I ran both `bc24b2f` and `f796b9a` twice per theme in the separate Chrome tab at 1,009 × 550 CSS px and 1.5× display scaling. All 80 fast movements reached their destinations within one CSS px. Each run also covered the hero, About, Projects and Contact slowly. A pilot loaded dark mode with a light label. I excluded it and recorded the intended light pass.
+
+| Movement across both themes | Callbacks/s, preceding / new | Gaps >50 ms | Gaps >200 ms | Peak interval, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Fast and reversals | 71.3 / 62.9 | 20 / 37 | 0 / 0 | 99.9 / 91.6 |
+| Slow | 100.4 / 97.3 | 5 / 6 | 1 / 0 | 341.7 / 112.5 |
+
+The new build had lower average callback rates and fewer extreme pauses in this sample. Both builds went from around 50 callbacks/s to over 100 in the repeated fast dark runs. In the first set across both themes the rates were 50.0 / 50.8 fast and 86.6 / 80.1 slow. The change eliminates 216 hidden measurements across four runs and saves memory after theme switches. I could not establish a whole-page speedup over [the preceding preview](https://personal-website-1k20k88si-yuvraj-kashyaps-projects.vercel.app).
+
+#### Original build and latest preview
+
+I served the production builds with a temporary local page recorder in the approved Chrome tab. I excluded an interrupted comparison when the window changed size, then repeated the four runs at the original dimensions and scale. The order was preview dark, original dark, original light and preview light. Each run used two cycles of five fast movements including early reversals and four slower passages of 280 px at 80 px/s. The rate counts the intervals within each movement divided by their combined duration. Browser callbacks measure the page's opportunity to animate. They cannot establish the number of frames actually presented by the monitor.
+
+| Movement across both themes | Callbacks/s, original / preview | Gaps >50 ms | Gaps >100 ms | Gaps >200 ms | Peak interval, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast and reversals | 6.7 / 49.8 | 127 / 37 | 91 / 4 | 46 / 0 | 587.5 / 154.1 |
+| Slow | 18.9 / 80.2 | 125 / 7 | 90 / 2 | 32 / 2 | 495.8 / 570.8 |
+
+All 40 fast movements reached their requested positions within one CSS px, with no tab visibility changes, resizes or page errors. The original measured 448 px less scroll range when it selected its descent targets in each theme. Including intervals between movements and during settling after load, the original had 124 gaps over 200 ms and the preview had two. The table excludes those boundaries for both builds.
+
+Both preview gaps over 200 ms occurred during the slow light hero pass. The intervals were 354.2 and 570.8 ms. The corresponding long animation frames reported no blocking time and at most 7.6 ms in an individual script. Windows reported only 4 MiB available and 6,106 page reads/s just before the hero pass, with 172 and 205 MiB available in the next two samples. This is machine-wide context. It does not establish the cause of either pause. In the dark preview all three fast gaps over 100 ms occurred during reversals. Chrome attributed 104.6 ms of script time to the existing PostHog bundle in one nearby frame and 23.1 ms of forced layout to its listener in another. The test recorder's own scroll-position read also forced layout in one frame. I preserved the site's analytics behavior.
+
+I kept two follow-up light runs separate from the comparison. The hero peaks were 83.3 and 54.1 ms, each with two intervals over 50 ms. Fast scrolling peaked at 158.3 and 125.0 ms. Neither repeat had a gap over 200 ms during the measured movements. This does not establish a 100× overall speedup or guarantee zero skipped frames.
+
+#### Checks, files and preview
+
+- The file list for this pass is `src/components/effects/bake-client.ts`, `src/components/effects/celestial-scene.test.mts`, `src/components/layout/SiteNavigation.tsx`, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 48 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I exercised the browser cases through Chrome. I did not launch the separate Playwright suite, test a physical trackpad or capture a full DevTools trace.
+- I used `git archive`, `vercel deploy` with the preview target and `vercel curl`. Vercel reported [the f796b9a preview](https://personal-website-gnb8egbr6-yuvraj-kashyaps-projects.vercel.app) ready with no production target. The protected preview returned 302 anonymously. Authorized checks returned 200 in both themes with one name in the heading, 24 projects and eight roles, 200 for Mail and both CSS files, 308 for Projects and 206 for each of the three WebM ranges. No Git push, merge or production deployment occurred.
+- The local archive `chrome-f796b9a-with-repeats.zip` contains 22 Chrome recordings, six CSVs, a guide and an interactive viewer. I verified all 30 entries by SHA-256 after compression, checked all 28 combinations of theme and movement and used the light hero controls in the in-app browser. I closed the temporary Chrome and viewer tabs, reset responsive overrides and stopped the test servers.
