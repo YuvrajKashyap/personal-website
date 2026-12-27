@@ -7329,6 +7329,9 @@ html[data-theme="light"] .celestial-comet {
     z-index: -1;
     inset: 0 0 auto;
     height: 6.75rem;
+    /* A rectangular overlay spanning the top edge stalls Chrome on scroll
+       at some display scales. Keep the full fade and clip only the corners. */
+    clip-path: inset(0 round 1px);
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--background) 94%, transparent) 0%,

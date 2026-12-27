@@ -33,12 +33,13 @@ const contactStageVariants: Variants = {
 };
 
 const contactLineVariants: Variants = {
-  hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
+  hidden: { opacity: 0, transform: "translateY(30px)", filter: "blur(10px)" },
   visible: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0px)",
     filter: "blur(0px)",
     transition: { duration: 0.75, ease: gravitationalEase },
+    transitionEnd: { transform: "none" },
   },
 };
 

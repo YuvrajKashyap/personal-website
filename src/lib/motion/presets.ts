@@ -31,14 +31,18 @@ export const staggerContainer: Variants = {
   },
 };
 
+// Motion can hand a complete transform to the browser. Separate y values
+// require a JavaScript style update on every frame of every section reveal.
+// Clear the identity transform at rest to release its stacking context.
 export const fadeUp: Variants = {
   hidden: {
     opacity: 0,
-    y: 18,
+    transform: "translateY(18px)",
   },
   visible: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0px)",
+    transitionEnd: { transform: "none" },
   },
 };
 
@@ -66,14 +70,14 @@ export const blurIn: Variants = {
   hidden: {
     opacity: 0,
     filter: "blur(8px)",
-    y: 12,
+    transform: "translateY(12px)",
   },
   visible: {
     opacity: 1,
     filter: "blur(0px)",
-    y: 0,
+    transform: "translateY(0px)",
     // A zero-radius filter can keep the moving portrait in a blur pass.
-    transitionEnd: { filter: "none" },
+    transitionEnd: { filter: "none", transform: "none" },
   },
 };
 
@@ -120,11 +124,12 @@ export const chipReveal: Variants = {
 export const ctaReveal: Variants = {
   hidden: {
     opacity: 0,
-    y: 12,
+    transform: "translateY(12px)",
   },
   visible: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0px)",
+    transitionEnd: { transform: "none" },
   },
 };
 

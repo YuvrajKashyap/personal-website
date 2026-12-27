@@ -64,6 +64,39 @@ try {
           }
         }
       });
+      // Reverse as soon as the chapter reacts. Even a cancelled reveal
+      // must release its transform once the text comes back into view.
+      const contact = page.locator(".home-contact-copy");
+      const showContact = () => contact.evaluate(copy =>
+        copy.scrollIntoView({ block: "center", behavior: "instant" }));
+      const settled = selectors => page.waitForFunction(list => list.every(selector => {
+        const el = document.querySelector(selector);
+        if (!el) return false;
+        const style = getComputedStyle(el);
+        return Number(style.opacity) === 1 && style.transform === "none";
+      }), selectors);
+      await showContact();
+      if (motion === "no-preference") {
+        const chapter = ".home-contact-chapter";
+        await page.waitForSelector(`${chapter} [data-section-reveal-active="true"]`);
+        await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+        await page.waitForSelector(`${chapter} [data-section-reveal-active="false"]`);
+        await showContact();
+      }
+      await settled([".home-contact-copy h2", ".contact-email-slot", ".contact-mail-links"]);
+      // The compact header spans the viewport. A square, unclipped fade
+      // repeatedly stalled Chrome while the rest of the page scrolled.
+      await page.waitForFunction(() => {
+        const nav = document.querySelector(".site-navigation[data-scrolled]");
+        if (!nav) return false;
+        const veil = getComputedStyle(nav, "::before");
+        return veil.clipPath !== "none" && veil.pointerEvents === "none" &&
+          Math.abs(parseFloat(veil.width) - document.documentElement.clientWidth) < 1 &&
+          Number(veil.opacity) === 1;
+      });
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await settled([".home-hero-role-reveal", ".home-hero-name-reveal", ".home-hero-typing-reveal"]);
+      assert.equal(await page.locator("h1").count(), 1);
       // Return to the middle of the About sweep after crossing both ends.
       // The beginning must be sharp, the end dim and the active words lit.
       if (motion === "no-preference") {
