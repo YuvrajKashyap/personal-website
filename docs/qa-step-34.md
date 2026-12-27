@@ -1440,3 +1440,34 @@ I rejected both additional desktop replay experiments. Each test moved past the 
 - `vercel deploy --target preview` produced [the protected preview for 41296c0](https://personal-website-nl9cmkp71-yuvraj-kashyaps-projects.vercel.app). Vercel reported READY with no production target. Anonymous access returned 302. Authenticated `vercel curl` returned 200 in each theme, with one name in the H1, 24 project cards and eight Experience entries. Mail and both stylesheets returned 200, Projects returned 308, and all three WebM range checks returned 206. I verified the fine-pointer media condition in the deployed CSS.
 - [The preceding preview](https://personal-website-73u0yztmg-yuvraj-kashyaps-projects.vercel.app) remains available for comparison. The app and QA commits are local to `perf/smooth-rendering`. No Git push, merge or production release occurred. `main` remains at `b10b2f9`.
 - The local `scroll-41296c0.zip` includes 75 stable recordings, CSV tables, an offline interactive report and the branch file list. I compared all 444 selectable timing series to their recorded timestamps and checked the controls at a 390 px viewport. All 83 archive entries matched their source files by SHA-256. I closed the test tabs, reset the viewport and stopped the temporary servers.
+
+### Desktop replays and final scroll check at `0da3d55`
+
+Yuvraj accepted a small replay cost if motion stayed smooth and asked to wrap up. Phones must retain their existing appearance. This build keeps the original timing path on phones, including coarse landscape input, and respects reduced motion. On desktop, one IntersectionObserver watches stationary headings, Experience entries and project tiles within 88 px of either edge. Leaving that margin cancels pending starts. Direct jumps into view show the content immediately. The desktop heading releases the letter perspective after its flip.
+
+#### Chrome results
+
+I ran the local production builds in a separate Chrome tab, 1009 × 576 at 1.5×. Numbers below are animation frame callback intervals. They cannot measure physical frame delivery. The original and prior-preview full-page samples come from the earlier `exact44` session. The new build ran later on the same machine with variable memory pressure. Each full-page row pools one dark and one light run, with unequal fast-pass durations. The separate replay comparison alternated build order by theme.
+
+| Build and movement | Seconds | Callbacks/s | p95 ms | Peak ms | Over 50 ms | Over 200 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Main fast | 25.07 | 7.9 | 341.8 | 475.0 | 155 | 39 |
+| Previous preview fast | 22.46 | 25.8 | 74.6 | 220.8 | 95 | 1 |
+| With replay fast | 21.85 | 26.9 | 68.5 | 187.5 | 85 | 0 |
+| Main slow | 28.63 | 15.4 | 241.4 | 437.6 | 144 | 32 |
+| Previous preview slow | 28.11 | 39.7 | 41.6 | 68.8 | 11 | 0 |
+| With replay slow | 28.13 | 40.2 | 37.6 | 61.2 | 9 | 0 |
+| Previous preview, repeated entrances | 32.18 | 44.6 | 37.6 | 458.2 | 22 | 1 |
+| With replay, repeated entrances | 32.26 | 42.3 | 41.5 | 104.4 | 23 | 0 |
+
+The targeted runs went down and back over Experience, a middle role, Projects and a middle row of cards. In each theme the role passes started four wipes per direction and the card passes started six deals per direction. The letter flips and rises played both ways. The targeted cost was about 5% in callback rate, including about 10% for cards alone (58.6 to 52.7/s, no gaps over 50 ms on those passes). The full-page windows were marginally faster than the previous preview. This remains a preview tradeoff. No guarantee of zero skips or 100× performance.
+
+#### Checks and caveats
+
+- Both themes passed six center jumps each with opacity 1 and no pending transform or animation on the sampled child. Filtering by Atlas, a nonexistent term and an empty term returned 1, 0 and 24 cards. All 35 watched items rearmed at the top with no active entrance animations.
+- At 390 × 844 and 932 × 430 with coarse input simulated in the in-app browser, the 37 sampled elements per theme and size matched the previous build in position, dimensions, font family and color. Both desktop replay markers and row observers stayed off. No physical phone or pixel-for-pixel video test was performed.
+- A separate diagnostic reproduced a desktop hero video stall in the preceding preview in both themes. Buffered video stopped near 0.6 s in Chrome. Pausing CSS animations restored playback in that test. The isolated video played, and the full static page could still stall with application JavaScript removed. The cause is unresolved. No hero changes or global animation caps were shipped in this pass. The scroll measurements may include stalled footage.
+- Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across the 52 source tests, `git diff --check` and `node --check scripts/qa/verify-home-scroll.mjs`. The standalone Playwright suite was updated but not launched. The Chrome and in-app measurements used a separate local recording fixture.
+- The release archive added two replay module and test paths. I checked the two original thumbnails and original ProjectGrid version marker against the reference. Local measurements used the working copy version marker on both builds. The unrelated thumbnail and documentation edits stayed out of the release.
+- Vercel reported READY for the [protected preview](https://personal-website-ajb0ld4se-yuvraj-kashyaps-projects.vercel.app) with no production target. Anonymous access returned 302. Authenticated requests returned 200 for both themes, all three stylesheets and Mail. The video range request returned 206. The styles included the replay rules. Each theme had one copy of the name in the H1, 24 projects and eight roles.
+- [Previous preview without these replays](https://personal-website-nl9cmkp71-yuvraj-kashyaps-projects.vercel.app) at `41296c0`. The app commit can be undone on the branch with `git revert 0da3d55` after protecting unrelated work. Production and `main` at `b10b2f9` were untouched. No Git push. Temporary tabs and servers were closed and viewport overrides reset.
