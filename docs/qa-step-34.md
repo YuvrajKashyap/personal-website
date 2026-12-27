@@ -860,13 +860,15 @@ Yuvraj authorized a separate Chrome test tab in the profile with the public home
 
 | Section | Dark callbacks/s, earlier to new | Light callbacks/s, earlier to new | Longest dark interval in ms | Longest light interval in ms |
 | --- | ---: | ---: | ---: | ---: |
-| Fast and interrupted | 9.7 to 35.4 | 12.2 to 58.3 | 408 to 162 | 412 to 462 |
+| Seven endpoint-matched fast movements | 9.3 to 40.8 | 14.5 to 33.8 | 408 to 134 | 412 to 350 |
 | Hero | 12.0 to 50.7 | 5.9 to 54.8 | 171 to 54 | 333 to 75 |
 | About | 73.9 to 71.5 | 70.7 to 70.7 | 79 to 75 | 83 to 88 |
 | Projects | 8.2 to 83.5 | 47.6 to 90.5 | 296 to 25 | 79 to 96 |
 | Contact globe | 7.3 to 49.4 | 25.1 to 100.8 | 771 to 50 | 113 to 33 |
 
-Over both themes, gaps over 50 ms fell from 125 to 8 during slow reading and from 159 to 83 during fast scrolling. The corresponding fast windows lasted 26.4 s before and 26.2 s after. The worst fast gap in light mode grew. An older dark `main` recording had only 7.0 callbacks/s on the sweeps. Its page grew during startup so the results above use the previous preview for a closer comparison. These are browser callback timings. I could not capture a full DevTools timeline from the extension or verify physical frame delivery, wheel momentum or the absence of all stalls.
+Correction after checking the scroll positions in the saved recordings. At `fcffeb5` both light reversals missed the return. The 330 ms timer fired before Chrome delivered the first scroll event. The page stopped at 3,033 and 5,056 px, so the previously reported 58.3 callbacks/s included stationary time and the second short movement started from the wrong position. The fast row now includes the first short movement and both descents, footer movements and ascents across all four recordings. Both missed returns count as failures.
+
+Across both themes, gaps over 50 ms fell from 125 to 8 during slow reading and from 102 to 52 in the comparable fast movements. Those fast windows lasted 17.0 s before and 15.1 s after. An older dark `main` recording had only 7.0 callbacks/s on the sweeps. Its page grew during startup so the results above use the previous preview for a closer comparison. These are browser callback timings. I could not capture a full DevTools timeline from the extension or verify physical frame delivery, wheel momentum or the absence of all stalls.
 
 #### What isolated the problem
 
@@ -881,3 +883,36 @@ Over both themes, gaps over 50 ms fell from 125 to 8 during slow reading and fro
 - At 390, 810, 1,024, 1,280 and 1,920 px there was no horizontal overflow. The active link went from Home to Projects and back. The first two checks simulated coarse pointer queries in JS. The 1,280 px check simulated reduced motion in JS and showed no custom cursor or video. These are desktop simulations, not device tests. Each layout retained one name, 24 cards and eight experience entries. I restored the viewport, closed the test tab and stopped the local server.
 - Changed `src/app/globals.css`, `src/components/effects/CosmosBackdrop.tsx`, `src/components/layout/SiteNavigation.tsx`, `src/components/motion/Magnetic.tsx`, `docs/motion-system.md` and this record. Checks passed with `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` (45 tests), `git diff --cached --check` and `git diff main...HEAD --check`. Used the temporary Node fixture `trace30/serve.cjs` and a Chrome test tab. Neither the fixture nor the profiles were added to Git.
 - Staged the same 473 tracked entries via `git archive` and ran `vercel deploy . --target preview --force --non-interactive --meta perfCommit=fcffeb5`. Vercel marked the [preview](https://personal-website-mirmcxaou-yuvraj-kashyaps-projects.vercel.app) ready outside production. Anonymous `curl.exe` received 302. Authenticated `vercel.cmd curl` returned 200 for Home in both themes, Mail and the CSS, 308 for Projects, and 206 for three WebM ranges. Both responses had one H1 reading YUVRAJ KASHYAP, eight roles and 24 project cards. Verified both cursor rules in the deployed CSS. No Git push, merge or production deployment. The rollback point on `main` remains `b10b2f9`.
+
+### Chrome at the top of Home, build `7ec45ba`
+
+After finding the two missed reversals in the earlier capture, I measured the idle hero in the authorized Chrome test tab. At zero scroll the light page had 6.9 callbacks/s, at 1.33 CSS px it had 114.8, and back at zero it had 7.2. The effect preceded pointer movement and the 24 px navigation glass threshold. With no change to video, dimensions or content, a 1 px clip at the very top of the hero restored 92 and 109 callbacks/s in two trials separated by a return to 8.3. The same change gave 87 and 96 in dark between control runs at 21 to 36. Rounding the corners, clipping the bottom and changing hero height did not consistently help.
+
+Only devices with a fine pointer get the new rule. It exposes one CSS pixel of the underlying page background, with the original hero size, lens, media and scroll timeline. I saw one visible name in both themes and no conspicuous line at the top. These results show how to reproduce the stall in this Chrome profile. They do not establish which part of Chrome or the computer caused it.
+
+#### Paired local production builds
+
+Same 1,513 by 824 desktop setup as above. Both builds were served by a temporary loopback fixture. Chrome loaded `fcffeb5` then `7ec45ba` for light and the opposite order for dark. The six retained recordings had no page errors, hidden intervals or size changes. In this comparison, each reversal waited for an actual scroll position of at least 1,500 px. Both builds reached all ten destinations per theme. Reversal distances varied. The first event delay runs from the short scroll request until the page received the first scroll event.
+
+| Measurement | Dark before | Dark after | Light before | Light after |
+| --- | ---: | ---: | ---: | ---: |
+| First scroll event, ms | 146.9 | 28.4 | 340.9 | 25.8 |
+| Longest interval at the top before scrolling, ms | 220.7 | 45.9 | 537.6 | 45.8 |
+| Fast movement duration, s | 10.82 | 10.62 | 11.08 | 10.06 |
+| Fast movement callbacks/s | 42.0 | 44.2 | 34.9 | 84.9 |
+| Fast movement gaps over 50 ms | 36 | 32 | 40 | 1 |
+| Longest fast interval, ms | 158.3 | 316.4 | 320.9 | 54.3 |
+| Gaps over 50 ms at rest after returning to the top | 20 | 5 | 26 | 0 |
+
+The worst dark gap grew during the first short movement. Chrome recorded a 339 ms long animation frame with a late render start and only about 16 ms in attributed scripts. The cause is unresolved. The combined count across the 20 fast movements fell from 76 to 33.
+
+I also repeated the original 330 ms timer on the new build. Both themes reached zero on both reversals, verified from the position events. On those ten fast movements per theme I measured 18 gaps over 50 ms in dark and 23 in light. The longest intervals were 112.5 and 137.3 ms. The eight separate slow passes moved 280 px in 3.5 s each. The longest intervals for Hero, About, Projects and Contact were 37.6, 41.7, 29.2 and 29.2 ms in dark and 50.0, 41.6, 41.6 and 45.8 ms in light. None exceeded 50 ms. Intervals between phases are excluded. These are page animation callbacks under scripted input. They cannot verify physical frame delivery, a real trackpad or zero skipped frames.
+
+#### Remaining startup work and checks
+
+- An immediate 2.35-screen scroll over 2.6 s at window load with layout-read tracing saw a maximum gap of 429 ms before and 662 ms after in dark and 367 ms before and 604 ms after in light. The new runs included 124 and 145 ms in forced layout from the fixture's first position write or read. These samples varied widely. Three further dark runs on this build had gaps of 350 to 371 ms. In the same series, pre-setting both the motion and custom cursor flags before parsing the page lowered two maxima to 254 and 267 ms. This would hide fallback content or the native pointer before the app was ready. I kept the working fallback and the existing cursor lifecycle. Removing the navigation pill's layout transition in a test copy gave mixed results across four section boundaries. That experiment stayed outside the repository too.
+- Checked the active link, 24 px glass threshold, visible name, cursor states, trail drawing and clearing, contact handoff and theme switch in both directions. At widths 390, 810, 1,024, 1,280 and 1,920 there was no overflow. There was one H1, 24 cards and eight roles at each width. The first two widths simulated coarse pointer queries in JS, and the 1,280 px JS reduced-motion check had no video. CSS still matched the desktop fine pointer. Physical phones were not tested. Restored the viewport, closed the temporary tab and stopped both test servers.
+- Changed `src/app/globals.css`, `docs/motion-system.md` and this record. Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --check scripts/qa/verify-home-scroll.mjs`, `node --test (Get-ChildItem src -Filter *.test.mts -Recurse).FullName` (45 passed), `git diff --cached --check` and `git diff main...HEAD --check`. Ran temporary Node fixtures `trace31/serve.cjs`, `serveNav.cjs` and `pack.cjs` outside the repository. The pack script checked the scroll events against all 60 movement targets, visibility, viewport, content and CSS before creating the local six-recording bundle. No recording code shipped.
+- Exported the same 473 entries with `git archive` and ran `vercel deploy . --target preview --force --non-interactive --meta perfCommit=7ec45ba`. Vercel marked the [preview](https://personal-website-7vjj7f68f-yuvraj-kashyaps-projects.vercel.app) ready outside production. Anonymous `curl.exe` received 302. Authenticated `vercel.cmd curl` returned 200 for both Home themes, Mail and CSS, 308 for Projects and 206 for three video ranges. Verified the deployed hero and cursor CSS, theme markers, one name heading, 24 cards and eight roles. No push, merge or production release. The earlier preview remains available and `main` is still at `b10b2f9`.
+
+The downloadable archive `chrome-scroll-performance-7ec45ba.zip` includes the six settled runs and four immediate startup runs, a combined CSV and a guide. I checked the ten recordings for a stable visible tab, the expected CSS and no recorded page errors, then verified all 12 ZIP entries against the local files.

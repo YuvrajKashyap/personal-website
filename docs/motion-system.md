@@ -284,7 +284,8 @@ This pass adds scene-level motion without adding any package. Everything is canv
 
 - `src/components/effects/spacetime-scene.ts` and `SpacetimeField.tsx`: a live spacetime fabric. A primary body sits in a gravity well, small bodies orbit it under softened gravity, the cursor carries mass (it dents the sheet and perturbs the orbits), and a press sends a gravitational wave across it. Variants: `hero` (interior `PageBackdrop`), `well` (site footer), `abyss` (404). Colors come from the `--spacetime-*` tokens in `globals.css`, so both themes share one scene.
 - `src/components/effects/WarpTransit.tsx`: route changes inside the public shell spool into star streaks behind a veil and drop out of warp on the new page. It doubles as the loading state for slow routes. Admin, mail, API, and file links are skipped.
-- `src/features/home/HeroDive.tsx`: publishes `--dive` on the Home hero so scrolling away pushes the camera toward the singularity while the copy lifts off.
+- `src/features/home/HeroDive.tsx` publishes `--dive` on engines without CSS exit-crossing timelines. Scrolling away pushes the camera toward the singularity while the copy lifts off.
+- On devices with a fine pointer, keep the top 1 CSS px of the hero clipped to the page background. At exactly zero scroll, covering that row caused repeated Chrome stalls in both themes. The clip leaves the media, lens, hero box, exit timeline and anchor positions at their original dimensions. Check both a stationary start and a full return to the top. A test that starts one pixel down can miss the problem entirely.
 - `src/components/motion/WordReveal.tsx`: masked word-by-word rise for page and section titles. Words stay whole, so wrapping and balance are unchanged.
 - `useSpotlight` now also writes `--tilt-x` and `--tilt-y`; cards lean toward the cursor through CSS only.
 - `LinkButton` accepts `magnetic` for standalone CTAs.
