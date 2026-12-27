@@ -209,11 +209,35 @@ try {
             return Math.abs(rect.top + rect.height / 2 - middle) < 2 &&
               Math.abs(trail.getBoundingClientRect().bottom - middle) < 2;
           });
+          // The track and its glow need the same continuous curve. Check
+          // every clip after resizing so a seam or a gap cannot slip by.
+          await page.waitForFunction(() => {
+            const layer = document.querySelector(".scroll-path-layer");
+            const curve = layer?.querySelector(".scroll-path-track")?.getAttribute("d");
+            if (!curve) return false;
+            const height = layer.clientHeight;
+            for (const selector of [".scroll-path-track", ".scroll-path-progress"]) {
+              let end = 0;
+              for (const path of layer.querySelectorAll(selector)) {
+                const svg = path.ownerSVGElement;
+                const clip = svg.querySelector("clipPath");
+                const rect = clip.querySelector("rect");
+                if (path.getAttribute("d") !== curve || rect.y.baseVal.value !== end ||
+                    svg.hasAttribute("data-first") !== (end === 0) ||
+                    path.parentElement.getAttribute("clip-path") !== `url(#${clip.id})`) return false;
+                end += rect.height.baseVal.value;
+              }
+              if (end !== height) return false;
+            }
+            return true;
+          });
           // The rail receives CSS offsets based on the ledger, whose height
           // changes as role descriptions wrap at different widths.
           await page.waitForFunction(() => {
             const active = document.querySelector('.nav-capsule [aria-current="page"]');
             if (active?.hash !== "#home-experience-preview") return false;
+            const desktop = matchMedia("(min-width: 1280px)").matches;
+            if (Boolean(active.querySelector(".nav-item-pill")) !== desktop) return false;
             if (!CSS.supports("animation-timeline: view()")) return true;
             const ledger = document.querySelector(".resume-ledger").getBoundingClientRect();
             const rail = document.querySelector(".resume-rail");

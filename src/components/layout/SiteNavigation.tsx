@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSitePathname } from "@/lib/navigation/site-pathname";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { NavCallouts } from "@/components/layout/NavCallouts";
 import { CursorTrailToggle } from "@/components/theme/CursorTrailToggle";
@@ -12,6 +12,17 @@ import { siteConfig } from "@/config/site";
 import type { NavItem } from "@/types/site";
 
 const MotionLink = motion.create(Link);
+
+// Match the breakpoint that displays .site-navigation-primary. Motion
+// measures shared indicators on every section change, even in a hidden nav.
+const desktopQuery = "(min-width: 1280px)";
+function subscribeDesktop(onChange: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const desktopVisible = () => window.matchMedia(desktopQuery).matches;
+const desktopOnServer = () => true;
 
 const activePillSpring = {
   type: "spring",
@@ -138,6 +149,7 @@ function isNavItemActive(
 
 export function SiteNavigation() {
   const pathname = useSitePathname();
+  const desktop = useSyncExternalStore(subscribeDesktop, desktopVisible, desktopOnServer);
   const menuId = useId();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Same-document anchors let the browser own hash replacement and Back.
@@ -295,7 +307,7 @@ export function SiteNavigation() {
               onFocus={() => setHovered(item.href)}
               onBlur={() => setHovered(null)}
             >
-              {hovered === item.href && !isActive ? (
+              {desktop && hovered === item.href && !isActive ? (
                 <motion.span
                   aria-hidden="true"
                   layoutId="nav-hover-ghost"
@@ -305,7 +317,7 @@ export function SiteNavigation() {
                   transition={hoverGhostSpring}
                 />
               ) : null}
-              {isActive ? (
+              {desktop && isActive ? (
                 <motion.span
                   aria-hidden="true"
                   layoutId="nav-active-pill"
