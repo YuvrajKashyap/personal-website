@@ -234,6 +234,41 @@ try {
       console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);
     }
     await context.close();
+
+    // Enter a card and scroll before Motion's read phase. The iris must
+    // open where the pointer first touched the card, even after it moves.
+    const desktop = await browser.newContext({ viewport: { width: 1009, height: 576 } });
+    await desktop.addCookies([{ name: "yk-theme", value: theme, url: base }]);
+    const pointer = await desktop.newPage();
+    pointer.on("pageerror", error => errors.push(error.message));
+    await pointer.goto(base, { waitUntil: "domcontentloaded" });
+    await pointer.waitForSelector(".project-tile-preview", { state: "attached" });
+    const card = pointer.locator(".project-card").first();
+    await card.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pointer.waitForSelector(".project-grid[data-dealt]");
+    const origin = await card.evaluate(element => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const x = Math.round(left + width * .28);
+      const y = Math.round(top + height * .36);
+      element.addEventListener("pointerenter", () => {
+        scrollBy({ top: 40, behavior: "instant" });
+      }, { once: true });
+      return { x, y, scroll: scrollY, u: (x - left) / width, v: (y - top) / height };
+    });
+    await pointer.mouse.move(origin.x, origin.y);
+    await pointer.waitForFunction(({ scroll, u, v }) => {
+      const preview = document.querySelector(".project-tile-preview");
+      const match = preview.style.clipPath.match(/circle\(([\d.]+)% at ([\d.]+)% ([\d.]+)%\)/);
+      return Math.abs(scrollY - scroll - 40) < 1 && match && Number(match[1]) > 174 &&
+        Math.abs(Number(match[2]) / 100 - u) < .005 && Math.abs(Number(match[3]) / 100 - v) < .005;
+    }, origin);
+    await pointer.mouse.move(1, 1);
+    await pointer.waitForFunction(() =>
+      document.querySelector(".project-tile-preview").style.clipPath.startsWith("circle(0%") &&
+      !document.querySelector(".project-tile-glare").style.transform
+    );
+    assert.deepEqual(errors, []);
+    await desktop.close();
   }
 } finally {
   await browser.close();

@@ -150,12 +150,8 @@ const ProjectTileBody = memo(function ProjectTileBody({
       return;
     }
 
-    const bounds = event.currentTarget.getBoundingClientRect();
     preview.current ??= createPreviewMotion(event.currentTarget);
-    preview.current?.enter(
-      (event.clientX - bounds.left) / bounds.width,
-      (event.clientY - bounds.top) / bounds.height,
-    );
+    preview.current?.enter(event.pageX, event.pageY);
 
     hoverStartedAtRef.current = performance.now();
     hoverQualifiedRef.current = false;
@@ -165,11 +161,7 @@ const ProjectTileBody = memo(function ProjectTileBody({
   }
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    preview.current?.move(
-      (event.clientX - bounds.left) / bounds.width,
-      (event.clientY - bounds.top) / bounds.height,
-    );
+    preview.current?.move(event.clientX, event.clientY);
   }
 
   function onPointerLeave() {

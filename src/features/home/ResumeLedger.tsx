@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  frame,
   motion,
   createGeneratorEasing,
   generateLinearEasing,
@@ -87,14 +88,30 @@ function LedgerNode({ current, progress, positions, index, reduceMotion }: Ledge
   );
 }
 
-function trackSpotlight(event: PointerEvent<HTMLElement>) {
-  const body = event.currentTarget;
-  const spot = body.querySelector<HTMLElement>(".resume-entry-spotlight");
-  if (!spot) return;
-  const bounds = body.getBoundingClientRect();
-  const x = event.clientX - bounds.left - bounds.width / 2;
-  const y = event.clientY - bounds.top - bounds.height / 2;
-  spot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+const pendingSpots = new WeakMap<HTMLElement, { x: number; y: number }>();
+
+function trackSpotlight({ currentTarget: body, clientX, clientY }: PointerEvent<HTMLElement>) {
+  const pending = pendingSpots.get(body);
+  if (pending) {
+    pending.x = clientX;
+    pending.y = clientY;
+    return;
+  }
+
+  const point = { x: clientX, y: clientY };
+  pendingSpots.set(body, point);
+  frame.read(() => {
+    pendingSpots.delete(body);
+    if (!body.isConnected) return;
+    const spot = body.querySelector<HTMLElement>(".resume-entry-spotlight");
+    if (!spot) return;
+    const { left, top, width, height } = body.getBoundingClientRect();
+    const x = point.x - left - width / 2;
+    const y = point.y - top - height / 2;
+    frame.render(() => {
+      spot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    });
+  });
 }
 
 // Only this listener needs the section context. Crossing the chapter

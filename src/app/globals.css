@@ -3775,11 +3775,23 @@ html[data-theme="light"] .resume-download:focus-visible {
 .project-tile-glare {
   position: absolute;
   inset: 0;
-  background: radial-gradient(340px circle at 50% 50%, rgb(255 244 214 / 0.16), transparent 60%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 280ms ease;
   mix-blend-mode: soft-light;
+}
+
+/* The glow fades to transparent at 204px. Move its center relative to
+   the full thumbnail, keeping the gradient itself unchanged during tilt. */
+.project-tile-glare::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 410px;
+  height: 410px;
+  translate: -50% -50%;
+  background: radial-gradient(340px circle, rgb(255 244 214 / 0.16), transparent 60%);
 }
 
 .project-tile:hover .project-tile-glare {
