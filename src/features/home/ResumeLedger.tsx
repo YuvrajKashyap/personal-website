@@ -10,9 +10,10 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type RefObject } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
 import { useScrollTimelineSupport } from "@/lib/motion/use-scroll-timeline-support";
 import { HoverWaveText } from "@/components/motion/HoverWaveText";
@@ -41,6 +42,7 @@ const ledgerScrollRange: ScrollRange = ({ top, bottom }, viewport) => [
   top - viewport * 0.85,
   bottom - viewport * 0.6,
 ];
+const finishAt = 0.25;
 
 type LedgerNodeProps = Readonly<{
   current?: boolean;
@@ -86,15 +88,79 @@ function LedgerNode({ current, progress, positions, index, reduceMotion }: Ledge
 }
 
 function trackSpotlight(event: PointerEvent<HTMLElement>) {
-  const bounds = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty(
-    "--spot-x",
-    `${event.clientX - bounds.left}px`,
-  );
-  event.currentTarget.style.setProperty(
-    "--spot-y",
-    `${event.clientY - bounds.top}px`,
-  );
+  const body = event.currentTarget;
+  const spot = body.querySelector<HTMLElement>(".resume-entry-spotlight");
+  if (!spot) return;
+  const bounds = body.getBoundingClientRect();
+  const x = event.clientX - bounds.left - bounds.width / 2;
+  const y = event.clientY - bounds.top - bounds.height / 2;
+  spot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+
+// Only this listener needs the section context. Crossing the chapter
+// boundary should not render every role, letter and spring again.
+function LedgerReveal({
+  ledgerRef,
+  scrollYProgress,
+  shouldReduceMotion,
+}: Readonly<{
+  ledgerRef: RefObject<HTMLDivElement | null>;
+  scrollYProgress: MotionValue<number>;
+  shouldReduceMotion: boolean;
+}>) {
+  const section = useSectionReveal();
+
+  // Measure only outside the chapter so a resize mid-wipe cannot restart it.
+  useEffect(() => {
+    const ledger = ledgerRef.current;
+    if (!ledger || section !== false || shouldReduceMotion) return;
+    const prepare = () => {
+      const viewport = document.documentElement.clientHeight;
+      const [start, end] = ledgerScrollRange({ top: 0, bottom: ledger.clientHeight }, viewport);
+      const entries = Array.from(ledger.querySelectorAll<HTMLElement>(".resume-entry"));
+      armEntranceRows(entries, viewport + start + (end - start) * finishAt);
+    };
+    const observer = new ResizeObserver(prepare);
+    observer.observe(ledger);
+    window.addEventListener("resize", prepare);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", prepare);
+    };
+  }, [ledgerRef, section, shouldReduceMotion]);
+
+  useEffect(() => {
+    const ledger = ledgerRef.current;
+    if (!ledger) return;
+    if (shouldReduceMotion) {
+      delete ledger.dataset.unseal;
+      return;
+    }
+    if (section === null) {
+      const observer = new IntersectionObserver(([entry]) => {
+        ledger.dataset.unseal = entry.intersectionRatio >= 0.15 ? "enter" : "hidden";
+      }, { threshold: 0.15 });
+      observer.observe(ledger);
+      return () => observer.disconnect();
+    }
+
+    // A jump past the first quarter finishes every stagger at once. Keep
+    // roles readable on the way back, and only rearm above the chapter.
+    let phase = ledger.dataset.unseal;
+    const update = (progress: number) => {
+      if (progress >= finishAt && phase !== "shown") {
+        phase = ledger.dataset.unseal = "shown";
+      } else if (progress === 0 && !section && phase !== "hidden") {
+        phase = ledger.dataset.unseal = "hidden";
+      } else if (section && (!phase || phase === "hidden")) {
+        phase = ledger.dataset.unseal = "enter";
+      }
+    };
+    update(scrollYProgress.get());
+    return scrollYProgress.on("change", update);
+  }, [ledgerRef, scrollYProgress, section, shouldReduceMotion]);
+
+  return null;
 }
 
 /**
@@ -108,7 +174,6 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLSpanElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
-  const section = useSectionReveal();
   const scrollYProgress = useRangeProgress(ref, ledgerScrollRange, !shouldReduceMotion);
   const positions = useMotionValue<number[]>([]);
   useEffect(() => {
@@ -129,37 +194,6 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
     observer.observe(rail);
     return () => observer.disconnect();
   }, [positions, roles, shouldReduceMotion]);
-
-  useEffect(() => {
-    const ledger = ref.current;
-    if (!ledger) return;
-    if (shouldReduceMotion) {
-      delete ledger.dataset.unseal;
-      return;
-    }
-    if (section === null) {
-      const observer = new IntersectionObserver(([entry]) => {
-        ledger.dataset.unseal = entry.intersectionRatio >= 0.15 ? "enter" : "hidden";
-      }, { threshold: 0.15 });
-      observer.observe(ledger);
-      return () => observer.disconnect();
-    }
-
-    // A jump past the first quarter finishes every stagger at once. Keep
-    // roles readable on the way back, and only rearm above the chapter.
-    let phase = ledger.dataset.unseal;
-    const update = (progress: number) => {
-      if (progress >= 0.25 && phase !== "shown") {
-        phase = ledger.dataset.unseal = "shown";
-      } else if (progress === 0 && !section && phase !== "hidden") {
-        phase = ledger.dataset.unseal = "hidden";
-      } else if (section && (!phase || phase === "hidden")) {
-        phase = ledger.dataset.unseal = "enter";
-      }
-    };
-    update(scrollYProgress.get());
-    return scrollYProgress.on("change", update);
-  }, [scrollYProgress, section, shouldReduceMotion]);
 
   // The rail and comet track the scroll exactly. Scroll timelines in
   // globals.css drive them over this same range; elsewhere these values do.
@@ -197,6 +231,11 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
 
   return (
     <div ref={ref} className="resume-ledger" style={timing}>
+      <LedgerReveal
+        ledgerRef={ref}
+        scrollYProgress={scrollYProgress}
+        shouldReduceMotion={shouldReduceMotion}
+      />
       <span ref={railRef} className="resume-rail" aria-hidden="true">
         <motion.span
           className="resume-rail-fill"
@@ -234,6 +273,7 @@ export function ResumeLedger({ roles }: ResumeLedgerProps) {
           </div>
 
           <div className="resume-entry-body" onPointerMove={trackSpotlight}>
+            <span aria-hidden="true" className="resume-entry-spotlight" />
             <h3>
               <HoverWaveText text={entry.role} />
             </h3>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
   memo,
   useDeferredValue,
@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
+import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { createPreviewMotion } from "@/features/home/project-preview-motion";
 import type { ProjectTileData } from "@/features/home/project-tile-data";
 import { gravitationalEase } from "@/lib/motion/presets";
@@ -66,13 +67,16 @@ function useProjectEntrance(reduced: boolean) {
     let resetAt = -Infinity;
     let settleAt = Infinity;
     let position: "above" | "heading" | "rows" = "above";
-    const update = () => {
-      const y = window.scrollY;
+    const update = (y: number) => {
       if (y <= resetAt) {
         if (position === "above") return;
         position = "above";
         grid.removeAttribute("data-dealt");
         grid.removeAttribute("data-filtered");
+        // Filtering may have replaced tiles without changing the height.
+        // Request fresh positions after layout, outside this scroll handler.
+        observer.unobserve(grid);
+        observer.observe(grid);
       } else if (y >= settleAt && position !== "rows") {
         position = "rows";
         grid.setAttribute("data-dealt", "");
@@ -80,23 +84,28 @@ function useProjectEntrance(reduced: boolean) {
         position = "heading";
       }
     };
+    const onScroll = () => update(window.scrollY);
     const measure = () => {
       const y = window.scrollY;
       const viewport = document.documentElement.clientHeight;
       resetAt = chapter.getBoundingClientRect().top + y - viewport;
       settleAt = grid.getBoundingClientRect().top + y - viewport / 2;
-      update();
+      if (position === "above" && y <= resetAt) {
+        const tiles = Array.from(grid.querySelectorAll<HTMLElement>(":scope > div:not([data-exiting])"));
+        armEntranceRows(tiles, viewport / 2);
+      }
+      update(y);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
     observer.observe(chapter);
     observer.observe(grid);
     window.addEventListener("resize", measure);
-    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", onScroll);
       grid.removeAttribute("data-dealt");
       grid.removeAttribute("data-filtered");
     };
@@ -312,9 +321,11 @@ function ProjectTile({
   shouldReduceMotion: boolean;
   ref?: Ref<HTMLDivElement>;
 }>) {
+  const present = useIsPresent();
   return (
     <motion.div
       ref={ref}
+      data-exiting={present ? undefined : ""}
       layout={shouldReduceMotion ? false : "position"}
       layoutDependency={order}
       exit={

@@ -2818,22 +2818,26 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
     opacity: 0;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-node {
+  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-node {
     animation: role-node var(--role-pop, 600ms ease) var(--role-delay) backwards;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry-when {
+  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-when {
     animation: role-date 850ms var(--unseal-ease) calc(var(--role-delay) + 160ms) backwards;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry-body {
+  /* Keep this inherited delay stable when the stagger starts or finishes. */
+  .resume-entry-body {
     --wipe-delay: calc(var(--role-delay) + 320ms);
+  }
+
+  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-body {
     animation:
       role-wipe 1150ms var(--unseal-ease) var(--wipe-delay) backwards,
       role-appear 750ms var(--unseal-ease) var(--wipe-delay) backwards;
   }
 
-  .resume-ledger[data-unseal="enter"] .resume-entry-skills li {
+  .resume-ledger[data-unseal="enter"] .resume-entry:not([data-skip-entrance]) .resume-entry-skills li {
     animation: role-skill var(--chip-pop, 600ms ease) calc(var(--wipe-delay) + 700ms + var(--skill-delay)) backwards;
   }
 
@@ -2988,13 +2992,17 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   transition: background-color 240ms ease;
 }
 
-/* Cursor-tracking spotlight */
-.resume-entry-body::before {
+/* The gradient is transparent beyond 182px. Move only its clipped layer,
+   without restyling every letter and chip under the pointer. */
+.resume-entry-spotlight {
   position: absolute;
-  inset: 0;
-  content: "";
+  left: 50%;
+  top: 50%;
+  width: 368px;
+  height: 368px;
+  translate: -50% -50%;
   background: radial-gradient(
-    280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    280px circle,
     var(--glow-primary),
     transparent 65%
   );
@@ -3003,7 +3011,7 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   pointer-events: none;
 }
 
-.resume-entry:hover .resume-entry-body::before {
+.resume-entry:hover .resume-entry-spotlight {
   opacity: 1;
 }
 
@@ -3322,7 +3330,8 @@ html[data-theme="light"] .resume-download:focus-visible {
     opacity: 0;
   }
 
-  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-dealt]) .project-entrance {
+  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid:not([data-dealt]) > :not([data-skip-entrance]) .project-entrance,
+  html[data-motion-ready] [data-section-reveal-active="true"] .project-grid[data-filtered]:not([data-dealt]) .project-entrance {
     transform-origin: 50% 100%;
     animation:
       project-deal 850ms var(--deal-ease) var(--deal-delay, var(--card-delay)) backwards,

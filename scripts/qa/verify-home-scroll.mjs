@@ -38,6 +38,22 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.equal(await page.locator("h1").count(), 1);
 
+      // The deal finishes at half a viewport, the role cascade at a
+      // quarter of the rail. No skipped row may reach the viewport first.
+      const entrancesArmed = () => {
+        const ledger = document.querySelector(".resume-ledger");
+        const viewport = document.documentElement.clientHeight;
+        const check = (selector, depth) => {
+          const rows = Array.from(document.querySelectorAll(selector));
+          return rows.length > 0 && rows.some(row => row.hasAttribute("data-skip-entrance")) &&
+            rows.every(row => !row.hasAttribute("data-skip-entrance") ||
+              row.offsetTop - rows[0].offsetTop > depth);
+        };
+        return check(".resume-entry", ledger.clientHeight * .25 + viewport * .2125) &&
+          check(".project-grid > div", viewport / 2);
+      };
+      if (motion === "no-preference") await page.waitForFunction(entrancesArmed);
+
       // Move multiple screens per frame, reversing through the entire archive.
       await page.evaluate(async () => {
         const bottom = document.documentElement.scrollHeight - innerHeight;
@@ -87,6 +103,13 @@ try {
       // restore all rows together, even when the stagger has been rearmed.
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
       await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="false"]');
+      // The one remaining tile may have occupied a later row before
+      // filtering. It now leads the grid, including during exit cleanup.
+      await page.waitForFunction(() => {
+        const grid = document.querySelector(".project-grid");
+        const tile = grid.querySelector(":scope > div:not([data-exiting])");
+        return tile && !grid.hasAttribute("data-filtered") && !tile.hasAttribute("data-skip-entrance");
+      });
       await page.locator(".project-grid").evaluate(grid => {
         const top = scrollY + grid.getBoundingClientRect().top - innerHeight * .74;
         scrollTo({ top, behavior: "instant" });
@@ -139,6 +162,9 @@ try {
           });
         }
         await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+        await page.waitForSelector('.resume-ledger[data-unseal="hidden"]', { state: "attached" });
+        await page.waitForFunction(entrancesArmed);
       }
       assert.deepEqual(errors, []);
       console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);
