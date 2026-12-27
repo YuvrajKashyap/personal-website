@@ -430,3 +430,9 @@ Keep the reading band separate from the proximity check. The band controls opaci
 Clear the observer queue and every `data-away` attribute when switching to `PHONE_VISUALS_QUERY`, reducing motion or cleaning up. Never apply the desktop rule to phones in either orientation. Check this by resizing an already scrolled page as well as loading each viewport directly.
 
 A third replay trial applied the original keyframes at both edges within 88 px and let large jumps land directly on readable content. Keep that trial out of the app. All four paired desktop comparisons lost animation callbacks in both directions. The timings and per-animation counts are recorded in the Experience section of `docs/qa-step-34.md` and the local recording archive.
+
+### Footer canvas and viewport replays
+
+Keep the phone well's original ungrouped paths, 2D presentation on phone mounts, star resolution, update cadence, colors and motion. The shared texture math must return the same RGBA bytes for the same time and palette. A desktop well may take the finished worker bitmap directly. Test stale bitmap disposal, local recovery, reduced motion and browser pixel parity before changing its delivery path.
+
+A fourth desktop replay trial used a rounded clipping window and opposing translations for the role wipe. It reduced some of the cost but still slowed card and role passes. Retain the existing entrances on phones and desktop. Keep full bidirectional replay pending a comparison that meets the performance requirement. See the footer frame delivery section in `docs/qa-step-34.md`.

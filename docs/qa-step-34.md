@@ -1308,3 +1308,83 @@ The replay version recorded a lower rate in all four pairs on desktop, in both d
 - `npm run build`, `npm run typecheck`, `npm run lint`, `node --test` over all 50 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. The new browser cases ran through a temporary recorder against the production build. I did not launch the standalone Playwright suite or record a DevTools trace.
 - The local `scroll-392f490.zip` contains 62 JSON files, four CSVs, an offline HTML viewer and a guide. I verified all 68 entries after compression, including SHA-256 comparisons, and checked all 36 combinations of movement, browser and theme. The raw data includes the interrupted pair and its narrow repeat. I closed the temporary tabs, reset the in-app viewport and stopped the local servers.
 - I exported just the committed app inputs with `git archive` and ran `vercel deploy --target preview` and `vercel curl`. Vercel reported [preview 392f490](https://personal-website-8xjkkuluh-yuvraj-kashyaps-projects.vercel.app) ready without a production target. The unrelated preview asset edits and their version change were excluded. Anonymous access returned 302. Authorized checks returned 200 for both themes with one name heading, 24 projects and eight roles, 200 on Mail and both stylesheets, 308 on Projects and 206 for the three WebM ranges. The deployed stylesheet includes the offscreen rule and the existing phone styling. No Git push, merge or production deployment occurred.
+
+### Footer frame delivery and a fourth replay test at `46b7149`
+
+#### What changed
+
+The star still repaints every other frame on wide canvases and every third on narrow ones. The worker and fallback use the same math. The scene keeps its original grid, spring response, trails, colors, resolution and phone rendering rules.
+
+- `src/components/effects/star-surface.ts` fills typed arrays directly. The largest possible ripple bounds where the photosphere can contribute. Initial sphere projection went from 53,224 to 18,920 inverse trigonometric calls. Solid pixels skip the plasma blend. Wisps beyond their falloff skip the two unused samples. Flares still extend above the surface.
+- `src/components/effects/cosmos-scene.ts` applies the second noise permutation to 512 values once per sampler. At t = 0 the old painter called the noise sampler 98,938 times. Each call took five octaves of four corner permutations, or 1,978,760 repeated second lookups. The new painter still interpolates the same way and takes 88,688 samples at that instant. The lookup reduction is one part of the work.
+- `src/components/effects/SpacetimeField.tsx` lets a desktop footer canvas take the worker bitmap directly when supported. Other variants, phone mounts and unsupported browsers keep the 2D copy. The canvas retains its presentation type across resize while the scene continues to respond to the phone media query. A worker failure switches to a fresh canvas for local painting. A retained bitmap canvas that cannot supply a 2D context gets one fresh local attempt.
+- `src/components/effects/celestial-scene.test.mts` checks original RGBA samples at the center, edge, flare and transparent areas across turns and themes. The row comparison still covers negative positions and wrap boundaries.
+
+#### Numerical and browser parity
+
+In Node 24.12.0 I alternated which painter ran first against the source at `392f490`. All 46,044,160 bytes in 340 frame pairs matched, including flare boundaries, palette changes and long runtimes. The 500,000 scalar noise comparisons and 3,538,944 bytes from six nebula outputs matched. Median geometry time after five warmups was 5.024 → 1.050 ms over 70 pairs. After the first ten paints, median texture time over 330 pairs was 10.280 → 6.496 ms and p95 was 11.585 → 8.126 ms. These are isolated CPU measurements.
+
+Both desktop browsers drew the same worker bitmap through the old and new presentation paths in a separate comparison. All 52,531,200 bytes in 16 frames at 1,425 × 576 and 32,266,368 bytes in eight Chrome frames at 1,514 × 666 matched. A forced worker failure after four frames replaced the canvas and produced visible pixels locally. With bitmap support disabled the worker continued through a 2D canvas. Reduced motion presented one still frame. In separate lifecycle tests, stale and offscreen bitmaps closed, late local scenes were disposed, and an unavailable retained context retried only once.
+
+#### Browser comparisons
+
+The temporary recorder served local production builds with the same public assets on both ports. The local candidate included an unrelated thumbnail cache key edit. Its images were identical to the control. The deployable archive excludes that edit. Rates use successive animation callback timestamps or successive bitmap submissions within the same movement. Neither measures frames actually shown by the panel. The comparison below uses `392f490` as control.
+
+The short footer tests covered 460 px twice in 4.5 s and 270 px once in 3 s. Then the page reversed over the last 2,100 px twice in 3.6 s. Each viewport used eight fresh pages in opposite orders for both themes. For the phone bitmap comparison I use the 270 px movement only because the longer pass deliberately takes the animation offscreen. The wide in-app tests preceded the extra retained-canvas retry. Other integrated timing runs followed it.
+
+| Browser and movement | Rate/s before → trial | p95 gap ms | Peak ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| In-app 1440 × 900, footer bitmaps | 60.9 → 62.3 | 28.0 → 25.2 | 94.2 → 65.5 | 2 → 3 |
+| Same, page callbacks near footer | 60.9 → 62.4 | 25.1 → 21.0 | 104.1 → 66.7 | 3 → 3 |
+| Same, fast reversals | 63.5 → 64.6 | 25.0 → 24.8 | 91.6 → 108.3 | 1 → 3 |
+| Chrome 1009 × 576 at 1.5×, footer bitmaps | 19.1 → 20.0 | 74.6 → 70.5 | 130.9 → 204.0 | 304 → 280 |
+| Same, page callbacks near footer | 30.2 → 30.3 | 41.7 → 41.7 | 87.6 → 120.8 | 4 → 8 |
+| Same, fast reversals | 38.3 → 39.9 | 41.7 → 41.4 | 74.8 → 70.8 | 5 → 6 |
+| Simulated coarse 390 × 844, footer bitmaps | 110.7 → 112.1 | 17.4 → 16.0 | 70.9 → 29.0 | 1 → 0 |
+| Same, page callbacks near footer | 114.0 → 116.7 | 16.7 → 16.5 | 70.6 → 25.0 | 1 → 0 |
+| Same, fast reversals | 145.7 → 143.3 | 12.6 → 12.6 | 45.5 → 41.5 | 0 → 0 |
+
+All eight simulated phone loads used the original 2D presenter. The phone result is a desktop simulation. No physical phone, physical wheel, touch screen or monitor capture was used in this round.
+
+Two earlier pilots at 1009 × 576 and 1.5× in the in-app browser informed the presentation change. The math alone improved well submission from 51.8 to 57.2/s but page callbacks fell from 76.4 to 72.5/s. Direct presentation in the test fixture gave 52.1 → 57.0 bitmaps/s and 77.2 → 76.3 page callbacks/s. Short passages in the integrated builds improved on both metrics, though the Chrome peak and number of long page gaps increased. The gains in pixel computation are more consistent than whole-page timings. Keep this on the preview branch.
+
+#### Full-page tests
+
+In each recording the page made ten fast movements including early reversals, then four 280 px reading passes at 80 px/s. Timing excludes gaps between movements and setup. I verified the original build's tracked source against `b10b2f9` apart from empty .gitkeep placeholders, and the common media directory against its public files. The original used the same instrumented fixture with the same images. In each browser the alternate theme reversed the pair order. The Chrome comparison against main ran separately from the comparison against the last preview.
+
+| Paired runs, both themes | Callbacks/s | p95 gap ms | Peak ms | Over 50 ms | Over 200 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-app 1440 × 900, previous → trial fast | 54.4 → 53.9 | 29.3 → 33.3 | 79.3 → 87.6 | 5 → 5 | 0 → 0 |
+| Same, slow | 62.5 → 63.0 | 25.1 → 25.0 | 53.9 → 62.5 | 1 → 3 | 0 → 0 |
+| Chrome 1009 × 576, previous → trial fast | 23.8 → 24.5 | 83.3 → 83.3 | 212.3 → 208.4 | 110 → 98 | 1 → 1 |
+| Same, slow | 39.5 → 38.9 | 41.9 → 41.8 | 167.2 → 254.0 | 19 → 21 | 0 → 1 |
+| Chrome, original main → trial fast | 8.0 → 25.5 | 358.3 → 74.7 | 687.4 → 183.2 | 154 → 98 | 42 → 0 |
+| Same, slow | 16.2 → 39.5 | 221.0 → 41.7 | 408.3 → 75.1 | 142 → 14 | 32 → 0 |
+
+All 120 targets across the three full-page comparisons were reached to within one CSS px. Main measured the dark scroll limit 448 px shorter when choosing its initial targets. The page heights matched by the end. In the direct comparison, gaps over 100 ms went from 89 to 11 on fast movements and from 82 to zero on slow ones. The original heading contained the accessible name and two text layers per word. The current heading contains one copy. Both had 24 project cards and eight roles.
+
+The 254 ms Chrome gap occurred on the light hero with the footer offscreen. The browser reported zero blocking time there. The differences between the last preview and this one were small and mixed at page level. The results do not establish zero dropped frames, a 100× site-wide speedup or consistently smooth scrolling on this machine.
+
+#### Experiments excluded from the app
+
+Two experiments in Chrome instrumented the worker between operations. Drawing the high-density grid directly on the same CPU surface as the star left the worker waiting about 83 to 88 ms at image transfer. Keeping the separate surface took about 2 ms there. Joining adjacent segments with round joins took 25.4 ms for the grid stage instead of 32.5 ms in a separate paired comparison. Well bitmaps rose from 19.7 to 22.7/s, but page callbacks over the footer fell from 30.2 to 29.2/s. In 16 follow-up frames the joined version changed 170,374 of 16,133,184 grid pixels when composited over black or white. I kept the original strokes.
+
+I retested replaying the existing letter, role and card entrances at both edges. A temporary observer operated within 88 px. Twelve in-app runs at 1009 × 576 used both themes with reversed order, eight 2 s movements each. The baseline included a 324.8 ms pause during the dark title pass. With the two-layer version the Experience rows triggered four wipes each way. The Projects heading triggered eight rises each way, and the card passes triggered six deals in each direction. The Experience title pass triggered 35 letter flips going down including nearby text, and ten on the return.
+
+| Temporary replay variant | All callbacks/s | Role passes | Card passes |
+| --- | ---: | ---: | ---: |
+| Established entrances | 108.3 | 102.9 | 123.9 |
+| Replay at both edges | 102.5 | 93.6 | 110.5 |
+| Omit the animated clip | 106.0 | 100.8 | 113.4 |
+| Omit the skill animation | 104.2 | 96.4 | 115.7 |
+| Omit both | 106.0 | 101.5 | 113.8 |
+| Opposing translations behind rounded edges | 107.0 | 100.0 | 117.5 |
+
+The two-layer version recovered much of the lost time while keeping the reveal. It still reduced card throughput in both pairs. None of the replay variants met the no-regression requirement. I kept the existing entrances, retained the phone styling and left full bidirectional replay open.
+
+#### Verification and rollback
+
+- Ran `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` over all 51 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check`. All passed. Temporary Node harnesses tested the renderer, lifecycle and byte comparisons. The browser recordings used instrumented local production builds. No recorder went into the app. I did not capture a DevTools trace or run the standalone Playwright suite.
+- The local `scroll-46b7149.zip` includes 81 stable page recordings with no reported page errors, an offline interactive report, timing tables, a file list and test notes. I checked 180 report selections against the stored data and exercised the filters in the in-app browser, including a 390 px viewport. SHA-256 verification passed for all 91 entries. I closed the test tabs, reset the in-app viewport and stopped the temporary servers.
+- I compared the 476 paths in the `git archive` input against the preceding deployment and verified that the tracked ProjectGrid file and two thumbnails matched it. `vercel deploy --target preview` created [the protected preview for 46b7149](https://personal-website-73u0yztmg-yuvraj-kashyaps-projects.vercel.app). Vercel reported READY without a production target. Anonymous access returned 302. Authenticated `vercel curl` checks returned 200 in both themes with one name heading, 24 project cards and eight roles, 200 on Mail and both tested stylesheets, 308 for Projects and 206 for all three WebM ranges.
+- [The previous preview](https://personal-website-8xjkkuluh-yuvraj-kashyaps-projects.vercel.app) remains available. The app commit is on `perf/smooth-rendering`. No Git push, merge or production change occurred. `main` remains at `b10b2f9`.
