@@ -1201,3 +1201,60 @@ I kept two follow-up light runs separate from the comparison. The hero peaks wer
 - `npm run build`, `npm run lint`, `npm run typecheck`, `node --test` across all 48 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. I exercised the browser cases through Chrome. I did not launch the separate Playwright suite, test a physical trackpad or capture a full DevTools trace.
 - I used `git archive`, `vercel deploy` with the preview target and `vercel curl`. Vercel reported [the f796b9a preview](https://personal-website-gnb8egbr6-yuvraj-kashyaps-projects.vercel.app) ready with no production target. The protected preview returned 302 anonymously. Authorized checks returned 200 in both themes with one name in the heading, 24 projects and eight roles, 200 for Mail and both CSS files, 308 for Projects and 206 for each of the three WebM ranges. No Git push, merge or production deployment occurred.
 - The local archive `chrome-f796b9a-with-repeats.zip` contains 22 Chrome recordings, six CSVs, a guide and an interactive viewer. I verified all 30 entries by SHA-256 after compression, checked all 28 combinations of theme and movement and used the light hero controls in the in-app browser. I closed the temporary Chrome and viewer tabs, reset responsive overrides and stopped the test servers.
+
+### Phone rendering and two trials of bidirectional entrances
+
+Yuvraj asked to preserve phone appearance exactly, keep desktop visual changes negligible and reject any new replay behavior that worsens performance. The branch retains the earlier entrance logic for headings, project cards and roles. The experimental local branch `perf/viewport-replay-trial` saves the second attempt and its tests, including a subsequent phone header adjustment. It is separate from the preview.
+
+#### Replay measurements
+
+Each fresh page recorded eight timed passes, up and down past the Experience heading, fourth role, Projects heading and ninth card. The local instrumented production builds used both themes and alternating order. All 16 runs stayed visible at a constant viewport size with no page errors. Pooled callback intervals exclude setup, settling and transitions between movements. The samples describe opportunities to draw in the page. They cannot count displayed frames.
+
+| Test and total runs | Callbacks/s before → trial | p95 interval in ms | Gaps over 50 ms | Gaps over 200 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Chrome 1009 × 576 at 1.5×, four runs, first trial | 72.4 → 54.6 | 29.1 → 41.5 | 17 → 63 | 0 → 6 |
+| In-app desktop 1440 × 900, eight runs, revised trial | 68.0 → 57.8 | 29.2 → 37.3 | 56 → 86 | 4 → 3 |
+| In-app simulated phone 390 × 844, four runs, revised trial | 84.7 → 28.7 | 25.1 → 112.6 | 67 → 224 | 9 → 13 |
+
+The control for each trial was `f796b9a`. The revised version observed stationary boxes within 12 px of the viewport, canceled offscreen starts, deferred skill animations until the wipe and caught up on jumps. In a dark desktop run, the two directions triggered 35 and 35 letter flips, four and four role wipes, eight and eight Projects title letters, and 12 and nine card deals. This confirmed the desired replays. Both versions increased typical and high-percentile intervals. The desktop control also had the single worst interval at 1970.6 ms. Windows was paging heavily. The phone experiment included restored artwork and a square unclipped header, so the phone loss cannot be assigned solely to the animations. An interrupted header test was excluded. The local `chrome-replays-38.zip` has 16 raw recordings, two CSVs and a guide. All 19 entries passed SHA-256 verification.
+
+#### Checks for the retained changes
+
+The phone comparison against `main` covered 13 geometry checks, media selection, name glow filters and timing, and camera position, scale and opacity at three scroll offsets in both themes at 390 × 844 and reduced motion at 360 × 800 in dark mode. The geometry matched. A separate drawing comparison matched 476,204 well drawing commands and 10,408 visible globe commands. Browser screenshots were not byte-identical. These checks cannot establish pixel identity on physical phones.
+
+The final build at `6f4ada9` showed one name, 24 cards, eight roles and no horizontal overflow or page exceptions at 390 × 844 in both themes, 360 × 800 with reduced motion, 844 × 390 with coarse input, and 1440 × 900 with fine input. The two 390 px journeys returned to a fully opaque last card. The phone header extended by 1 px on both sides without widening the document. The original paired drop shadows and 4.8 s crossfade were active in portrait and landscape, with no animation under reduced motion. The dark mobile video source was still pending on one early sample and was present on repeat. Desktop retained its own scroll timeline.
+
+#### Timings for the retained build
+
+I compared `6f4ada9` against `f796b9a` using the same two-direction section test as above, then compared the original site against `6f4ada9` across the full page. Each line includes both themes, four runs and a stable viewport. The full-page sequence included two cycles of five fast movements with early reversals, then the hero, About, Projects and globe at 80 px/s. These were in-app browser runs at 1× display scale. Keep them separate from the earlier 1.5× Chrome results.
+
+| Control and test | Callbacks/s before → retained | p95 interval in ms | Gaps over 50 ms | Gaps over 200 ms | Peak interval in ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous preview, both directions, 1440 × 900 | 67.8 → 68.5 | 29.0 → 25.2 | 6 → 1 | 0 → 0 | 75.0 → 62.5 |
+| Previous preview, both directions, simulated 390 × 844 | 112.9 → 121.8 | 17.1 → 16.7 | 7 → 2 | 0 → 0 | 133.5 → 87.5 |
+| Original site, fast and reversals, 1009 × 576 | 34.5 → 38.5 | 54.0 → 50.1 | 45 → 43 | 0 → 2 | 149.8 → 441.4 |
+| Original site, slow, 1009 × 576 | 66.5 → 88.0 | 25.0 → 24.7 | 4 → 2 | 2 → 0 | 274.9 → 200.0 |
+
+The two fast gaps over 200 ms on the new build were 216.8 ms going down and 441.4 ms returning in dark mode. The corresponding long animation frames reported zero blocking time. That leaves the cause unresolved.
+
+#### Reversals and the Chrome check
+
+Because the retained version still had long gaps, I repeated fast dark scrolling 16 times in the in-app browser at 1009 × 576 and 1×, switching the order of the two builds between batches. The final 12 runs included Windows memory and processor sampling every half second. Both versions averaged 39.3 callbacks/s in those 12 runs, with 125 and 147 gaps over 50 ms on the earlier and retained build respectively. Minimum available memory in any one sampled movement series ranged from 183 to 353 MiB. The table below includes the first four repeats as well.
+
+I also repeated the whole-page sequence on the same two builds in a separate, approved Chrome tab at 1009 × 550 and 1.5×. Both themes had one fresh run per build. I used the new build first in dark mode and the previous preview first in light mode.
+
+| Against f796b9a | Callbacks/s before → retained | p95 interval in ms | Gaps over 50 ms | Gaps over 200 ms | Peak interval in ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-app browser, 16 fast dark runs | 43.7 → 41.1 | 45.9 → 58.3 | 147 → 226 | 1 → 1 | 204.0 → 224.9 |
+| Chrome, fast and reversals | 36.3 → 53.1 | 62.5 → 41.6 | 68 → 32 | 8 → 5 | 1103.8 → 829.0 |
+| Chrome, slow | 82.9 → 87.0 | 24.9 → 24.9 | 29 → 16 | 6 → 2 | 758.1 → 370.8 |
+
+All 240 fast movements in the full-page comparisons and repeats reached the requested positions within one CSS px. The retained version had worse in-app dark repeat results, particularly during upward movement and reversals. The Chrome improvements were strongest for fast dark scrolling. Fast light scrolling in Chrome dropped from 53.3 to 47.8 callbacks/s, with pauses of 829.0 and 595.7 ms during one early reversal. In dark mode the longest pause was 720.8 ms going up. These mixed results do not establish uniform improvement, zero skipped frames or a 100× gain. The preview remains isolated for evaluation. The rejected replay code is absent.
+
+The local `scroll-6f4ada9.zip` contains 48 recordings with 464 measured movements, four CSVs and an offline HTML report. All 53 entries passed SHA-256 verification. I checked the 28 available combinations of theme and test and exercised the report filters in the in-app browser. I closed the test tabs, reset the viewport and stopped the temporary servers.
+
+#### Files and checks
+
+- The current app changes are in `globals.css`, `HeroNameHeadline`, `HeroDive`, `phone-visuals.ts`, `HeroVideoBackground`, `useHeroActivity`, `CelestialBody`, `CosmosBackdrop`, `Orrery`, `SpacetimeField`, the spacetime scene, worker and protocol, `ContactSignal`, and the contact scene. The scene tests, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record cover the checks and constraints.
+- `npm run build`, `npm run typecheck`, `npm run lint`, `node --test` over all 50 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. The observer simulation found 18 failures before the fixes and none after them. The browser tests used the local production builds with a temporary page recorder. The standalone Playwright suite, physical phone and trackpad testing and a DevTools trace remain unverified.
+- I used `git archive` to export the committed build inputs, then `vercel deploy --target preview` and `vercel curl`. Vercel confirmed [preview 6f4ada9](https://personal-website-l18d0l4sh-yuvraj-kashyaps-projects.vercel.app) ready without a production target. The existing uncommitted Aletheia files were excluded. No Git push, merge or production change occurred. The protected URL returned 302 anonymously. Authenticated checks returned 200 in both themes with one heading containing the name once, 24 projects and eight roles, 200 on Mail and both stylesheets, 308 on Projects and 206 on all three WebM ranges. I confirmed the phone glow, header and entrance rules in the deployed CSS.
