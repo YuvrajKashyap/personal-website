@@ -7,6 +7,8 @@ import { CONTACT_COPY_EVENT } from "@/features/home/contact-events";
 
 const EMAIL = "ykyuvrajkashyap@gmail.com";
 const TAU = Math.PI * 2;
+const ORBIT_TEXT = `${EMAIL} • ${EMAIL} • `;
+const CHAR_STEP = TAU / ORBIT_TEXT.length;
 const WIRE_SAMPLES = 60;
 const RING_SAMPLES = 96;
 const NODE_COUNT = 46;
@@ -375,27 +377,30 @@ export function ContactSignal() {
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      const targeting = pointer.active && !reduceMotion;
+      if (!bezelBoot && !targeting && !pulses.length) return;
       ctx.globalCompositeOperation = palette.composite;
       ctx.lineCap = "round";
 
       // --- Horizontal scan band drifting down, clipped to the bezel circle ---
-      ensureGradients();
-      const scanY = ((now * 0.045) % (height + 240)) - 120;
-      ctx.save();
-      const scanClip = new Path2D();
-      scanClip.arc(centerX, centerY, bezelR, 0, TAU);
-      ctx.clip(scanClip);
-      ctx.translate(0, scanY);
-      ctx.scale(1, 70);
-      ctx.fillStyle = scanGradient ?? palette.wire;
-      alpha((0.05 + flare * 0.05) * detailBoot);
-      ctx.fillRect(0, -1, width, 2);
-      ctx.restore();
+      if (sphereBoot > 0) ensureGradients();
+      if (detailBoot > 0) {
+        const scanY = ((now * 0.045) % (height + 240)) - 120;
+        ctx.save();
+        const scanClip = new Path2D();
+        scanClip.arc(centerX, centerY, bezelR, 0, TAU);
+        ctx.clip(scanClip);
+        ctx.translate(0, scanY);
+        ctx.scale(1, 70);
+        ctx.fillStyle = scanGradient ?? palette.wire;
+        alpha((0.05 + flare * 0.05) * detailBoot);
+        ctx.fillRect(0, -1, width, 2);
+        ctx.restore();
+      }
 
       // --- Ambient particles orbiting the core ---
-      ctx.fillStyle = palette.wire;
-
       if (detailBoot > 0) {
+        ctx.fillStyle = palette.wire;
         for (const particle of particles) {
           const angle = particle.phase + now * particle.speed;
           const wobble = 1 + 0.04 * Math.sin(now * 0.0007 + particle.phase);
@@ -505,25 +510,61 @@ export function ContactSignal() {
         ctx.textBaseline = "middle";
         ctx.fillStyle = palette.text;
 
-        const orbitText = `${EMAIL} • ${EMAIL} • `;
-        const charStep = TAU / orbitText.length;
-
-        for (let i = 0; i < orbitText.length; i += 1) {
-          const angle = -bezelAngle * 2.4 + i * charStep;
-          ctx.save();
-          ctx.translate(
-            centerX + Math.cos(angle) * textRadius,
-            centerY + Math.sin(angle) * textRadius,
+        // Keep the live glyphs sharp. Place and rotate each character with
+        // one transform instead of pushing the entire canvas state for it.
+        ctx.save();
+        alpha((0.44 + flare * 0.4) * detailBoot);
+        for (let i = 0; i < ORBIT_TEXT.length; i += 1) {
+          if (ORBIT_TEXT[i] === " ") continue;
+          const angle = -bezelAngle * 2.4 + i * CHAR_STEP;
+          const sin = Math.sin(angle);
+          const cos = Math.cos(angle);
+          ctx.setTransform(
+            -sin * dpr, cos * dpr,
+            -cos * dpr, -sin * dpr,
+            (centerX + cos * textRadius) * dpr,
+            (centerY + sin * textRadius) * dpr,
           );
-          ctx.rotate(angle + Math.PI / 2);
-          alpha((0.44 + flare * 0.4) * detailBoot);
-          ctx.fillText(orbitText[i], 0, 0);
-          ctx.restore();
+          ctx.fillText(ORBIT_TEXT[i], 0, 0);
+        }
+        ctx.restore();
+      }
+
+      // The reticle can lock on before the sphere fades in. On a quick
+      // pass without a pointer, skip even the node projections.
+      if (sphereBoot > 0 || targeting) {
+        for (let i = 0; i < nodes.length; i += 1) {
+          const projected = project(nodes[i]);
+          projectedNodes[i].sx = projected.sx;
+          projectedNodes[i].sy = projected.sy;
+          projectedNodes[i].depth = projected.depth;
         }
       }
 
-      // --- Wireframe sphere, alpha-bucketed by depth ---
+      let lockedNode = -1;
+      let lockedDistance = 64;
+
+      if (targeting) {
+        for (let i = 0; i < nodes.length; i += 1) {
+          if (projectedNodes[i].depth < 0.45) {
+            continue;
+          }
+
+          const distance = Math.hypot(
+            projectedNodes[i].sx - pointer.x,
+            projectedNodes[i].sy - pointer.y,
+          );
+
+          if (distance < lockedDistance) {
+            lockedDistance = distance;
+            lockedNode = i;
+          }
+        }
+      }
+
+      // A fast scroll can cross the whole canvas before this phase starts.
       if (sphereBoot > 0) {
+        // --- Wireframe sphere, alpha-bucketed by depth ---
         // On dense desktop displays, drawing the mesh separately reduced
         // stalls on the return from Contact. Keep its original resolution.
         if (mesh === undefined && !once && finePointer && dpr > 1) {
@@ -590,216 +631,189 @@ export function ContactSignal() {
           ctx.drawImage(mesh.canvas, meshInset, meshInset);
           ctx.restore();
         }
-      }
 
-      // --- Scanning latitude ring sweeping the sphere ---
-      const scanLat = Math.sin(now * 0.00052) * 1.05;
-      const scanRingR = Math.cos(scanLat);
-      const scanRingY = Math.sin(scanLat);
-      const scanPath = new Path2D();
-      let scanStarted = false;
+        // --- Scanning latitude ring sweeping the sphere ---
+        const scanLat = Math.sin(now * 0.00052) * 1.05;
+        const scanRingR = Math.cos(scanLat);
+        const scanRingY = Math.sin(scanLat);
+        const scanPath = new Path2D();
+        let scanStarted = false;
 
-      for (let i = 0; i <= WIRE_SAMPLES; i += 1) {
-        const u = (i / WIRE_SAMPLES) * TAU;
-        const projected = project({
-          x: Math.cos(u) * scanRingR,
-          y: scanRingY,
-          z: Math.sin(u) * scanRingR,
-        });
+        for (let i = 0; i <= WIRE_SAMPLES; i += 1) {
+          const u = (i / WIRE_SAMPLES) * TAU;
+          const projected = project({
+            x: Math.cos(u) * scanRingR,
+            y: scanRingY,
+            z: Math.sin(u) * scanRingR,
+          });
 
-        if (scanStarted) {
-          scanPath.lineTo(projected.sx, projected.sy);
-        } else {
-          scanPath.moveTo(projected.sx, projected.sy);
-          scanStarted = true;
-        }
-      }
-
-      ctx.strokeStyle = palette.bright;
-      glowStroke(scanPath, 1.2, (0.5 + flare * 0.4) * sphereBoot);
-
-      // --- Reactor core with rotating dashed halo ring ---
-      const coreR =
-        sphereR *
-        (0.15 + 0.02 * Math.sin(now * 0.003)) *
-        (1 + flare * 0.55 + spinEnergy * 0.5);
-      ctx.save();
-      ctx.translate(centerX, centerY);
-      ctx.scale(coreR * 2.6, coreR * 2.6);
-      ctx.fillStyle = coreGradient ?? palette.bright;
-      alpha((0.5 + flare * 0.45 + spinEnergy * 0.35) * sphereBoot);
-      ctx.beginPath();
-      ctx.arc(0, 0, 1, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.strokeStyle = palette.wire;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([2, 7]);
-      ctx.lineDashOffset = -now * 0.02;
-      alpha(0.34 * sphereBoot);
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, sphereR * 0.45, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // --- Network nodes, links, and data packets ---
-      for (let i = 0; i < nodes.length; i += 1) {
-        const projected = project(nodes[i]);
-        projectedNodes[i].sx = projected.sx;
-        projectedNodes[i].sy = projected.sy;
-        projectedNodes[i].depth = projected.depth;
-      }
-
-      ctx.strokeStyle = palette.bright;
-      ctx.lineWidth = 0.8;
-
-      for (const [a, b] of links) {
-        const nodeA = projectedNodes[a];
-        const nodeB = projectedNodes[b];
-        const depth = (nodeA.depth + nodeB.depth) / 2;
-
-        if (depth < 0.35) {
-          continue;
+          if (scanStarted) {
+            scanPath.lineTo(projected.sx, projected.sy);
+          } else {
+            scanPath.moveTo(projected.sx, projected.sy);
+            scanStarted = true;
+          }
         }
 
-        alpha((depth - 0.3) * 0.55 * (1 + flare) * sphereBoot);
+        ctx.strokeStyle = palette.bright;
+        glowStroke(scanPath, 1.2, (0.5 + flare * 0.4) * sphereBoot);
+
+        // --- Reactor core with rotating dashed halo ring ---
+        const coreR =
+          sphereR *
+          (0.15 + 0.02 * Math.sin(now * 0.003)) *
+          (1 + flare * 0.55 + spinEnergy * 0.5);
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(coreR * 2.6, coreR * 2.6);
+        ctx.fillStyle = coreGradient ?? palette.bright;
+        alpha((0.5 + flare * 0.45 + spinEnergy * 0.35) * sphereBoot);
         ctx.beginPath();
-        ctx.moveTo(nodeA.sx, nodeA.sy);
-        ctx.lineTo(nodeB.sx, nodeB.sy);
-        ctx.stroke();
-      }
-
-      // data packets travelling along links
-      ctx.fillStyle = palette.core;
-
-      for (let li = 0; detailBoot > 0 && li < links.length; li += 1) {
-        const nodeA = projectedNodes[links[li][0]];
-        const nodeB = projectedNodes[links[li][1]];
-        const depth = (nodeA.depth + nodeB.depth) / 2;
-
-        if (depth < 0.4) {
-          continue;
-        }
-
-        const t = (now * 0.00035 * (0.6 + (li % 5) / 4) + li * 0.37) % 1;
-        const px = nodeA.sx + (nodeB.sx - nodeA.sx) * t;
-        const py = nodeA.sy + (nodeB.sy - nodeA.sy) * t;
-
-        alpha(depth * 0.9 * detailBoot);
-        ctx.beginPath();
-        ctx.arc(px, py, 1.6, 0, TAU);
+        ctx.arc(0, 0, 1, 0, TAU);
         ctx.fill();
-      }
+        ctx.restore();
 
-      let lockedNode = -1;
-      let lockedDistance = 64;
+        ctx.strokeStyle = palette.wire;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 7]);
+        ctx.lineDashOffset = -now * 0.02;
+        alpha(0.34 * sphereBoot);
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, sphereR * 0.45, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-      if (pointer.active && !reduceMotion) {
-        for (let i = 0; i < nodes.length; i += 1) {
-          if (projectedNodes[i].depth < 0.45) {
+        // --- Network links and data packets ---
+        ctx.strokeStyle = palette.bright;
+        ctx.lineWidth = 0.8;
+
+        for (const [a, b] of links) {
+          const nodeA = projectedNodes[a];
+          const nodeB = projectedNodes[b];
+          const depth = (nodeA.depth + nodeB.depth) / 2;
+
+          if (depth < 0.35) {
             continue;
           }
 
-          const distance = Math.hypot(
-            projectedNodes[i].sx - pointer.x,
-            projectedNodes[i].sy - pointer.y,
-          );
-
-          if (distance < lockedDistance) {
-            lockedDistance = distance;
-            lockedNode = i;
-          }
-        }
-      }
-
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = projectedNodes[i];
-        const blink = reduceMotion
-          ? 0.5
-          : 0.5 +
-            Math.sin(now * 0.001 * nodes[i].pulseSpeed + nodes[i].phase) / 2;
-        const size = (0.9 + node.depth * 1.6) * (i === lockedNode ? 1.8 : 1);
-
-        alpha(
-          (0.08 + node.depth * 0.8) *
-            (0.55 + blink * 0.7) *
-            (1 + flare + spinEnergy * 0.6) *
-            sphereBoot,
-        );
-        ctx.fillStyle = i === lockedNode ? palette.core : palette.bright;
-        ctx.beginPath();
-        ctx.arc(node.sx, node.sy, size, 0, TAU);
-        ctx.fill();
-      }
-
-      // --- Gimbal rings with trailing markers ---
-      const gimbals: Array<{
-        radius: number;
-        tilt: number;
-        angle: number;
-        strength: number;
-      }> = [
-        { radius: 1.22, tilt: 1.15, angle: gimbalA, strength: 0.62 },
-        { radius: 1.38, tilt: -0.75, angle: gimbalB, strength: 0.44 },
-      ];
-
-      for (const gimbal of gimbals) {
-        const cosTilt = Math.cos(gimbal.tilt);
-        const sinTilt = Math.sin(gimbal.tilt);
-
-        const gimbalPoint = (u: number): Vec3 => {
-          const sinU = Math.sin(u);
-
-          return {
-            x: Math.cos(u) * gimbal.radius,
-            y: sinU * gimbal.radius * sinTilt,
-            z: sinU * gimbal.radius * cosTilt,
-          };
-        };
-
-        const ringPath = new Path2D();
-        let started = false;
-
-        for (let i = 0; i <= RING_SAMPLES; i += 1) {
-          const u = (i / RING_SAMPLES) * TAU + gimbal.angle;
-          const projected = project(gimbalPoint(u));
-
-          if (started) {
-            ringPath.lineTo(projected.sx, projected.sy);
-          } else {
-            ringPath.moveTo(projected.sx, projected.sy);
-            started = true;
-          }
-        }
-
-        ctx.strokeStyle = palette.wire;
-        glowStroke(
-          ringPath,
-          1.1,
-          gimbal.strength * (1 + flare * 0.8 + spinEnergy * 0.7) * sphereBoot,
-        );
-
-        const markerU = gimbal.angle * 3.1;
-        ctx.strokeStyle = palette.bright;
-        ctx.lineWidth = 1.6;
-
-        for (let t = 0; t < 5; t += 1) {
-          const from = project(gimbalPoint(markerU - (t + 1) * 0.06));
-          const to = project(gimbalPoint(markerU - t * 0.06));
-          alpha((1 - t / 5) * 0.5 * (0.4 + to.depth * 0.6) * detailBoot);
+          alpha((depth - 0.3) * 0.55 * (1 + flare) * sphereBoot);
           ctx.beginPath();
-          ctx.moveTo(from.sx, from.sy);
-          ctx.lineTo(to.sx, to.sy);
+          ctx.moveTo(nodeA.sx, nodeA.sy);
+          ctx.lineTo(nodeB.sx, nodeB.sy);
           ctx.stroke();
         }
 
-        const marker = project(gimbalPoint(markerU));
-        alpha(Math.min(1, 0.4 + marker.depth * 0.6) * detailBoot);
+        // data packets travelling along links
         ctx.fillStyle = palette.core;
-        ctx.beginPath();
-        ctx.arc(marker.sx, marker.sy, 2.4, 0, TAU);
-        ctx.fill();
+
+        for (let li = 0; detailBoot > 0 && li < links.length; li += 1) {
+          const nodeA = projectedNodes[links[li][0]];
+          const nodeB = projectedNodes[links[li][1]];
+          const depth = (nodeA.depth + nodeB.depth) / 2;
+
+          if (depth < 0.4) {
+            continue;
+          }
+
+          const t = (now * 0.00035 * (0.6 + (li % 5) / 4) + li * 0.37) % 1;
+          const px = nodeA.sx + (nodeB.sx - nodeA.sx) * t;
+          const py = nodeA.sy + (nodeB.sy - nodeA.sy) * t;
+
+          alpha(depth * 0.9 * detailBoot);
+          ctx.beginPath();
+          ctx.arc(px, py, 1.6, 0, TAU);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < nodes.length; i += 1) {
+          const node = projectedNodes[i];
+          const blink = reduceMotion
+            ? 0.5
+            : 0.5 +
+              Math.sin(now * 0.001 * nodes[i].pulseSpeed + nodes[i].phase) / 2;
+          const size = (0.9 + node.depth * 1.6) * (i === lockedNode ? 1.8 : 1);
+
+          alpha(
+            (0.08 + node.depth * 0.8) *
+              (0.55 + blink * 0.7) *
+              (1 + flare + spinEnergy * 0.6) *
+              sphereBoot,
+          );
+          ctx.fillStyle = i === lockedNode ? palette.core : palette.bright;
+          ctx.beginPath();
+          ctx.arc(node.sx, node.sy, size, 0, TAU);
+          ctx.fill();
+        }
+
+        // --- Gimbal rings with trailing markers ---
+        const gimbals: Array<{
+          radius: number;
+          tilt: number;
+          angle: number;
+          strength: number;
+        }> = [
+          { radius: 1.22, tilt: 1.15, angle: gimbalA, strength: 0.62 },
+          { radius: 1.38, tilt: -0.75, angle: gimbalB, strength: 0.44 },
+        ];
+
+        for (const gimbal of gimbals) {
+          const cosTilt = Math.cos(gimbal.tilt);
+          const sinTilt = Math.sin(gimbal.tilt);
+
+          const gimbalPoint = (u: number): Vec3 => {
+            const sinU = Math.sin(u);
+
+            return {
+              x: Math.cos(u) * gimbal.radius,
+              y: sinU * gimbal.radius * sinTilt,
+              z: sinU * gimbal.radius * cosTilt,
+            };
+          };
+
+          const ringPath = new Path2D();
+          let started = false;
+
+          for (let i = 0; i <= RING_SAMPLES; i += 1) {
+            const u = (i / RING_SAMPLES) * TAU + gimbal.angle;
+            const projected = project(gimbalPoint(u));
+
+            if (started) {
+              ringPath.lineTo(projected.sx, projected.sy);
+            } else {
+              ringPath.moveTo(projected.sx, projected.sy);
+              started = true;
+            }
+          }
+
+          ctx.strokeStyle = palette.wire;
+          glowStroke(
+            ringPath,
+            1.1,
+            gimbal.strength * (1 + flare * 0.8 + spinEnergy * 0.7) * sphereBoot,
+          );
+
+          if (detailBoot === 0) continue;
+          const markerU = gimbal.angle * 3.1;
+          ctx.strokeStyle = palette.bright;
+          ctx.lineWidth = 1.6;
+
+          for (let t = 0; t < 5; t += 1) {
+            const from = project(gimbalPoint(markerU - (t + 1) * 0.06));
+            const to = project(gimbalPoint(markerU - t * 0.06));
+            alpha((1 - t / 5) * 0.5 * (0.4 + to.depth * 0.6) * detailBoot);
+            ctx.beginPath();
+            ctx.moveTo(from.sx, from.sy);
+            ctx.lineTo(to.sx, to.sy);
+            ctx.stroke();
+          }
+
+          const marker = project(gimbalPoint(markerU));
+          alpha(Math.min(1, 0.4 + marker.depth * 0.6) * detailBoot);
+          ctx.fillStyle = palette.core;
+          ctx.beginPath();
+          ctx.arc(marker.sx, marker.sy, 2.4, 0, TAU);
+          ctx.fill();
+        }
       }
 
       // --- Pulse shockwaves ---
@@ -827,7 +841,7 @@ export function ContactSignal() {
       }
 
       // --- Targeting reticle ---
-      if (pointer.active && !reduceMotion && !drag.active) {
+      if (targeting && !drag.active) {
         ctx.strokeStyle = palette.bright;
         ctx.lineWidth = 0.8;
         alpha(0.24);
@@ -874,46 +888,48 @@ export function ContactSignal() {
         }
       }
 
-      // --- Live readouts ---
-      const readoutSize = Math.max(8, Math.round(bezelR * 0.048));
-      ctx.font = `600 ${readoutSize}px ${monoFont}`;
-      ctx.fillStyle = palette.text;
-      ctx.textBaseline = "alphabetic";
+      if (detailBoot > 0) {
+        // --- Live readouts ---
+        const readoutSize = Math.max(8, Math.round(bezelR * 0.048));
+        ctx.font = `600 ${readoutSize}px ${monoFont}`;
+        ctx.fillStyle = palette.text;
+        ctx.textBaseline = "alphabetic";
 
-      const yawDegrees = ((((yaw * 180) / Math.PI) % 360) + 360) % 360;
-      ctx.textAlign = "left";
-      alpha(0.55 * detailBoot);
-      ctx.fillText(
-        `ORBIT ${yawDegrees.toFixed(1).padStart(5, "0")}°`,
-        centerX - bezelR * 0.62,
-        centerY + bezelR * 0.98,
-      );
+        const yawDegrees = ((((yaw * 180) / Math.PI) % 360) + 360) % 360;
+        ctx.textAlign = "left";
+        alpha(0.55 * detailBoot);
+        ctx.fillText(
+          `ORBIT ${yawDegrees.toFixed(1).padStart(5, "0")}°`,
+          centerX - bezelR * 0.62,
+          centerY + bezelR * 0.98,
+        );
 
-      const sysCode = (0x2f00 + (Math.floor(now / 700) % 0x0fff))
-        .toString(16)
-        .toUpperCase();
-      alpha(0.42 * detailBoot);
-      ctx.fillText(
-        `SYS 0x${sysCode}`,
-        centerX - bezelR * 0.62,
-        centerY - bezelR * 0.92,
-      );
+        const sysCode = (0x2f00 + (Math.floor(now / 700) % 0x0fff))
+          .toString(16)
+          .toUpperCase();
+        alpha(0.42 * detailBoot);
+        ctx.fillText(
+          `SYS 0x${sysCode}`,
+          centerX - bezelR * 0.62,
+          centerY - bezelR * 0.92,
+        );
 
-      ctx.textAlign = "right";
-      const energized = flare > 0.04 || spinEnergy > 0.45;
-      ctx.fillStyle = energized ? palette.core : palette.text;
-      alpha((energized ? 0.7 + flare * 0.3 : 0.55) * detailBoot);
-      ctx.fillText(
-        flare > 0.04
-          ? "ADDRESS COPIED"
-          : boot < 1
-            ? "CALIBRATING…"
-            : spinEnergy > 0.45
-              ? "MANUAL OVERRIDE"
-              : "JARVIS?",
-        centerX + bezelR * 0.62,
-        centerY + bezelR * 0.98,
-      );
+        ctx.textAlign = "right";
+        const energized = flare > 0.04 || spinEnergy > 0.45;
+        ctx.fillStyle = energized ? palette.core : palette.text;
+        alpha((energized ? 0.7 + flare * 0.3 : 0.55) * detailBoot);
+        ctx.fillText(
+          flare > 0.04
+            ? "ADDRESS COPIED"
+            : boot < 1
+              ? "CALIBRATING…"
+              : spinEnergy > 0.45
+                ? "MANUAL OVERRIDE"
+                : "JARVIS?",
+          centerX + bezelR * 0.62,
+          centerY + bezelR * 0.98,
+        );
+      }
 
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
