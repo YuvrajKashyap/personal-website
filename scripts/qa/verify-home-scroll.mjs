@@ -285,8 +285,25 @@ try {
     await desktop.addCookies([{ name: "yk-theme", value: theme, url: base }]);
     const pointer = await desktop.newPage();
     pointer.on("pageerror", error => errors.push(error.message));
+    await pointer.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (type === "webgl" && this.matches(".home-hero-lens")) {
+          const rect = this.closest("section").getBoundingClientRect();
+          const dpr = Math.min(devicePixelRatio, 1.5);
+          window.initialLens = {
+            size: [this.width, this.height],
+            expected: [rect.width, rect.height].map(value => Math.round(Math.round(value) * dpr)),
+          };
+        }
+        return original.call(this, type, ...args);
+      };
+    });
     await pointer.goto(base, { waitUntil: "domcontentloaded" });
     await pointer.waitForSelector(".project-tile-preview", { state: "attached" });
+    await pointer.waitForFunction(() => window.initialLens);
+    const lens = await pointer.evaluate(() => window.initialLens);
+    assert.deepEqual(lens.size, lens.expected, "size the lens before creating its WebGL buffer");
     // Jump into a settled role and reverse. Its 520 ms focus fade and
     // timeline pulse should resume while distant rows stay quiet.
     const roles = pointer.locator(".resume-entry");

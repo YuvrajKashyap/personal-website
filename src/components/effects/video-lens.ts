@@ -94,6 +94,13 @@ function uploadFrame(gl: WebGLRenderingContext, source: VideoLensSource) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 }
 
+export function sizeLensCanvas(canvas: HTMLCanvasElement, width: number, height: number, dpr: number) {
+  const pixelsWide = Math.round(width * dpr);
+  const pixelsHigh = Math.round(height * dpr);
+  if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+  if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
+}
+
 export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const gl = canvas.getContext("webgl", {
     alpha: false,
@@ -198,10 +205,7 @@ export async function createVideoLens(canvas: HTMLCanvasElement, signal: AbortSi
     resize(width: number, nextHeight: number, dpr: number) {
       height = nextHeight;
       stale = true;
-      const pixelsWide = Math.round(width * dpr);
-      const pixelsHigh = Math.round(height * dpr);
-      if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
-      if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
+      sizeLensCanvas(canvas, width, height, dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, width, height);
       gl.uniform1f(uDpr, dpr);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { createVideoLens, type VideoLensSource } from "@/components/effects/video-lens";
+import { createVideoLens, sizeLensCanvas, type VideoLensSource } from "@/components/effects/video-lens";
 import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 /**
@@ -122,14 +122,12 @@ export function HeroLens() {
         setActive(false);
         return;
       }
-      // Keep dormant buffers small. The section can resize long before a
-      // pointer first activates the lens, or while the hero is offscreen.
+      // Apply any later resizes only when the lens is visible.
       if (needsResize) {
         lens.resize(width, height, dpr);
         lens.setIvory(ivory);
         if (underCanvas && mirror) {
-          underCanvas.width = Math.round(width * dpr);
-          underCanvas.height = Math.round(height * dpr);
+          sizeLensCanvas(underCanvas, width, height, dpr);
         }
         needsResize = false;
       }
@@ -245,21 +243,25 @@ export function HeroLens() {
       }
     };
 
+    let started = false;
     const resizeObserver = new ResizeObserver(() => {
       measure();
       if (pointerKnown) trackPointer();
+      if (started || startup.signal.aborted) return;
+      started = true;
+      // Changing a live WebGL buffer can stall the first pointer frame.
+      // Use the initial measurement before the browser allocates it.
+      sizeLensCanvas(lensCanvas, width, height, dpr);
+      void createVideoLens(lensCanvas, startup.signal).then((ready) => {
+        if (startup.signal.aborted) {
+          ready?.dispose();
+          return;
+        }
+        lens = ready;
+        if (inside) wake();
+      });
     });
-    // The observer also supplies the initial size before paint. Setting
-    // the canvas dimensions twice would allocate its backing store twice.
     resizeObserver.observe(section);
-    void createVideoLens(lensCanvas, startup.signal).then((ready) => {
-      if (startup.signal.aborted) {
-        ready?.dispose();
-        return;
-      }
-      lens = ready;
-      if (inside) wake();
-    });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
