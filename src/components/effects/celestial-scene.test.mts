@@ -13,6 +13,7 @@ const resolve: modules.ResolveHook = (name, context, next) => {
 };
 assert("registerHooks" in modules && typeof modules.registerHooks === "function");
 const hooks = modules.registerHooks({ resolve });
+const { createStarSurfacePainter, STAR_SIZE } = await import(new URL("./star-surface.ts", import.meta.url).href) as typeof import("./star-surface");
 const scene = await import(new URL("./celestial-scene.ts", import.meta.url).href) as typeof import("./celestial-scene");
 const { runBake, bakeTransfers } = await import(new URL("./bake-jobs.ts", import.meta.url).href) as typeof import("./bake-jobs");
 const { peekBake, requestBake, takeBake } = await import(new URL("./bake-client.ts", import.meta.url).href) as typeof import("./bake-client");
@@ -84,6 +85,29 @@ test("row sampling matches individual noise samples across lattice and wrap boun
       assert.deepEqual(row(y), xs.map(x => sample(x, y)));
     }
   }
+});
+
+test("the star keeps its disc, rippling edge and flares across turns and palettes", () => {
+  const painter = createStarSurfacePainter();
+  const data = new Uint8ClampedArray(STAR_SIZE * STAR_SIZE * 4).fill(37);
+  function pixel(x: number, y: number) {
+    const offset = (y * STAR_SIZE + x) * 4;
+    return Array.from(data.subarray(offset, offset + 4));
+  }
+
+  // Samples from the original full projection, including a flare beyond the disc.
+  painter.paint(data, 0, [255, 244, 214], [255, 184, 92], [214, 84, 30]);
+  assert.deepEqual(pixel(92, 92), [168, 111, 54, 255]);
+  assert.deepEqual(pixel(143, 99), [243, 217, 174, 255]);
+  assert.deepEqual(pixel(40, 131), [252, 176, 87, 156]);
+  assert.deepEqual(pixel(90, 181), [214, 84, 30, 0]);
+
+  painter.paint(data, 13.66, [255, 226, 190], [226, 104, 60], [150, 30, 30]);
+  assert.deepEqual(pixel(92, 92), [248, 197, 159, 255]);
+  assert.deepEqual(pixel(143, 99), [217, 99, 58, 192]);
+  assert.deepEqual(pixel(40, 131), [171, 51, 38, 48]);
+  assert.deepEqual(pixel(90, 181), [150, 30, 30, 0]);
+  assert.deepEqual(pixel(0, 0), [37, 37, 37, 37]);
 });
 
 test("each world arrives with the same pixels as its first live turn, with no extra buffers", () => {

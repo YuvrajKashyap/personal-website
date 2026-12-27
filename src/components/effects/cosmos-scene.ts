@@ -100,6 +100,9 @@ function noiseLattice(seed: number) {
 
 export function createNoise(seed: number) {
   const { lattice, order } = noiseLattice(seed);
+  // Resolve the second permutation once, instead of four times per octave.
+  // Store the original float samples at the precision used for interpolation.
+  const values = Float64Array.from(order, (index) => lattice[index]);
   const value = (x: number, y: number) => {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
@@ -107,12 +110,16 @@ export function createNoise(seed: number) {
     const yf = y - yi;
     const u = xf * xf * (3 - 2 * xf);
     const v = yf * yf * (3 - 2 * yf);
-    const x0 = xi & 255;
-    const y0 = yi & 255;
-    const a = lattice[order[order[x0] + y0]];
-    const b = lattice[order[order[x0 + 1] + y0]];
-    const c = lattice[order[order[x0] + y0 + 1]];
-    const d = lattice[order[order[x0 + 1] + y0 + 1]];
+    // The mask already truncates positive coordinates. Only negative inputs
+    // need to wait for floor before starting the corner lookups.
+    const x0 = (x < 0 ? xi : x) & 255;
+    const y0 = (y < 0 ? yi : y) & 255;
+    const left = order[x0] + y0;
+    const right = order[x0 + 1] + y0;
+    const a = values[left];
+    const b = values[right];
+    const c = values[left + 1];
+    const d = values[right + 1];
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
 

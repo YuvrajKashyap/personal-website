@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { pixelWorker } from "@/components/effects/pixel-worker-client";
 import type {
@@ -47,9 +47,8 @@ function startSceneWorker(): Worker | null {
 /**
  * The scene in a worker (spacetime.worker.ts), so none of its drawing happens
  * on the page's thread. Inputs are kept and sent with each frame, in the
- * order the scene would have received them. The worker hands back each
- * finished frame and it is copied pixel for pixel onto the page's canvas, so
- * the canvas the browser puts on screen is the same kind it always was.
+ * order the scene would have received them. The page decides whether each
+ * finished bitmap still matches the visible canvas before displaying it.
  *
  * One frame is drawn at a time: if the worker is still busy, the newest frame
  * waits and carries the time that passed, as a slow frame on the page would.
@@ -61,8 +60,13 @@ function remoteScene(
   variant: SpacetimeVariant,
   onFail: () => void,
 ): SceneHandle | null {
-  const context = canvas.getContext("2d");
-  if (!context) return null;
+  // On desktop the well can fill millions of pixels. Let the canvas take
+  // ownership of the finished bitmap without drawing it into another buffer.
+  const bitmap = variant === "well" && !window.matchMedia(PHONE_VISUALS_QUERY).matches
+    ? canvas.getContext("bitmaprenderer")
+    : null;
+  const context = bitmap ? null : canvas.getContext("2d");
+  if (!bitmap && !context) return null;
   let scroll = 0;
   let pointerX = 0;
   let pointerY = 0;
@@ -89,8 +93,18 @@ function remoteScene(
     if (frame) {
       // A frame drawn before a resize is dropped; the next one fits.
       if (!discardFrame && frame.width === canvas.width && frame.height === canvas.height) {
-        context.globalCompositeOperation = "copy";
-        context.drawImage(frame, 0, 0);
+        if (bitmap) {
+          try {
+            bitmap.transferFromImageBitmap(frame);
+          } catch {
+            frame.close();
+            onFail();
+            return;
+          }
+        } else if (context) {
+          context.globalCompositeOperation = "copy";
+          context.drawImage(frame, 0, 0);
+        }
       }
       frame.close();
     }
@@ -205,6 +219,7 @@ function readPalette(element: HTMLElement): SpacetimePalette {
 export function SpacetimeField({ variant = "hero", className }: SpacetimeFieldProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [local, setLocal] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -220,28 +235,33 @@ export function SpacetimeField({ variant = "hero", className }: SpacetimeFieldPr
       }
       stop = runField(host, scene, variant);
     };
-    const runHere = () => void localScene(canvas, variant).then(run);
-    // The page's canvas is never handed over, so a failed worker just puts
-    // the scene back on the page.
+    // A bitmap canvas cannot switch to 2D. Remount a fresh local canvas if
+    // the worker fails, including after it has delivered its first frame.
     const fallBack = () => {
+      if (disposed) return;
       stop?.();
       stop = null;
-      if (!disposed) runHere();
+      setLocal(true);
     };
 
-    const worker = startSceneWorker();
+    const worker = local ? null : startSceneWorker();
     const remote = worker ? remoteScene(worker, canvas, variant, fallBack) : null;
     if (remote) run(remote);
     else {
       worker?.terminate();
-      runHere();
+      void localScene(canvas, variant).then((scene) => {
+        // React may restore a retained bitmap canvas after the worker or
+        // desktop presenter becomes unavailable. Retry once on a new canvas.
+        if (!scene && !local) fallBack();
+        else run(scene);
+      });
     }
 
     return () => {
       disposed = true;
       stop?.();
     };
-  }, [variant]);
+  }, [variant, local]);
 
   return (
     <div
@@ -249,7 +269,7 @@ export function SpacetimeField({ variant = "hero", className }: SpacetimeFieldPr
       aria-hidden="true"
       className={`spacetime-field spacetime-field-${variant}${className ? ` ${className}` : ""}`}
     >
-      <canvas ref={canvasRef} />
+      <canvas key={local ? "local" : variant} ref={canvasRef} />
     </div>
   );
 }

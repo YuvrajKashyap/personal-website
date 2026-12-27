@@ -23,46 +23,54 @@ export function smoothstep(edge0: number, edge1: number, value: number) {
 
 export type StarRgb = readonly number[];
 
+// Normalized noise stays in [0, 1]. Even the most extreme ripple cannot
+// expose plasma inside SOLID_RADIUS or the surface beyond SURFACE_RADIUS.
+const RIPPLE = 0.07;
+const INNER_FADE = 0.07;
+const OUTER_FADE = 0.03;
+const SOLID_RADIUS = 1 - RIPPLE / 2 - INNER_FADE;
+const SURFACE_RADIUS = 1 + RIPPLE / 2 + OUTER_FADE;
+
 function buildGeometry() {
-  const pixels: number[] = [];
-  const longitudes: number[] = [];
-  const latitudes: number[] = [];
-  const limbs: number[] = [];
-  const radii: number[] = [];
-  const dirXs: number[] = [];
-  const dirYs: number[] = [];
   const half = STAR_SIZE / 2;
   const disc = half * STAR_DISC;
+  // Each selected pixel fits entirely inside a circle one pixel wider.
+  // Allocate once, without growing and then copying seven temporary arrays.
+  const capacity = Math.ceil(Math.PI * (half + 1) ** 2);
+  const pixel = new Uint32Array(capacity);
+  const rad = new Float32Array(capacity);
+  const dirX = new Float32Array(capacity);
+  const dirY = new Float32Array(capacity);
+  const u = new Float32Array(capacity);
+  const v = new Float32Array(capacity);
+  const limb = new Float32Array(capacity);
+  let count = 0;
   for (let y = 0; y < STAR_SIZE; y += 1) {
+    const ny = (y + 0.5 - half) / disc;
     for (let x = 0; x < STAR_SIZE; x += 1) {
       const nx = (x + 0.5 - half) / disc;
-      const ny = (y + 0.5 - half) / disc;
       const r = Math.sqrt(nx * nx + ny * ny);
       if (r > 1 / STAR_DISC) continue;
-      const clamped = Math.min(1, r);
+      const index = count++;
+      pixel[index] = (y * STAR_SIZE + x) * 4;
+      rad[index] = r;
+      dirX[index] = r > 0.0001 ? nx / r : 0;
+      dirY[index] = r > 0.0001 ? ny / r : 0;
+
+      // Test the same rounded radius used by paint. Plasma needs direction
+      // and distance only, so skip the sphere projection beyond the limb.
+      if (rad[index] > SURFACE_RADIUS) continue;
       const sx = r > 1 ? nx / r : nx;
       const sy = r > 1 ? ny / r : ny;
-      const mu = Math.sqrt(Math.max(0, 1 - clamped * clamped));
-      pixels.push((y * STAR_SIZE + x) * 4);
+      const mu = Math.sqrt(Math.max(0, 1 - r * r));
       // True sphere coordinates, so features foreshorten toward the limb
       // and rotate across the face.
-      longitudes.push(Math.atan2(sx, mu + 0.0001));
-      latitudes.push(Math.asin(Math.max(-1, Math.min(1, sy))));
-      limbs.push(0.6 + 0.4 * Math.pow(mu, 0.6));
-      radii.push(r);
-      dirXs.push(r > 0.0001 ? nx / r : 0);
-      dirYs.push(r > 0.0001 ? ny / r : 0);
+      u[index] = Math.atan2(sx, mu + 0.0001);
+      v[index] = Math.asin(Math.max(-1, Math.min(1, sy)));
+      limb[index] = 0.6 + 0.4 * Math.pow(mu, 0.6);
     }
   }
-  return {
-    pixel: Uint32Array.from(pixels),
-    u: Float32Array.from(longitudes),
-    v: Float32Array.from(latitudes),
-    limb: Float32Array.from(limbs),
-    rad: Float32Array.from(radii),
-    dirX: Float32Array.from(dirXs),
-    dirY: Float32Array.from(dirYs),
-  };
+  return { pixel: pixel.subarray(0, count), u, v, limb, rad, dirX, dirY };
 }
 
 /** One painter per star; it keeps its own noise and flare state. */
@@ -137,9 +145,14 @@ export function createStarSurfacePainter() {
         const ex = dirX[index];
         const ey = dirY[index];
         // The limb is not a clean circle: it boils in and out a few percent.
-        const rim = 1 + 0.07 * (starNoise(ex * 3.3 + 12, ey * 3.3 + 12 + t * 0.2) - 0.5);
-        const inside = 1 - smoothstep(rim - 0.07, rim + 0.03, r);
+        let rim = 1;
+        let inside = 1;
+        if (r > SOLID_RADIUS) {
+          rim += RIPPLE * (starNoise(ex * 3.3 + 12, ey * 3.3 + 12 + t * 0.2) - 0.5);
+          inside = 1 - smoothstep(rim - INNER_FADE, rim + OUTER_FADE, r);
+        }
 
+        const target = pixel[index];
         let red = 0;
         let green = 0;
         let blue = 0;
@@ -179,6 +192,13 @@ export function createStarSurfacePainter() {
             else if (channel === 1) green = value;
             else blue = value;
           }
+          if (inside === 1) {
+            data[target] = red;
+            data[target + 1] = green;
+            data[target + 2] = blue;
+            data[target + 3] = 255;
+            continue;
+          }
         }
 
         let glow = 0;
@@ -186,12 +206,14 @@ export function createStarSurfacePainter() {
           // Plasma streaming off the surface: wisps that thin out with height
           // and drift outward over time.
           const lift = Math.max(0, r - rim + 0.06);
-          const flow = lift * 2.6 - t * 0.28;
-          const broad = starNoise(ex * 2.2 + flow * 0.8 + 50, ey * 2.2 + flow * 0.6 + 50);
-          const fine = starNoise(ex * 6.4 - flow * 1.3 + 90, ey * 6.4 + flow * 1.1 + 90);
-          const wisp = broad * broad * (0.45 + fine * 1.1);
-          const falloff = Math.exp(-lift * 4.2) * (1 - smoothstep(reach * 0.7, reach, lift));
-          glow = Math.min(1, falloff * (0.16 + wisp * 2.3));
+          if (lift < reach) {
+            const flow = lift * 2.6 - t * 0.28;
+            const broad = starNoise(ex * 2.2 + flow * 0.8 + 50, ey * 2.2 + flow * 0.6 + 50);
+            const fine = starNoise(ex * 6.4 - flow * 1.3 + 90, ey * 6.4 + flow * 1.1 + 90);
+            const wisp = broad * broad * (0.45 + fine * 1.1);
+            const falloff = Math.exp(-lift * 4.2) * (1 - smoothstep(reach * 0.7, reach, lift));
+            glow = Math.min(1, falloff * (0.16 + wisp * 2.3));
+          }
         }
 
         let fire = 0;
@@ -246,7 +268,6 @@ export function createStarSurfacePainter() {
         }
 
         const outside = 1 - inside;
-        const target = pixel[index];
         // Thin plasma is deep red, dense plasma runs through orange to white.
         const hot = Math.min(1, glow * 1.5 + fire * 1.1);
         const white = Math.max(0, Math.min(1, fire * 1.15 - 0.6));
