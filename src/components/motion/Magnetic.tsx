@@ -37,6 +37,7 @@ type MagneticTarget = {
   renderedY: MotionValue<number>;
   centerX: number;
   centerY: number;
+  measured: boolean;
   active: boolean;
   nearby: boolean;
 };
@@ -47,6 +48,7 @@ let pointerY = 0;
 
 function measureTarget(target: MagneticTarget) {
   const rect = target.element.getBoundingClientRect();
+  target.measured = true;
   target.centerX =
     rect.left + window.scrollX + rect.width / 2 - target.renderedX.get();
   target.centerY =
@@ -65,6 +67,9 @@ function resetTarget(target: MagneticTarget) {
 
 function updateMagneticTargets() {
   magneticTargets.forEach((target) => {
+    // ResizeObserver supplies the initial bounds after layout. Only a
+    // pointer that arrives before its first delivery needs to read early.
+    if (!target.measured) measureTarget(target);
     let deltaX = pointerX - (target.centerX + target.renderedX.get());
     let deltaY = pointerY - (target.centerY + target.renderedY.get());
     let distance = Math.hypot(deltaX, deltaY);
@@ -109,7 +114,6 @@ function measureAllTargets() {
 
 function registerTarget(target: MagneticTarget) {
   magneticTargets.add(target);
-  measureTarget(target);
 
   if (magneticTargets.size === 1) {
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -171,6 +175,7 @@ export function Magnetic({
       renderedY: springY,
       centerX: 0,
       centerY: 0,
+      measured: false,
       active: false,
       nearby: false,
     };

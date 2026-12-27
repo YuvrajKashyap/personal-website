@@ -5878,7 +5878,11 @@ html[data-custom-cursor] textarea {
 
 .site-cursor {
   position: fixed;
-  inset: 0;
+  /* The dot and trail position themselves against the viewport. A second
+     viewport-sized fixed box here can stall Chrome on every scroll. */
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
@@ -5903,6 +5907,9 @@ html[data-custom-cursor] textarea {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  /* An explicit rounded clip avoids the same full-screen overlay stall
+     with the optional trail enabled. Keep its drawing buffer at full size. */
+  clip-path: inset(0 round 1px);
   pointer-events: none;
 }
 

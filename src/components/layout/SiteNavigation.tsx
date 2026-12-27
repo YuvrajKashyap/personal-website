@@ -144,9 +144,8 @@ export function SiteNavigation() {
   const NavigationLink = pathname === "/" ? motion.a : MotionLink;
   const [isOpen, setIsOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
+  const navigation = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState("");
-  const scrolledRef = useRef(false);
   const activeSectionRef = useRef("");
   const sectionThresholdsRef = useRef<Array<{ id: string; scrollY: number }>>(
     [],
@@ -229,13 +228,18 @@ export function SiteNavigation() {
   // Navigation uses only the vertical offset. Tracking progress as well
   // would measure the entire page on every scroll.
   useEffect(() => {
+    const root = navigation.current;
+    if (!root) return;
+    let scrolled = root.hasAttribute("data-scrolled");
     const onScroll = () => {
       const value = window.scrollY;
       const nextScrolled = value > 24;
 
-      if (nextScrolled !== scrolledRef.current) {
-        scrolledRef.current = nextScrolled;
-        setScrolled(nextScrolled);
+      // Only the glass changes here. Rendering the links again would
+      // ask Motion to measure both shared layout indicators mid-scroll.
+      if (nextScrolled !== scrolled) {
+        scrolled = nextScrolled;
+        root.toggleAttribute("data-scrolled", scrolled);
       }
 
       if (pathname === "/") updateActiveSection(value);
@@ -264,7 +268,7 @@ export function SiteNavigation() {
   const primaryItems = siteConfig.navItems;
 
   return (
-    <div className="site-navigation" data-scrolled={scrolled || undefined}>
+    <div className="site-navigation" ref={navigation}>
       <motion.nav
         aria-label="Primary navigation"
         className="site-navigation-primary nav-capsule"

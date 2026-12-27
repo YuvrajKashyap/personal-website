@@ -391,6 +391,9 @@ export function CosmosBackdrop() {
       wake();
     });
     const themeObserver = new MutationObserver(() => {
+      // Hydration can set data-theme to its existing value. The first
+      // resize observation already measures this palette and its titles.
+      if (nebulaTheme === readTheme()) return;
       paint();
       // The two themes set the titles in different typefaces.
       buildTitles();
