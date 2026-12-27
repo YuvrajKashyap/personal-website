@@ -422,3 +422,11 @@ Keep the existing phone visuals unchanged in both themes. Match the CSS media qu
 Use the last delivered intersection for each single-target observer. A downward jump and immediate reversal can deliver both entry and exit in the same batch. Suspend the offscreen and hidden-tab loops, cancel delayed work and discard stale worker output. Preserve the one-time orrery warm-up for first entry.
 
 For both desktop and phones the desired behavior is to replay the existing entrances at either viewport edge, including the section titles, Experience and Projects. Preserve keyboard access, reduced motion, timing and the final readable state after a jump. Only enable additional replay when an alternating comparison in both themes shows no performance regression. The two trial versions failed that check. The performance branch keeps the established entrance timing and cutoffs. Titles can rearm when their chapter moves below the viewport, and jumping back into the middle of the list leaves the items readable. Full per-item replay in both directions remains an open request.
+
+### Desktop Experience markers
+
+Keep the reading band separate from the proximity check. The band controls opacity in either scroll direction. A second observer watches the stationary role boxes with a 56 px vertical margin for the glow and the body's negative margins. Outside it, `data-away` pauses the pulse and orbit and lets the row reach its final opacity without finishing an unseen transition. A quick reversal after a row crosses that margin can therefore return to a settled fade. Inside the margin, keep the existing 520 ms curve. The rail, comet, text, skills and row entrances use their existing timing.
+
+Clear the observer queue and every `data-away` attribute when switching to `PHONE_VISUALS_QUERY`, reducing motion or cleaning up. Never apply the desktop rule to phones in either orientation. Check this by resizing an already scrolled page as well as loading each viewport directly.
+
+A third replay trial applied the original keyframes at both edges within 88 px and let large jumps land directly on readable content. Keep that trial out of the app. All four paired desktop comparisons lost animation callbacks in both directions. The timings and per-animation counts are recorded in the Experience section of `docs/qa-step-34.md` and the local recording archive.

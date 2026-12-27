@@ -1258,3 +1258,53 @@ The local `scroll-6f4ada9.zip` contains 48 recordings with 464 measured movement
 - The current app changes are in `globals.css`, `HeroNameHeadline`, `HeroDive`, `phone-visuals.ts`, `HeroVideoBackground`, `useHeroActivity`, `CelestialBody`, `CosmosBackdrop`, `Orrery`, `SpacetimeField`, the spacetime scene, worker and protocol, `ContactSignal`, and the contact scene. The scene tests, `scripts/qa/verify-home-scroll.mjs`, `docs/motion-system.md` and this record cover the checks and constraints.
 - `npm run build`, `npm run typecheck`, `npm run lint`, `node --test` over all 50 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. The observer simulation found 18 failures before the fixes and none after them. The browser tests used the local production builds with a temporary page recorder. The standalone Playwright suite, physical phone and trackpad testing and a DevTools trace remain unverified.
 - I used `git archive` to export the committed build inputs, then `vercel deploy --target preview` and `vercel curl`. Vercel confirmed [preview 6f4ada9](https://personal-website-l18d0l4sh-yuvraj-kashyaps-projects.vercel.app) ready without a production target. The existing uncommitted Aletheia files were excluded. No Git push, merge or production change occurred. The protected URL returned 302 anonymously. Authenticated checks returned 200 in both themes with one heading containing the name once, 24 projects and eight roles, 200 on Mail and both stylesheets, 308 on Projects and 206 on all three WebM ranges. I confirmed the phone glow, header and entrance rules in the deployed CSS.
+
+### Experience markers at the viewport edges
+
+The `perf/smooth-rendering` branch uses the existing 520 ms focus fade while a desktop role is within 56 px of either viewport edge. Beyond that margin it settles the opacity immediately and pauses the node pulse and satellite. It clears the flags on a switch to narrow or coarse touch layouts and leaves reduced motion alone. The application change is in `src/features/home/ResumeLedger.tsx` and `src/app/globals.css`. The added checks are in `scripts/qa/verify-home-scroll.mjs`.
+
+Before the change, a pulse kept running on the first role 1,447 CSS px above the screen. The baseline failed three jumps in a temporary browser test. The candidate passed those jumps. In a 1,440 × 900 light run, the first role still had 9 px on screen during the middle jump. I corrected the test to check actual position. The role kept its full 520 ms transition there. It paused beyond the margin. Other checks covered dark mode at 1,009 × 576 and 1,024 × 768, simulated coarse input at 390 × 844 in both themes and 844 × 390 in light, and reduced motion. One page resized from desktop to 390 × 844 and back had six, zero and six distant rows flagged. These were browser simulations. No physical phone or trackpad was tested.
+
+#### Isolating the work
+
+In a local production build, disabling the 42 px chapter glow blur yielded 56.7 callbacks/s compared with 57.2 with the original blur. Temporarily hiding the entire chapter content yielded 97.3. In another pass, disabling just the reading-focus transitions changed 54.8 to 64.0. The visible transitions, chapter blur and artwork remain intact. Two tests of the star shader matched all sampled pixels but did not consistently reduce draw time. Neither shader change shipped.
+
+The following comparisons use local production builds and a temporary page recorder. The control is `6f4ada9` and the candidate is `392f490`. Each Experience recording has three fast out-and-back passes and one slower pass in each direction over the first three roles. Each full journey includes ten native scrolls and four slower passes at 80 px/s. The rate is the number of successive callback intervals divided by their total duration within each movement. It cannot establish the number of displayed frames.
+
+| Measurement across both themes | Callbacks/s control → candidate | p95 ms | Gaps over 50 ms | Gaps over 200 ms | Peak ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrome, Experience fast, 6 runs | 43.1 → 46.0 | 41.7 → 37.5 | 33 → 20 | 1 → 0 | 200.1 → 104.2 |
+| Chrome, Experience slow, 6 runs | 77.2 → 77.4 | 25.0 → 24.9 | 12 → 4 | 0 → 0 | 104.4 → 83.2 |
+| In-app, Experience fast, 8 runs | 48.2 → 54.6 | 37.6 → 33.4 | 44 → 26 | 9 → 0 | 462.4 → 129.1 |
+| In-app, Experience slow, 8 runs | 74.2 → 88.6 | 29.2 → 20.8 | 38 → 3 | 2 → 0 | 221.3 → 70.9 |
+| Chrome, whole page fast, 8 runs | 39.2 → 38.6 | 53.9 → 54.3 | 99 → 102 | 2 → 4 | 225.0 → 399.9 |
+| Chrome, whole page slow, 8 runs | 79.0 → 81.0 | 25.0 → 25.0 | 5 → 16 | 1 → 0 | 829.0 → 154.3 |
+| In-app, whole page fast, 4 runs | 78.4 → 82.2 | 20.9 → 20.8 | 4 → 3 | 1 → 0 | 216.7 → 104.2 |
+| In-app, whole page slow, 4 runs | 105.7 → 107.9 | 16.7 → 16.6 | 1 → 1 | 1 → 0 | 266.6 → 87.4 |
+
+Chrome ran at 1,009 × 550 and 1.5× and the in-app browser at 1,009 × 576 and 1×. The Chrome Experience set contains one dark and two light pairs. Chrome backgrounded the fourth pair's control for 43 seconds and resized. I excluded the entire pair. The repeat ran at 673 × 367. Both versions had zero rows flagged there because that width uses phone behavior. The narrow control and candidate recorded 34.5 and 23.9 callbacks/s for fast movement respectively. That repeat is separate from the desktop comparisons.
+
+An independent observer in each build recorded 85 offscreen opacity finishes in the Chrome control and 118 in the in-app control. The candidate had zero in both. Chrome observed 221 versus 222 transition starts and the in-app browser observed 299 versus 304. All 120 full-page fast movements across both browsers reached their targets within one CSS px. One unusually slow control influenced the in-app results. The whole-page Chrome comparison favored different versions in different runs. The candidate improved the targeted measurements while the whole-page fast rate was slightly lower and brief gaps increased on slow passes. Its worst fast gap was between scroll positions 8,827 and 9,837 near the globe. Chrome reported zero script blocking time for that interval. No evidence here establishes 100× site speed or consistently smooth presentation.
+
+The first full-page batch went control first in dark and candidate first in light. The second batch reversed both orders. The first favored the candidate for fast scrolling, 36.0 → 38.9 callbacks/s. The second favored the control, 42.5 → 38.2 callbacks/s. The section measurements are the reason to keep this change confined to a preview.
+
+#### Third attempt at repeating the entrances
+
+A temporary stylesheet and observer on the same candidate build tested the original keyframes at both edges. An 88 px buffer limited the active headings, roles and cards. A jump that had already crossed 40 px of an item used its settled state. The skills waited for the body wipe. The first pilot missed the body wipe because a CSS reset overrode it. I excluded both pilot recordings, corrected the selector and verified the actual animation events in the fresh runs.
+
+In each of four experimental desktop runs, the Experience title pass triggered 35 downward letter flips including the nearby education text and ten upward flips. The role pass triggered four wipes each way. The Projects heading triggered eight letter rises in each direction and the card pass triggered six deals each way. The control and experiment ran on fresh pages in alternating order in dark and light. Each run included eight 2 s passes. Neither the application nor the Vercel preview contains the recorder or this experiment.
+
+| In-app browser, eight runs per viewport | Callbacks/s without → with replay | p95 ms | Peak ms | Gaps over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop at 1,009 × 576 | 141.0 → 133.7 | 12.5 → 12.5 | 20.9 → 29.4 | 0 → 0 |
+| Simulated coarse phone at 390 × 844 | 197.1 → 222.0 | 12.3 → 8.3 | 66.7 → 20.9 | 4 → 0 |
+
+On the simulated phone, one dark control pass fell to 98 callbacks/s down and 107 up. It accounts for the apparent aggregate gain. In the other three pairs, scrolling back up with replay gave 222.7 to 225.7 callbacks/s, compared with 236.8 to 239.2 without it. Those rates describe callbacks on this computer with a simulated viewport. They cannot predict physical phone performance.
+
+The replay version recorded a lower rate in all four pairs on desktop, in both directions. Slower role passes accounted for the largest difference, 131.7 → 117.4 callbacks/s. I rejected the experiment under the no-regression requirement. Existing downward entrances and the transitions that already respond in either direction remain. New full per-item replays are still an open request.
+
+#### Checks and preview
+
+- `npm run build`, `npm run typecheck`, `npm run lint`, `node --test` over all 50 source tests, `node --check scripts/qa/verify-home-scroll.mjs` and `git diff --check` passed. The new browser cases ran through a temporary recorder against the production build. I did not launch the standalone Playwright suite or record a DevTools trace.
+- The local `scroll-392f490.zip` contains 62 JSON files, four CSVs, an offline HTML viewer and a guide. I verified all 68 entries after compression, including SHA-256 comparisons, and checked all 36 combinations of movement, browser and theme. The raw data includes the interrupted pair and its narrow repeat. I closed the temporary tabs, reset the in-app viewport and stopped the local servers.
+- I exported just the committed app inputs with `git archive` and ran `vercel deploy --target preview` and `vercel curl`. Vercel reported [preview 392f490](https://personal-website-8xjkkuluh-yuvraj-kashyaps-projects.vercel.app) ready without a production target. The unrelated preview asset edits and their version change were excluded. Anonymous access returned 302. Authorized checks returned 200 for both themes with one name heading, 24 projects and eight roles, 200 on Mail and both stylesheets, 308 on Projects and 206 for the three WebM ranges. The deployed stylesheet includes the offscreen rule and the existing phone styling. No Git push, merge or production deployment occurred.
