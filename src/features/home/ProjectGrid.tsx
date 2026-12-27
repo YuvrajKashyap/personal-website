@@ -14,6 +14,8 @@ import {
   type Ref,
 } from "react";
 
+import { SECTION_REVEAL_MARGIN } from "@/components/motion/SectionRevealContext";
+import { usePhoneVisuals } from "@/lib/motion/phone-visuals";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { createPreviewMotion } from "@/features/home/project-preview-motion";
@@ -54,15 +56,31 @@ function useFinePointer() {
   );
 }
 
-// The section starts the deal as its heading enters. If a jump gets ahead
-// of the cascade, show the cards immediately. Keep them dealt on the way
-// back from Contact, rearming only once the entire chapter is below view.
+// The section starts the deal as its heading enters. On desktop a jump
+// can finish the cascade early and keep it dealt on return from Contact.
 function useProjectEntrance(reduced: boolean) {
   const ref = useRef<HTMLDivElement>(null);
+  const phone = usePhoneVisuals();
   useEffect(() => {
     const grid = ref.current;
     const chapter = grid?.closest("[data-section-reveal-active]");
     if (reduced || !grid || !chapter) return;
+
+    if (phone) {
+      // The chapter's active flag drives the full phone stagger from either
+      // direction. A search only bypasses delays for the current visit.
+      grid.querySelectorAll("[data-skip-entrance]").forEach((tile) => {
+        tile.removeAttribute("data-skip-entrance");
+      });
+      const reset = new IntersectionObserver((entries) => {
+        if (!entries[entries.length - 1].isIntersecting) grid.removeAttribute("data-filtered");
+      }, { rootMargin: SECTION_REVEAL_MARGIN });
+      reset.observe(chapter);
+      return () => {
+        reset.disconnect();
+        grid.removeAttribute("data-filtered");
+      };
+    }
 
     let resetAt = -Infinity;
     let settleAt = Infinity;
@@ -109,7 +127,7 @@ function useProjectEntrance(reduced: boolean) {
       grid.removeAttribute("data-dealt");
       grid.removeAttribute("data-filtered");
     };
-  }, [reduced]);
+  }, [phone, reduced]);
   return ref;
 }
 

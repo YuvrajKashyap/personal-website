@@ -183,6 +183,8 @@ export function HeroNameHeadline({ className }: HeroNameHeadlineProps) {
           <span className="hero-name-face" data-text={line}>
             {line}
           </span>
+          {/* The phone glow blends two filters. Keep just one real text node. */}
+          <span className="hero-name-face hero-name-face-bright" data-text={line} />
           <span className="hero-name-glow" data-text={line} />
           <span className="hero-name-glow hero-name-glow-mid" data-text={line} />
           <span className="hero-name-glow hero-name-glow-near" data-text={line} />

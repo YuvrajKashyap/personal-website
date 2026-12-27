@@ -3,6 +3,7 @@
 import { createGeneratorEasing, generateLinearEasing, spring } from "motion/react";
 import { useEffect, useRef, type CSSProperties } from "react";
 
+import { usePhoneVisuals } from "@/lib/motion/phone-visuals";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { SECTION_REVEAL_MARGIN } from "@/components/motion/SectionRevealContext";
 
@@ -54,24 +55,31 @@ export function SplitTextReveal({
   className,
 }: SplitTextRevealProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const phone = usePhoneVisuals();
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const title = ref.current;
     if (!title || shouldReduceMotion) return;
 
-    // Enter with the chapter, but don't replay a heading several screens
-    // above the reader when they scroll back from the next chapter.
+    // Phones replay on either approach. Desktop keeps a heading shown
+    // when the reader scrolls back from the next chapter.
     const chapter = title.closest("[data-section-reveal-active]");
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
         const past = chapter && entry.boundingClientRect.top < 0;
         const visible = chapter ? entry.isIntersecting : entry.intersectionRatio >= 0.7;
-        if (past) title.dataset.reveal = "shown";
+        if (phone) {
+          if (visible) title.dataset.reveal = "enter";
+          else delete title.dataset.reveal;
+        } else if (past) title.dataset.reveal = "shown";
         else if (visible && !title.dataset.reveal) title.dataset.reveal = "enter";
       },
       chapter ? { rootMargin: SECTION_REVEAL_MARGIN } : { threshold: 0.7 },
     );
+    observer.observe(chapter ?? title);
+    if (phone) return () => observer.disconnect();
+
     // Reversing inside the trigger margin must not cancel an entrance while
     // its letters are still in view. Only rearm below the actual viewport.
     const reset = new IntersectionObserver((entries) => {
@@ -80,13 +88,12 @@ export function SplitTextReveal({
         delete title.dataset.reveal;
       }
     });
-    observer.observe(chapter ?? title);
     reset.observe(chapter ?? title);
     return () => {
       observer.disconnect();
       reset.disconnect();
     };
-  }, [shouldReduceMotion]);
+  }, [phone, shouldReduceMotion]);
 
   if (shouldReduceMotion) {
     return <span className={className}>{text}</span>;

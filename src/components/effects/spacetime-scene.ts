@@ -657,6 +657,38 @@ export function createSpacetimeScene(
   // At 1x the original strokes are already cheap and have sharper antialiasing.
   let grid: OffscreenCanvasRenderingContext2D | null | undefined;
 
+  // The phone well uses the original canvas paths and margins. Staging the
+  // lines on a second surface changes antialiasing on high-density screens.
+  function drawPhoneGrid(context: CanvasRenderingContext2D) {
+    grid = undefined;
+    for (let level = 1; level < BUCKETS; level++) {
+      let open = false;
+      context.beginPath();
+      const edge = (a: number, b: number) => {
+        if (Math.max(bucket[a], bucket[b]) !== level) return;
+        if (
+          (screenX[a] < -60 && screenX[b] < -60) ||
+          (screenX[a] > width + 60 && screenX[b] > width + 60) ||
+          (screenY[a] > height + 60 && screenY[b] > height + 60)
+        ) return;
+        context.moveTo(screenX[a], screenY[a]);
+        context.lineTo(screenX[b], screenY[b]);
+        open = true;
+      };
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const index = row * cols + col;
+          if (col + 1 < cols) edge(index, index + 1);
+          if (row + 1 < rows) edge(index, index + cols);
+        }
+      }
+      if (open) {
+        context.strokeStyle = strokeStyles[level];
+        context.stroke();
+      }
+    }
+  }
+
   function drawGrid(target: CanvasRenderingContext2D) {
     // A browser can report e.g. 1.00000003 at 100% zoom. Compare the
     // actual backing dimensions instead of relying on exact DPR values.
@@ -1136,7 +1168,7 @@ export function createSpacetimeScene(
     },
 
     /** True while something is still moving and another frame is worthwhile. */
-    render(context: CanvasRenderingContext2D, dtSeconds: number, frozen = false) {
+    render(context: CanvasRenderingContext2D, dtSeconds: number, frozen = false, phoneVisuals = false) {
       if (width === 0 || height === 0) return;
       if (strokeStyles.length === 0) buildStrokeStyles();
 
@@ -1188,7 +1220,8 @@ export function createSpacetimeScene(
       context.clearRect(0, 0, width, height);
       context.lineWidth = 1;
       context.lineCap = "round";
-      drawGrid(context);
+      if (phoneVisuals && variant === "well") drawPhoneGrid(context);
+      else drawGrid(context);
 
       const star = project(primaryX, massHeight(primaryX, primaryZ), primaryZ);
       starRadius = Math.min(60, Math.max(22, 0.2 * star.scale));

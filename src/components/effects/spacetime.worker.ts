@@ -58,7 +58,7 @@ scope.onmessage = (event: MessageEvent<SpacetimeWorkerRequest>) => {
     case "frame": {
       scene.setScroll(message.scroll);
       scene.setPointer(message.pointerX, message.pointerY, message.pointerActive);
-      scene.render(context, message.dt, message.frozen);
+      scene.render(context, message.dt, message.frozen, message.phoneVisuals);
       if (canvas.width === 0 || canvas.height === 0) {
         reply({ type: "drawn", frame: null });
         break;

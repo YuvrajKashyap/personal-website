@@ -187,6 +187,7 @@ export function createContactScene(
   finePointer: boolean,
   reduceMotion: boolean,
   timeOrigin: number,
+  phoneVisuals = false,
 ) {
   const context = canvas.getContext("2d");
   if (!context) return null;
@@ -512,15 +513,23 @@ export function createContactScene(
       ctx.textBaseline = "middle";
       ctx.fillStyle = palette.text;
 
-      // Keep the live glyphs sharp. Place and rotate each character with
-      // one transform instead of pushing the entire canvas state for it.
+      // Use the original per-letter transforms on the phone canvas. Desktop
+      // combines the translation and rotation into a single transform.
       ctx.save();
       alpha((0.44 + flare * 0.4) * detailBoot);
       for (let i = 0; i < ORBIT_TEXT.length; i += 1) {
-        if (ORBIT_TEXT[i] === " ") continue;
+        if (!phoneVisuals && ORBIT_TEXT[i] === " ") continue;
         const angle = -bezelAngle * 2.4 + i * CHAR_STEP;
         const sin = Math.sin(angle);
         const cos = Math.cos(angle);
+        if (phoneVisuals) {
+          ctx.save();
+          ctx.translate(centerX + cos * textRadius, centerY + sin * textRadius);
+          ctx.rotate(angle + Math.PI / 2);
+          ctx.fillText(ORBIT_TEXT[i], 0, 0);
+          ctx.restore();
+          continue;
+        }
         ctx.setTransform(
           -sin * dpr, cos * dpr,
           -cos * dpr, -sin * dpr,
@@ -569,7 +578,7 @@ export function createContactScene(
       // --- Wireframe sphere, alpha-bucketed by depth ---
       // On dense desktop displays, drawing the mesh separately reduced
       // stalls on the return from Contact. Keep its original resolution.
-      if (mesh === undefined && !once && finePointer && dpr > 1) {
+      if (mesh === undefined && !once && !phoneVisuals && finePointer && dpr > 1) {
         const layer: DrawingSurface = typeof document === "undefined"
           ? new OffscreenCanvas(1, 1)
           : document.createElement("canvas");

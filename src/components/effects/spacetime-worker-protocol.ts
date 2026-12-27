@@ -16,6 +16,7 @@ export type SpacetimeFrame = {
   type: "frame";
   dt: number;
   frozen: boolean;
+  phoneVisuals: boolean;
   scroll: number;
   pointerX: number;
   pointerY: number;

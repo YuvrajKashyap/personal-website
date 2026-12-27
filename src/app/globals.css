@@ -1009,7 +1009,7 @@ html:not([data-motion-ready]) .contact-email-fallback {
 /* At scrollY 0 Chrome can stall repeatedly when the hero covers the entire
    viewport. Expose one row of the page background above it, keeping the
    video, lens coordinates and scroll timeline at their original size. */
-@media (any-pointer: fine) {
+@media (width > 767px) and (any-pointer: fine) and (not ((hover: none) and (pointer: coarse))) {
   .home-hero,
   .home-light-hero {
     clip-path: inset(1px 0 0);
@@ -1569,7 +1569,11 @@ html[data-theme="light"] .hero-action-icon-link-ai:hover .hero-action-icon-shell
   -webkit-text-fill-color: transparent;
 }
 
-/* Draw the ink once. Fade between resting, halfway and close glows instead
+.hero-name-face-bright {
+  display: none;
+}
+
+/* On desktop draw the ink once. Fade between resting, halfway and close glows instead
    of blurring the moving highlight on every pointer or scroll frame. Each
    glow breathes between two static text shadows. Text-shadow uses twice
    the drop-shadow sigma. The faint last shadow accounts for the old outer
@@ -1742,6 +1746,62 @@ html[data-theme="light"] .hero-name-glow::after {
   }
 }
 
+/* Preserve the original phone glow in both orientations. The second ink
+   layer is generated in place, so there is still only one copy of the name
+   in the heading, even before CSS loads. See PHONE_VISUALS_QUERY. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .hero-name-glow {
+    display: none;
+  }
+
+  .hero-name-face {
+    --hero-name-radiance: 0;
+    filter:
+      drop-shadow(0 0 calc(8px + var(--hero-name-radiance) * 4px + var(--hero-name-proximity) * 12px) var(--hero-name-aura))
+      drop-shadow(0 0 calc(22px + var(--hero-name-radiance) * 8px + var(--hero-name-proximity) * 28px) var(--hero-name-aura));
+    transition:
+      background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
+      --hero-name-proximity 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+  }
+
+  html[data-theme="light"] .hero-name-face {
+    filter:
+      drop-shadow(0 0 calc(7px + var(--hero-name-radiance) * 3px + var(--hero-name-proximity) * 9px) rgb(127 29 29 / 0.1))
+      drop-shadow(0 0 calc(18px + var(--hero-name-radiance) * 6px + var(--hero-name-proximity) * 22px) rgb(185 28 28 / 0.12));
+  }
+
+  .hero-name-lockup[data-legacy-transitions] .hero-name-face {
+    transition:
+      background-position 150ms cubic-bezier(0.22, 0.8, 0.28, 1),
+      filter 160ms cubic-bezier(0.22, 0.8, 0.28, 1);
+  }
+
+  .hero-name-face-bright {
+    --hero-name-radiance: 1;
+    display: block;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    mix-blend-mode: plus-lighter;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .hero-name-face-bright::before {
+    content: attr(data-text);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-name-face {
+      animation: hero-name-face-low 4.8s ease-in-out infinite;
+    }
+
+    .hero-name-face-bright {
+      animation-name: hero-name-face-high;
+    }
+  }
+}
+
 @keyframes hero-name-aura-breath {
   0%,
   100% {
@@ -1784,6 +1844,7 @@ html[data-theme="light"] .hero-name-glow::after {
 
 [data-hero-activity="paused"] .hero-name-lockup::before,
 [data-hero-activity="paused"] .hero-name-lockup::after,
+[data-hero-activity="paused"] .hero-name-face,
 [data-hero-activity="paused"] .hero-name-glow::before,
 [data-hero-activity="paused"] .hero-name-glow::after,
 [data-hero-activity="paused"] .home-scroll-cue-pulse,
@@ -6660,6 +6721,10 @@ html[data-theme="light"] .page-backdrop-gradient {
     opacity: calc(1 - var(--dive, 0) * 1.7);
   }
 
+}
+
+/* Phones keep HeroDive's original scroll sampling and rounding. */
+@media (prefers-reduced-motion: no-preference) and (width > 767px) and (not ((hover: none) and (pointer: coarse))) {
   /* From the hero's top reaching the top of the window until its bottom
      crosses it. This also tracks a hero taller than a short viewport. */
   @supports (view-timeline-name: --hero-exit) and (animation-range: exit-crossing 0% exit-crossing 100%) {
@@ -7341,9 +7406,11 @@ html[data-theme="light"] .celestial-comet {
     z-index: -1;
     inset: 0 0 auto;
     height: 6.75rem;
-    /* A rectangular overlay spanning the top edge stalls Chrome on scroll
-       at some display scales. Keep the full fade and clip only the corners. */
-    clip-path: inset(0 round 1px);
+    /* Keep the original square corners on phones. On desktop a full-width
+       rectangular overlay can stall Chrome at some display scales. */
+    @media (width > 767px) and (not ((hover: none) and (pointer: coarse))) {
+      clip-path: inset(0 round 1px);
+    }
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--background) 94%, transparent) 0%,

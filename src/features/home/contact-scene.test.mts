@@ -6,7 +6,7 @@ const { createContactScene } = await import(
 ) as typeof import("./contact-scene");
 
 // Test the same input stream the worker receives, without requiring a GPU.
-function setup(t: TestContext, reduced = false) {
+function setup(t: TestContext, reduced = false, phoneVisuals = false) {
   let now = 0;
   let next = 0;
   const frames = new Map<number, FrameRequestCallback>();
@@ -14,7 +14,7 @@ function setup(t: TestContext, reduced = false) {
   const messages: string[] = [];
   const draw = (name: string) => () => paints.push(name);
   const pen = {
-    clearRect: draw("clear"), stroke: draw("stroke"), fill: draw("fill"),
+    clearRect: draw("clear"), stroke: draw("stroke"), fill: draw("fill"), rotate: draw("rotate"),
     fillText(text: string) { messages.push(text); },
     createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() { return { addColorStop() {} }; },
@@ -47,7 +47,7 @@ function setup(t: TestContext, reduced = false) {
   }
   t.mock.method(performance, "now", () => now);
   const canvas = { width: 0, height: 0, getContext: () => context };
-  const scene = createContactScene(canvas, true, reduced, performance.timeOrigin - 300);
+  const scene = createContactScene(canvas, true, reduced, performance.timeOrigin - 300, phoneVisuals);
   assert.ok(scene);
   scene.input({ type: "resize", width: 448, height: 448, dpr: 1 });
   const step = (ms: number) => {
@@ -63,6 +63,20 @@ function setup(t: TestContext, reduced = false) {
 }
 
 const visible = { type: "visibility", inView: true, hidden: false } as const;
+
+test("the phone globe keeps the original letter rotations and single canvas with a fine pointer", t => {
+  const { scene, paints, messages, step } = setup(t, false, true);
+  scene.input(visible);
+  step(16);
+  step(2100);
+  assert.ok(paints.includes("rotate"));
+  // The optional desktop mesh surface is unavailable in this environment.
+  scene.input({ type: "resize", width: 320, height: 320, dpr: 2 });
+  step(16);
+  assert.ok(messages.includes("JARVIS?"));
+  assert.ok(paints.includes("rotate"));
+  scene.stop();
+});
 
 test("contact skips transparent boot phases and replays only on reentry", t => {
   const { scene, frames, paints, messages, step } = setup(t);

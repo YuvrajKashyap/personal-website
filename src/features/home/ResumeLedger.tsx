@@ -13,6 +13,7 @@ import {
 } from "motion/react";
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type RefObject } from "react";
 
+import { usePhoneVisuals } from "@/lib/motion/phone-visuals";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { armEntranceRows } from "@/lib/motion/entrance-rows";
 import { useRangeProgress, useScrollRange, type ScrollRange } from "@/lib/motion/use-scroll-range";
@@ -126,11 +127,20 @@ function LedgerReveal({
   shouldReduceMotion: boolean;
 }>) {
   const section = useSectionReveal();
+  const phone = usePhoneVisuals();
 
   // Measure only outside the chapter so a resize mid-wipe cannot restart it.
   useEffect(() => {
     const ledger = ledgerRef.current;
-    if (!ledger || section !== false || shouldReduceMotion) return;
+    if (!ledger || shouldReduceMotion) return;
+    if (phone) {
+      // A desktop resize may have excluded later roles from the cascade.
+      ledger.querySelectorAll("[data-skip-entrance]").forEach((entry) => {
+        entry.removeAttribute("data-skip-entrance");
+      });
+      return;
+    }
+    if (section !== false) return;
     const prepare = () => {
       const viewport = document.documentElement.clientHeight;
       const [start, end] = ledgerScrollRange({ top: 0, bottom: ledger.clientHeight }, viewport);
@@ -144,7 +154,7 @@ function LedgerReveal({
       observer.disconnect();
       window.removeEventListener("resize", prepare);
     };
-  }, [ledgerRef, section, shouldReduceMotion]);
+  }, [ledgerRef, phone, section, shouldReduceMotion]);
 
   useEffect(() => {
     const ledger = ledgerRef.current;
@@ -161,6 +171,13 @@ function LedgerReveal({
       return () => observer.disconnect();
     }
 
+    if (phone) {
+      // Replay all eight roles on either approach, just like the original
+      // section variants. The comet still follows scroll independently.
+      ledger.dataset.unseal = section ? "enter" : "hidden";
+      return;
+    }
+
     // A jump past the first quarter finishes every stagger at once. Keep
     // roles readable on the way back, and only rearm above the chapter.
     let phase = ledger.dataset.unseal;
@@ -175,7 +192,7 @@ function LedgerReveal({
     };
     update(scrollYProgress.get());
     return scrollYProgress.on("change", update);
-  }, [ledgerRef, scrollYProgress, section, shouldReduceMotion]);
+  }, [ledgerRef, phone, scrollYProgress, section, shouldReduceMotion]);
 
   return null;
 }
@@ -184,8 +201,7 @@ function LedgerReveal({
  * Resume-style experience ledger: a scroll-drawn timeline rail with a comet
  * head, nodes that pop as each role reveals, roles that unseal from the rail
  * with a clip-wipe, staggered bullets and skill chips, and a cursor-tracking
- * spotlight per entry. Roles cascade on the approach from above and stay
- * readable when returning from later chapters.
+ * spotlight per entry. On phones the cascade replays in both directions.
  */
 export function ResumeLedger({ roles }: ResumeLedgerProps) {
   const ref = useRef<HTMLDivElement>(null);

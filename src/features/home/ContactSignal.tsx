@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { PHONE_VISUALS_QUERY, usePhoneVisuals } from "@/lib/motion/phone-visuals";
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 import { CONTACT_COPY_EVENT } from "@/features/home/contact-events";
 import { createContactScene, type ContactInit, type ContactInput } from "./contact-scene";
@@ -80,17 +81,22 @@ function bindCanvas(
 export function ContactSignal() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = usePrefersReducedMotion();
+  const phone = usePhoneVisuals();
   const [failed, setFailed] = useState(false);
-  const local = reduced || failed;
+  const local = phone || reduced || failed;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // Wait for the live query when hydrating. A transferred canvas cannot
+    // be taken back by the page when the phone renderer starts.
+    const media = window.matchMedia(PHONE_VISUALS_QUERY);
+    if (phone !== media.matches) return;
     const finePointer = window.matchMedia("(pointer: fine)").matches;
     const timeOrigin = performance.timeOrigin;
 
     function runHere(surface: HTMLCanvasElement) {
-      const scene = createContactScene(surface, finePointer, reduced, timeOrigin);
+      const scene = createContactScene(surface, finePointer, reduced, timeOrigin, phone);
       if (!scene) return;
       const disconnect = bindCanvas(surface, reduced, scene.input);
       return () => {
@@ -142,7 +148,7 @@ export function ContactSignal() {
         window.clearTimeout(timeout);
         return;
       }
-      if (data !== "ready" || disconnect) return;
+      if (data !== "ready" || disconnect || media.matches) return;
       approaching.disconnect();
       try {
         const surface = canvas.transferControlToOffscreen();
@@ -155,7 +161,7 @@ export function ContactSignal() {
       }
     };
     return dispose;
-  }, [local, reduced]);
+  }, [local, phone, reduced]);
 
   return (
     <div className="contact-signal" aria-hidden="true">

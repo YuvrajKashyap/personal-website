@@ -13,6 +13,7 @@ import type {
   SpacetimeWorkerRequest,
   SpacetimeWorkerResponse,
 } from "@/components/effects/spacetime-worker-protocol";
+import { PHONE_VISUALS_QUERY } from "@/lib/motion/phone-visuals";
 import { createFrameLoop } from "@/lib/performance/animation-runtime";
 
 /** The scene calls SpacetimeField makes, wherever the scene runs. */
@@ -23,7 +24,7 @@ type SceneHandle = Readonly<{
   setScroll: (progress: number) => void;
   setPointer: (x: number, y: number, active: boolean) => void;
   pulse: (x: number, y: number) => void;
-  render: (dt: number, frozen?: boolean) => void;
+  render: (dt: number, frozen: boolean, phoneVisuals: boolean) => void;
   dispose: () => void;
 }>;
 
@@ -112,12 +113,13 @@ function remoteScene(
       pointerActive = active;
     },
     pulse: (x, y) => post({ type: "pulse", x, y }),
-    render: (dt, frozen = false) => {
+    render: (dt, frozen, phoneVisuals) => {
       const carried = waiting && !waiting.frozen ? waiting.dt : 0;
       waiting = {
         type: "frame",
         dt: frozen ? 0 : carried + dt,
         frozen,
+        phoneVisuals,
         scroll,
         pointerX,
         pointerY,
@@ -160,7 +162,7 @@ async function localScene(
     setScroll: scene.setScroll,
     setPointer: scene.setPointer,
     pulse: scene.pulse,
-    render: (dt, frozen = false) => scene.render(context, dt, frozen),
+    render: (dt, frozen, phoneVisuals) => scene.render(context, dt, frozen, phoneVisuals),
     dispose: () => {},
   };
 }
@@ -248,6 +250,8 @@ export function SpacetimeField({ variant = "hero", className }: SpacetimeFieldPr
 function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVariant) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+  const phone = variant === "well" ? window.matchMedia(PHONE_VISUALS_QUERY) : null;
+  let phoneVisuals = phone?.matches ?? false;
 
   let rect: DOMRect;
   let originY = 0;
@@ -329,14 +333,14 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
       const dt = lastTime === 0 ? 0.016 : (time - lastTime) / 1000;
       lastTime = time;
       syncInputs();
-      scene.render(dt);
+      scene.render(dt, false, phoneVisuals);
       return visible && !document.hidden && !reducedMotion.matches;
     },
   );
 
   const drawStill = () => {
     syncInputs();
-    scene.render(0, true);
+    scene.render(0, true, phoneVisuals);
   };
 
   // The first palette read and sizing wait for the ResizeObserver's initial
@@ -357,6 +361,11 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
       lastTime = 0;
       loop.start();
     }
+  };
+
+  const onPhoneChange = (event: MediaQueryListEvent) => {
+    phoneVisuals = event.matches;
+    wake();
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -422,6 +431,7 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   window.addEventListener("resize", measure);
   document.addEventListener("visibilitychange", wake);
   reducedMotion.addEventListener("change", wake);
+  phone?.addEventListener("change", onPhoneChange);
 
   return () => {
     loop.stop();
@@ -435,6 +445,7 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
     window.removeEventListener("resize", measure);
     document.removeEventListener("visibilitychange", wake);
     reducedMotion.removeEventListener("change", wake);
+    phone?.removeEventListener("change", onPhoneChange);
     scene.dispose();
   };
 }

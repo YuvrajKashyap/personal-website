@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePhoneVisuals } from "@/lib/motion/phone-visuals";
 import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion";
 
 /** The elements whose styles read `--dive` (see the hero dive in globals.css). */
@@ -8,8 +9,8 @@ const DIVE_TARGETS =
   ".home-hero-media, .home-dark-hero-section, .home-light-hero-section";
 
 /**
- * Fallback for engines without CSS exit-crossing timelines. The normal path
- * is entirely in globals.css and follows the compositor's scroll position.
+ * Original phone animation and fallback for browsers without CSS timelines.
+ * Supported desktop browsers follow the scroll position in globals.css.
  *
  * Kept cheap because it runs on every scroll frame:
  *  - `--dive` is written straight onto the few elements that use it and is
@@ -22,12 +23,13 @@ const DIVE_TARGETS =
 export function HeroDive() {
   const ref = useRef<HTMLSpanElement>(null);
   const reducedMotion = usePrefersReducedMotion();
+  const phone = usePhoneVisuals();
 
   useEffect(() => {
     const section = ref.current?.closest("section");
     if (!section) return;
     if (reducedMotion || prefersReducedMotion()) return;
-    if (CSS.supports("view-timeline-name: --hero-exit") &&
+    if (!phone && CSS.supports("view-timeline-name: --hero-exit") &&
         CSS.supports("animation-range: exit-crossing 0% exit-crossing 100%")) return;
 
     const targets = Array.from(section.querySelectorAll<HTMLElement>(DIVE_TARGETS));
@@ -83,7 +85,7 @@ export function HeroDive() {
       for (const target of targets) target.style.removeProperty("--dive");
       for (const target of copy) target.style.willChange = "";
     };
-  }, [reducedMotion]);
+  }, [phone, reducedMotion]);
 
   return <span ref={ref} hidden />;
 }
