@@ -64,6 +64,24 @@ try {
           }
         }
       });
+      // Return to the middle of the About sweep after crossing both ends.
+      // The beginning must be sharp, the end dim and the active words lit.
+      if (motion === "no-preference") {
+        await page.locator(".scroll-read-text").evaluate(text => {
+          const top = text.getBoundingClientRect().top + scrollY;
+          scrollTo({ top: top - document.documentElement.clientHeight * .625, behavior: "instant" });
+        });
+        await page.waitForFunction(() => {
+          const words = document.querySelectorAll(".scroll-read-word");
+          const opacity = (word, layer) =>
+            Number(getComputedStyle(word.querySelector(`.scroll-read-word-${layer}`)).opacity);
+          const middle = words[Math.floor(words.length / 2)];
+          return opacity(words[0], "base") === 1 && opacity(words[0], "soft") === 0 &&
+            opacity(middle, "glow") > .5 &&
+            opacity(words[words.length - 1], "base") === 0 &&
+            opacity(words[words.length - 1], "soft") > 0;
+        });
+      }
       await cards.first().scrollIntoViewIfNeeded();
       await cardsVisible();
       // The bottom row must already be readable on a reversal from Contact.

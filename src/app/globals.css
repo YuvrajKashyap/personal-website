@@ -2539,6 +2539,25 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
   display: inline-block;
   /* text-indent inherits; keep the paragraph indent off the word boxes */
   text-indent: 0;
+  transform: translateY(12px);
+}
+
+.scroll-read-word[data-moving],
+.scroll-read-word[data-moving] > span {
+  will-change: transform, opacity;
+}
+
+.scroll-read-word[data-read] {
+  transform: none;
+}
+
+/* Keep the real letters readable until the motion system starts, including
+   if the script fails. Only words in the sweep override these poses. */
+html[data-motion-ready] .scroll-read-word:not([data-read]) .scroll-read-word-base,
+.scroll-read-word[data-read] .scroll-read-word-soft,
+.scroll-read-word-mid,
+.scroll-read-word-glow {
+  opacity: 0;
 }
 
 /* Each word is painted once in three focus stages plus a glow, stacked on
@@ -2560,6 +2579,7 @@ html[data-theme="light"] .section-link:hover .section-link-corner {
 }
 
 .scroll-read-word-soft {
+  opacity: 0.1;
   text-shadow: 0 0 14px currentcolor;
 }
 

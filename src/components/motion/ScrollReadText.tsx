@@ -13,7 +13,8 @@ type ScrollReadTextProps = Readonly<{
 }>;
 
 const SWEEP_WORDS = 6;
-const ACTIVE_LAYER = "transform, opacity";
+// Start painting ahead of the viewport, including the outer glow.
+const PAINT_MARGIN = 128;
 const readingRange: ScrollRange = ({ top }, height) => [
   top - height * 0.95,
   top - height * 0.3,
@@ -30,9 +31,10 @@ function followRead(root: HTMLElement, progress: MotionValue<number>) {
   );
   const step = 1 / (words.length + SWEEP_WORDS);
   let previous = 0;
+  let visible = false;
 
   const paint = (value: number) => {
-    if (previous === value) return;
+    if (!visible || previous === value) return;
     // Include the one-word layer buffer and everything crossed since the
     // last update. A jump or reversal still settles every word it passes.
     const first = Math.floor(Math.min(previous, value) / step) - SWEEP_WORDS - 1;
@@ -44,19 +46,27 @@ function followRead(root: HTMLElement, progress: MotionValue<number>) {
       const active = value > start - step && value < end + step;
       const wasActive = previous > start - step && previous < end + step;
       if (active !== wasActive) {
-        const layer = active ? ACTIVE_LAYER : "auto";
-        word.style.willChange = layer;
-        soft.style.willChange = layer;
-        mid.style.willChange = layer;
-        sharp.style.willChange = layer;
-        glow.style.willChange = layer;
+        word.toggleAttribute("data-moving", active);
       }
       if ((previous <= start && value <= start) || (previous >= end && value >= end)) {
         continue;
       }
-      const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
+      if (value <= start || value >= end) {
+        // A jump can cross the entire word. Set its resting state with one
+        // attribute. Only a word caught mid-sweep has inline styles to clear.
+        word.toggleAttribute("data-read", value >= end);
+        if (previous > start && previous < end) {
+          word.style.transform = "";
+          soft.style.opacity = "";
+          mid.style.opacity = "";
+          sharp.style.opacity = "";
+          glow.style.opacity = "";
+        }
+        continue;
+      }
+      const t = (value - start) / (end - start);
       const focus = focusStage(t);
-      word.style.transform = t === 1 ? "none" : `translateY(${12 * (1 - t)}px)`;
+      word.style.transform = `translateY(${12 * (1 - t)}px)`;
       soft.style.opacity = String(focus.soft);
       mid.style.opacity = String(focus.mid);
       sharp.style.opacity = String(focus.sharp);
@@ -65,36 +75,59 @@ function followRead(root: HTMLElement, progress: MotionValue<number>) {
     previous = value;
   };
 
-  paint(progress.get());
-  return progress.on("change", paint);
+  // Keep the spring running offscreen but remember the last painted value.
+  // Catch up even when it has settled before the reader comes back.
+  let from = 0;
+  let to = 0;
+  let pending = 0;
+  const inRange = (y: number) => y >= from && y <= to;
+  const catchUp = () => {
+    pending = 0;
+    paint(progress.get());
+  };
+  const onScroll = () => {
+    const next = inRange(window.scrollY);
+    // Other scroll listeners still need to read layout. Resume the sweep
+    // after those reads and before the browser paints the returning text.
+    if (next && !visible && !pending) pending = requestAnimationFrame(catchUp);
+    visible = next;
+  };
+  const measure = () => {
+    const box = root.getBoundingClientRect();
+    const y = window.scrollY;
+    from = box.top + y - document.documentElement.clientHeight - PAINT_MARGIN;
+    to = box.bottom + y + PAINT_MARGIN;
+    visible = inRange(y);
+    paint(progress.get());
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(root);
+  observer.observe(document.body);
+  window.addEventListener("resize", measure);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  const stop = progress.on("change", paint);
+  return () => {
+    stop();
+    observer.disconnect();
+    window.removeEventListener("resize", measure);
+    window.removeEventListener("scroll", onScroll);
+    cancelAnimationFrame(pending);
+  };
 }
 
 function ReadWord({ word, first }: Readonly<{ word: string; first: boolean }>) {
-  const willChange = first ? ACTIVE_LAYER : "auto";
   return (
-    <span className="scroll-read-word" style={{ willChange, transform: "translateY(12px)" }}>
-      <span
-        className="scroll-read-word-soft"
-        aria-hidden="true"
-        style={{ opacity: 0.1, willChange }}
-      >
+    <span className="scroll-read-word" data-moving={first ? "" : undefined}>
+      <span className="scroll-read-word-soft" aria-hidden="true">
         {word}
       </span>
-      <span
-        className="scroll-read-word-mid"
-        aria-hidden="true"
-        style={{ opacity: 0, willChange }}
-      >
+      <span className="scroll-read-word-mid" aria-hidden="true">
         {word}
       </span>
-      <span className="scroll-read-word-base" style={{ opacity: 0, willChange }}>
+      <span className="scroll-read-word-base">
         {word}
       </span>
-      <span
-        className="scroll-read-word-glow"
-        aria-hidden="true"
-        style={{ opacity: 0, willChange }}
-      >
+      <span className="scroll-read-word-glow" aria-hidden="true">
         {word}
       </span>
     </span>
