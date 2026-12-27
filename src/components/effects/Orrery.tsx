@@ -673,7 +673,7 @@ export function Orrery() {
     const stopWarmUp = () => window.cancelAnimationFrame(warmFrame);
     const warmUp = () => {
       stopWarmUp();
-      if (reducedMotion.matches || visible || warmed >= PIECES.length) return;
+      if (document.hidden || reducedMotion.matches || visible || warmed >= PIECES.length) return;
       warmFrame = window.requestAnimationFrame(() => {
         render(0, PIECES[warmed]);
         tipX = 0;
@@ -684,6 +684,11 @@ export function Orrery() {
     };
 
     const wake = () => {
+      if (document.hidden) {
+        loop.stop();
+        stopWarmUp();
+        return;
+      }
       if (reducedMotion.matches) {
         loop.stop();
         stopWarmUp();
@@ -698,10 +703,17 @@ export function Orrery() {
         return;
       }
       stillTheme = undefined;
-      if (visible && !document.hidden) {
+      if (!visible) {
+        loop.stop();
+      } else if (!loop.isRunning()) {
         lastTime = 0;
         loop.start();
       }
+    };
+
+    const onVisibilityChange = () => {
+      wake();
+      if (!document.hidden && document.readyState === "complete") warmUp();
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -715,7 +727,7 @@ export function Orrery() {
       wake();
     });
     const intersectionObserver = new IntersectionObserver((entries) => {
-      visible = entries.some((entry) => entry.isIntersecting);
+      visible = entries.at(-1)?.isIntersecting ?? false;
       if (visible) {
         // The first real frame draws every kind of mark itself.
         stopWarmUp();
@@ -734,7 +746,7 @@ export function Orrery() {
       attributeFilter: ["data-theme"],
     });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("visibilitychange", wake);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     reducedMotion.addEventListener("change", wake);
     if (document.readyState === "complete") warmUp();
     else window.addEventListener("load", warmUp, { once: true });
@@ -747,7 +759,7 @@ export function Orrery() {
       intersectionObserver.disconnect();
       themeObserver.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("visibilitychange", wake);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       reducedMotion.removeEventListener("change", wake);
     };
   }, []);

@@ -6720,7 +6720,6 @@ html[data-theme="light"] .page-backdrop-gradient {
     translate: 0 calc(var(--dive, 0) * -7rem);
     opacity: calc(1 - var(--dive, 0) * 1.7);
   }
-
 }
 
 /* Phones keep HeroDive's original scroll sampling and rounding. */
@@ -7406,10 +7405,11 @@ html[data-theme="light"] .celestial-comet {
     z-index: -1;
     inset: 0 0 auto;
     height: 6.75rem;
-    /* Keep the original square corners on phones. On desktop a full-width
-       rectangular overlay can stall Chrome at some display scales. */
-    @media (width > 767px) and (not ((hover: none) and (pointer: coarse))) {
-      clip-path: inset(0 round 1px);
+    /* A full-width rectangular overlay can stall Chrome. Move the tiny
+       rounded corners off the phone screen so the visible veil stays square. */
+    clip-path: inset(0 round 1px);
+    @media (max-width: 767px), (hover: none) and (pointer: coarse) {
+      inset-inline: -1px;
     }
     background: linear-gradient(
       180deg,

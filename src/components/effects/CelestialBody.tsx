@@ -354,7 +354,16 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
 
     const wake = () => {
-      if (frame === 0 && visible && world && !reducedMotion.matches) {
+      const active = visible && !document.hidden && !reducedMotion.matches;
+      if (kind === "galaxy") {
+        // The galaxy spins in CSS even though its bitmap is painted once.
+        body.style.animationPlayState = active ? "" : "paused";
+      }
+      if (!active) {
+        if (frame !== 0) window.cancelAnimationFrame(frame);
+        frame = 0;
+        queuedTurn = -1;
+      } else if (frame === 0 && world) {
         lastTime = 0;
         frame = window.requestAnimationFrame(tick);
       }
@@ -374,7 +383,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
 
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
-        visible = entries.some((entry) => entry.isIntersecting);
+        visible = entries.at(-1)?.isIntersecting ?? false;
         if (mobile) {
           cancelRelease();
           if (!visible) {
@@ -405,6 +414,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
     };
     const resizeObserver = new ResizeObserver(updateGlow);
 
+    wake();
     intersectionObserver.observe(host);
     resizeObserver.observe(host);
     wide.addEventListener("change", updateGlow);
@@ -413,6 +423,7 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       attributeFilter: ["data-theme"],
     });
     document.addEventListener("visibilitychange", onVisibilityChange);
+    reducedMotion.addEventListener("change", wake);
 
     return () => {
       disposed = true;
@@ -424,6 +435,8 @@ export function CelestialBody({ kind }: CelestialBodyProps) {
       wide.removeEventListener("change", updateGlow);
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      reducedMotion.removeEventListener("change", wake);
+      if (kind === "galaxy") body.style.animationPlayState = "";
     };
   }, [kind]);
 

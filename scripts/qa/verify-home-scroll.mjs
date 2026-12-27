@@ -38,29 +38,21 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.equal(await page.locator("h1").count(), 1);
 
-      // The two ink layers share one text node. A phone keeps the original
-      // paired drop shadows and 4.8s crossfade, including after rotation.
-      assert.equal(await page.locator("h1").evaluate(el =>
-        el.textContent.replace(/\s/g, "") === "YUVRAJKASHYAP" &&
-        [...el.querySelectorAll(".hero-name-line")].every(line => {
-          const low = line.querySelector(".hero-name-face");
-          const high = line.querySelector(".hero-name-face-bright");
-          if (!low || !high) return false;
-          const a = getComputedStyle(low);
-          const b = getComputedStyle(high);
-          return a.filter.includes("drop-shadow") && b.filter.includes("drop-shadow") &&
-            b.position === "absolute" && b.mixBlendMode === "plus-lighter" &&
-            high.dataset.text === low.textContent &&
-            getComputedStyle(line.querySelector(".hero-name-glow")).display === "none" &&
-            (matchMedia("(prefers-reduced-motion: reduce)").matches ||
-              (a.animationDuration === "4.8s" && b.animationDuration === "4.8s"));
-        })), true);
-      const phoneArmed = () => {
-        return document.querySelectorAll(".project-card").length > 1 &&
-          document.querySelectorAll(".resume-entry").length > 1 &&
-          !document.querySelector("[data-skip-entrance], .project-grid[data-dealt]");
+      // The deal finishes at half a viewport, the role cascade at a
+      // quarter of the rail. No skipped row may reach the viewport first.
+      const entrancesArmed = () => {
+        const ledger = document.querySelector(".resume-ledger");
+        const viewport = document.documentElement.clientHeight;
+        const check = (selector, depth) => {
+          const rows = Array.from(document.querySelectorAll(selector));
+          return rows.length > 0 && rows.some(row => row.hasAttribute("data-skip-entrance")) &&
+            rows.every(row => !row.hasAttribute("data-skip-entrance") ||
+              row.offsetTop - rows[0].offsetTop > depth);
+        };
+        return check(".resume-entry", ledger.clientHeight * .25 + viewport * .2125) &&
+          check(".project-grid > div", viewport / 2);
       };
-      if (motion === "no-preference") await page.waitForFunction(phoneArmed);
+      if (motion === "no-preference") await page.waitForFunction(entrancesArmed);
 
       // Move multiple screens per frame, reversing through the entire archive.
       await page.evaluate(async () => {
@@ -92,18 +84,37 @@ try {
         await showContact();
       }
       await settled([".home-contact-copy h2", ".contact-email-slot", ".contact-mail-links"]);
-      // The original phone veil spans the viewport with square corners.
+      // The compact header spans the viewport. A square, unclipped fade
+      // repeatedly stalled Chrome while the rest of the page scrolled.
       await page.waitForFunction(() => {
         const nav = document.querySelector(".site-navigation[data-scrolled]");
         if (!nav) return false;
         const veil = getComputedStyle(nav, "::before");
-        return veil.clipPath === "none" && veil.pointerEvents === "none" &&
-          Math.abs(parseFloat(veil.width) - document.documentElement.clientWidth) < 1 &&
+        return veil.clipPath !== "none" && veil.pointerEvents === "none" &&
+          veil.left === "-1px" && veil.right === "-1px" &&
+          Math.abs(parseFloat(veil.width) - document.documentElement.clientWidth - 2) < 1 &&
           Number(veil.opacity) === 1;
       });
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
       await settled([".home-hero-role-reveal", ".home-hero-name-reveal", ".home-hero-typing-reveal"]);
       assert.equal(await page.locator("h1").count(), 1);
+      // The two ink layers share one text node. A phone keeps the original
+      // paired drop shadows and 4.8s crossfade, including after rotation.
+      assert.equal(await page.locator("h1").evaluate(el =>
+        el.textContent.replace(/\s/g, "") === "YUVRAJKASHYAP" &&
+        [...el.querySelectorAll(".hero-name-line")].every(line => {
+          const low = line.querySelector(".hero-name-face");
+          const high = line.querySelector(".hero-name-face-bright");
+          if (!low || !high) return false;
+          const a = getComputedStyle(low);
+          const b = getComputedStyle(high);
+          return a.filter.includes("drop-shadow") && b.filter.includes("drop-shadow") &&
+            b.position === "absolute" && b.mixBlendMode === "plus-lighter" &&
+            high.dataset.text === low.textContent &&
+            getComputedStyle(line.querySelector(".hero-name-glow")).display === "none" &&
+            (matchMedia("(prefers-reduced-motion: reduce)").matches ||
+              (a.animationDuration === "4.8s" && b.animationDuration === "4.8s"));
+        })), true);
       // Return to the middle of the About sweep after crossing both ends.
       // The beginning must be sharp, the end dim and the active words lit.
       if (motion === "no-preference") {
@@ -137,31 +148,28 @@ try {
       }
       await cards.first().scrollIntoViewIfNeeded();
       await cardsVisible();
-      // On phones the original stagger replays on return from Contact.
+      // The bottom row must already be readable on a reversal from Contact.
+      // Waiting for the entire stagger here would conceal the regression.
       await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
       await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="false"]');
-      await cards.last().evaluate(card => {
+      const returningOpacity = await cards.last().evaluate(async card => {
         card.scrollIntoView({ block: "center", behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        return Number(getComputedStyle(card.parentElement).opacity);
       });
-      await page.waitForSelector('.home-projects-chapter [data-section-reveal-active="true"]');
-      if (motion === "no-preference") {
-        const delay = await cards.last().evaluate(card =>
-          parseFloat(getComputedStyle(card.parentElement).animationDelay));
-        assert.ok(Math.abs(delay - (.04 + (total - 1) * .05)) < .001);
-      }
-      await cardsVisible();
-      await page.locator(".resume-entry").last().evaluate(entry =>
-        entry.scrollIntoView({ block: "center", behavior: "instant" }));
-      if (motion === "no-preference") {
-        await page.waitForSelector('.resume-ledger[data-unseal="enter"]', { state: "attached" });
-      }
-      await page.waitForFunction(() => {
-        const entry = [...document.querySelectorAll(".resume-entry")].at(-1);
+      assert.ok(returningOpacity > .95, "last project is visible on return from Contact");
+      // A direct return should not spend several seconds replaying the
+      // earlier roles before revealing the one in the viewport.
+      const roleVisible = await page.locator(".resume-entry").last().evaluate(async entry => {
+        entry.scrollIntoView({ block: "center", behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
         const body = getComputedStyle(entry.querySelector(".resume-entry-body"));
         const skill = entry.querySelector(".resume-entry-skills li");
         return Number(body.opacity) > .95 &&
           (!skill || Number(getComputedStyle(skill).opacity) > .95);
       });
+      assert.ok(roleVisible, "last role and skills are visible on return from Projects");
       await cards.first().scrollIntoViewIfNeeded();
       const search = page.getByRole("textbox", { name: "Search projects" });
       await search.fill("HackUTA");
@@ -262,7 +270,7 @@ try {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
         await page.waitForSelector('.resume-ledger[data-unseal="hidden"]', { state: "attached" });
-        await page.waitForFunction(phoneArmed);
+        await page.waitForFunction(entrancesArmed);
       }
       assert.deepEqual(errors, []);
       console.log(`${engine} ${theme} ${motion}: ${total} cards, scroll and disclosure passed`);
@@ -277,20 +285,6 @@ try {
     pointer.on("pageerror", error => errors.push(error.message));
     await pointer.goto(base, { waitUntil: "domcontentloaded" });
     await pointer.waitForSelector(".project-tile-preview", { state: "attached" });
-    // The desktop deal finishes at half a viewport, the role cascade at a
-    // quarter of the rail. No skipped row may reach the viewport first.
-    await pointer.waitForFunction(() => {
-      const ledger = document.querySelector(".resume-ledger");
-      const viewport = document.documentElement.clientHeight;
-      const check = (selector, depth) => {
-        const rows = Array.from(document.querySelectorAll(selector));
-        return rows.length > 0 && rows.some(row => row.hasAttribute("data-skip-entrance")) &&
-          rows.every(row => !row.hasAttribute("data-skip-entrance") ||
-            row.offsetTop - rows[0].offsetTop > depth);
-      };
-      return check(".resume-entry", ledger.clientHeight * .25 + viewport * .2125) &&
-        check(".project-grid > div", viewport / 2);
-    });
     const card = pointer.locator(".project-card").first();
     await card.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await pointer.waitForSelector(".project-grid[data-dealt]");
@@ -315,23 +309,6 @@ try {
       document.querySelector(".project-tile-preview").style.clipPath.startsWith("circle(0%") &&
       !document.querySelector(".project-tile-glare").style.transform
     );
-    // Unlike the phone, a desktop reversal should land on readable content
-    // without waiting for any earlier rows to repeat their entrances.
-    await pointer.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-    await pointer.waitForSelector('.home-projects-chapter [data-section-reveal-active="false"]');
-    assert.ok(await pointer.locator(".project-card").last().evaluate(async tile => {
-      tile.scrollIntoView({ block: "center", behavior: "instant" });
-      await new Promise(requestAnimationFrame);
-      return Number(getComputedStyle(tile.parentElement).opacity) > .95;
-    }));
-    assert.ok(await pointer.locator(".resume-entry").last().evaluate(async entry => {
-      entry.scrollIntoView({ block: "center", behavior: "instant" });
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      const skill = entry.querySelector(".resume-entry-skills li");
-      return Number(getComputedStyle(entry.querySelector(".resume-entry-body")).opacity) > .95 &&
-        (!skill || Number(getComputedStyle(skill).opacity) > .95);
-    }));
     assert.deepEqual(errors, []);
     await desktop.close();
   }

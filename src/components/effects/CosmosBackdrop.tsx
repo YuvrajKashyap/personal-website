@@ -381,12 +381,12 @@ export function CosmosBackdrop() {
     const onScroll = () => {
       scrollY = window.scrollY;
       updateSlots = true;
-      if (reducedMotion.matches && visible) frame(0, true);
+      if (reducedMotion.matches && visible && !document.hidden) frame(0, true);
     };
 
     const resizeObserver = new ResizeObserver(onResize);
     const intersectionObserver = new IntersectionObserver((entries) => {
-      visible = entries.some((entry) => entry.isIntersecting);
+      visible = entries.at(-1)?.isIntersecting ?? false;
       if (preparing && visible) sizeStarCanvas();
       wake();
     });

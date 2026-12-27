@@ -94,10 +94,10 @@ function HeroVideoLayer({
     }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        isInViewRef.current = entry.isIntersecting;
+      (entries) => {
+        isInViewRef.current = entries.at(-1)?.isIntersecting ?? false;
 
-        if (entry.isIntersecting && !document.hidden) {
+        if (isInViewRef.current && !document.hidden) {
           requestPlayback();
         } else {
           video.pause();
@@ -150,6 +150,7 @@ function HeroVideoLayer({
     );
 
     return () => {
+      isInViewRef.current = false;
       observer.disconnect();
 
       for (const eventName of gestureEvents) {

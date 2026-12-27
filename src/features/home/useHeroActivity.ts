@@ -16,19 +16,27 @@ export function useHeroActivity<T extends HTMLElement>(
       return undefined;
     }
 
+    let inView = false;
+    const syncActivity = () => {
+      const active = inView && !document.hidden;
+      const state = active ? "active" : "paused";
+      if (hero.dataset.heroActivity !== state) hero.dataset.heroActivity = state;
+      setIsHeroActive(active);
+    };
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        const isActive = entry.isIntersecting;
-        hero.dataset.heroActivity = isActive ? "active" : "paused";
-        setIsHeroActive(isActive);
+      (entries) => {
+        inView = entries.at(-1)?.isIntersecting ?? false;
+        syncActivity();
       },
       { threshold: 0.01 },
     );
 
     observer.observe(hero);
+    document.addEventListener("visibilitychange", syncActivity);
 
     return () => {
       observer.disconnect();
+      document.removeEventListener("visibilitychange", syncActivity);
     };
   }, [elementRef]);
 

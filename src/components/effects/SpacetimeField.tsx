@@ -25,6 +25,7 @@ type SceneHandle = Readonly<{
   setPointer: (x: number, y: number, active: boolean) => void;
   pulse: (x: number, y: number) => void;
   render: (dt: number, frozen: boolean, phoneVisuals: boolean) => void;
+  sleep?: () => void;
   dispose: () => void;
 }>;
 
@@ -67,11 +68,13 @@ function remoteScene(
   let pointerY = 0;
   let pointerActive = false;
   let busy = false;
+  let discardFrame = false;
   let waiting: SpacetimeFrame | null = null;
   const post = (message: SpacetimeWorkerRequest) => worker.postMessage(message);
   const flush = () => {
     if (busy || !waiting) return;
     busy = true;
+    discardFrame = false;
     post(waiting);
     waiting = null;
   };
@@ -85,7 +88,7 @@ function remoteScene(
     const frame = message.frame;
     if (frame) {
       // A frame drawn before a resize is dropped; the next one fits.
-      if (frame.width === canvas.width && frame.height === canvas.height) {
+      if (!discardFrame && frame.width === canvas.width && frame.height === canvas.height) {
         context.globalCompositeOperation = "copy";
         context.drawImage(frame, 0, 0);
       }
@@ -113,6 +116,11 @@ function remoteScene(
       pointerActive = active;
     },
     pulse: (x, y) => post({ type: "pulse", x, y }),
+    sleep: () => {
+      // Drop the queued render and close the outstanding bitmap on arrival.
+      waiting = null;
+      discardFrame = true;
+    },
     render: (dt, frozen, phoneVisuals) => {
       const carried = waiting && !waiting.frozen ? waiting.dt : 0;
       waiting = {
@@ -350,14 +358,17 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
 
   const wake = () => {
     if (!ready) return;
+    if (!visible || document.hidden) {
+      loop.stop();
+      scene.sleep?.();
+      return;
+    }
     if (reducedMotion.matches) {
       loop.stop();
       drawStill();
       return;
     }
-    if (!visible || document.hidden) {
-      loop.stop();
-    } else if (!loop.isRunning()) {
+    if (!loop.isRunning()) {
       lastTime = 0;
       loop.start();
     }
@@ -405,7 +416,7 @@ function runField(host: HTMLDivElement, scene: SceneHandle, variant: SpacetimeVa
   });
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
-      visible = entries.some((entry) => entry.isIntersecting);
+      visible = entries.at(-1)?.isIntersecting ?? false;
       if (!visible) setHoleMode(false);
       wake();
     },
